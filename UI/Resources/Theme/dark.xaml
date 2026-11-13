@@ -87,6 +87,63 @@
     <SolidColorBrush x:Key="PowerButtonOffForegroundBrush" Color="#EAF0FA"/>
     <SolidColorBrush x:Key="ActiveColorBrushes" Color="#1ca3e9"/>
     <SolidColorBrush x:Key="IsCheckedColorSolidColorBrush" Color="#1f242b"/>
+
+    <!-- Диалоги MessageBoxCustom -->
+    <SolidColorBrush x:Key="MessageBoxCardBackgroundBrush" Color="#212A36"/>
+    <SolidColorBrush x:Key="MessageBoxBodyBackgroundBrush" Color="#1B2430"/>
+    <SolidColorBrush x:Key="MessageBoxBorderBrush" Color="#4D5B70"/>
+    <SolidColorBrush x:Key="MessageBoxHeaderBackgroundBrush" Color="#4E3D61"/>
+    <SolidColorBrush x:Key="MessageBoxHeaderForegroundBrush" Color="#FAF7FD"/>
+    <SolidColorBrush x:Key="MessageBoxTextPrimaryBrush" Color="#F0EBF5"/>
+    <SolidColorBrush x:Key="MessageBoxIconBackgroundBrush" Color="#2D2537"/>
+    <SolidColorBrush x:Key="MessageBoxIconBorderBrush" Color="#584867"/>
+    <SolidColorBrush x:Key="MessageBoxNeutralButtonBackgroundBrush" Color="#334255"/>
+    <SolidColorBrush x:Key="MessageBoxNeutralButtonHoverBackgroundBrush" Color="#405268"/>
+    <SolidColorBrush x:Key="MessageBoxNeutralButtonForegroundBrush" Color="#E8EEF7"/>
+    <SolidColorBrush x:Key="MessageBoxActionButtonBackgroundBrush" Color="#7453A6"/>
+    <SolidColorBrush x:Key="MessageBoxActionButtonHoverBackgroundBrush" Color="#8664B8"/>
+    <SolidColorBrush x:Key="MessageBoxActionButtonForegroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="MessageBoxDangerButtonBackgroundBrush" Color="#D95757"/>
+    <SolidColorBrush x:Key="MessageBoxDangerButtonHoverBackgroundBrush" Color="#E26868"/>
+    <SolidColorBrush x:Key="MessageBoxDangerButtonForegroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="MessageBoxQuestionAccentBrush" Color="#7453A6"/>
+    <SolidColorBrush x:Key="MessageBoxQuestionForegroundBrush" Color="#FFFFFF"/>
+
+    <!-- Окно выполнения длительной операции -->
+    <SolidColorBrush x:Key="ProgressWindowBackgroundBrush" Color="#242C37"/>
+    <SolidColorBrush x:Key="ProgressWindowBorderBrush" Color="#3197CF"/>
+    <SolidColorBrush x:Key="ProgressWindowTitleBrush" Color="#EAF0F7"/>
+    <SolidColorBrush x:Key="ProgressWindowTextBrush" Color="#E0E7F0"/>
+    <SolidColorBrush x:Key="ProgressWindowSecondaryTextBrush" Color="#A7B3C2"/>
+    <SolidColorBrush x:Key="ProgressWindowAccentBrush" Color="#27A9EF"/>
+    <SolidColorBrush x:Key="ProgressWindowTrackBrush" Color="#46515E"/>
+
+    <!-- Командная консоль сервисных утилит -->
+    <SolidColorBrush x:Key="SetCommandConsoleBackgroundBrush" Color="#181B20"/>
+    <SolidColorBrush x:Key="SetCommandConsoleHeaderBackgroundBrush" Color="#242830"/>
+    <SolidColorBrush x:Key="SetCommandConsoleBorderBrush" Color="#3A3F48"/>
+    <SolidColorBrush x:Key="SetCommandConsoleTitleBrush" Color="#F2F4F8"/>
+    <SolidColorBrush x:Key="SetCommandConsoleSecondaryTextBrush" Color="#AEB6C3"/>
+    <SolidColorBrush x:Key="SetCommandConsoleMutedTextBrush" Color="#687180"/>
+    <SolidColorBrush x:Key="SetCommandConsoleInputBackgroundBrush" Color="#22262D"/>
+    <SolidColorBrush x:Key="SetCommandConsoleInputBorderBrush" Color="#3F4652"/>
+    <SolidColorBrush x:Key="SetCommandConsoleInputTextBrush" Color="#F4F6FA"/>
+    <SolidColorBrush x:Key="SetCommandConsolePromptBrush" Color="#77A8E8"/>
+    <SolidColorBrush x:Key="SetCommandConsoleKeyBackgroundBrush" Color="#303640"/>
+    <SolidColorBrush x:Key="SetCommandConsoleAutocompleteBackgroundBrush" Color="#2B3038"/>
+    <SolidColorBrush x:Key="SetCommandConsoleDebugBrush" Color="#8391A6"/>
+    <SolidColorBrush x:Key="SetCommandConsoleInformationBrush" Color="#D0D5DD"/>
+    <SolidColorBrush x:Key="SetCommandConsoleWarningBrush" Color="#F4D06F"/>
+    <SolidColorBrush x:Key="SetCommandConsoleErrorBrush" Color="#F58B8B"/>
+    <SolidColorBrush x:Key="SetCommandConsoleCommandBrush" Color="#5CC8FF"/>
+    <SolidColorBrush x:Key="SetCommandConsoleValidationBrush" Color="#FF9B72"/>
+    <SolidColorBrush x:Key="SetCommandConsoleDetailBrush" Color="#98A2B3"/>
+    <SolidColorBrush x:Key="SetCommandConsoleSuccessBrush" Color="#75D79B"/>
+    <SolidColorBrush x:Key="SetCommandConsoleHeadingBrush" Color="#79C0FF"/>
+    <SolidColorBrush x:Key="SetCommandConsoleDividerBrush" Color="#667085"/>
+    <SolidColorBrush x:Key="SetCommandConsoleExampleBrush" Color="#AFC6E9"/>
+    <sys:Double x:Key="MessageBoxShadowOpacity">0.45</sys:Double>
+
     <SolidColorBrush x:Key="TopPanelTabsHostBackgroundBrush" Color="#18141F"/>
     <LinearGradientBrush x:Key="TopPanelTabBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#3A3146" Offset="0"/>
@@ -139,6 +196,9 @@
         <GradientStop Color="#4A607C" Offset="0"/>
         <GradientStop Color="#394E67" Offset="1"/>
     </LinearGradientBrush>
+    <SolidColorBrush x:Key="DocumentTabForegroundBrush" Color="#CBD5E1"/>
+    <SolidColorBrush x:Key="DocumentTabHoverForegroundBrush" Color="#E7EDF5"/>
+    <SolidColorBrush x:Key="DocumentTabActiveForegroundBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="ScrollBarThumbBackgroundBrush" Color="#282E37"/>
     <SolidColorBrush x:Key="ScrollBarThumbHoverBackgroundBrush" Color="#282E37"/>
     <SolidColorBrush x:Key="ScrollBarThumbPressedBackgroundBrush" Color="#282E37"/>

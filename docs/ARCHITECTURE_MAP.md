@@ -31,6 +31,7 @@ Size/Foreground и анимации общей кнопки; лицензия с
 | --- | --- | --- |
 | Подсказки оконных кнопок, выполнения, поиска и раскрытия разделов | `UI/Style.xaml` — общий тематический ToolTip; целевая XAML-разметка | `MainWindow/MainWindow.xaml` (WindowState), `Ask.UI/Components/ProtocolListBox/ProtocolListBoxUI.xaml` (IsChecked), оба `ArrowButton.xaml` в `UI/Icon/` и `Ask.UI/Shared/Components/Icons/` (IsArrowUp=True означает скрытый раздел); локальный ToolTip компонента имеет приоритет над его стилем |
 | Undo/Redo редактора и Alt+Backspace / Alt+Shift+Backspace | Конструкторы обоих `TextEditorUI.xaml.cs` в `UI/Controls/TextEditorControl/` и `Ask.UI/Controls/TextEditorControl/` | `TextArea.InputBindings` → `ApplicationCommands.Undo/Redo` → штатная история AvalonEdit; `TextEditorUI.Hotkeys.cs` сохраняет Ctrl+Shift+Z; `Ask.UI.UnitTests/Controls/TextEditorControl/UndoRedoShortcutTests.cs` |
+| Изменённость документа, сохранение и запрос при закрытии | `UI/Services/FileManager/DocumentTextState.cs`, `FileCompareService.cs` | `UI/Components/MultiEditorMethods/SaveFileManager.cs`, `UI/Services/DockItemService.cs`, `ControlManager.cs`, `MainWindow/Services/WindowService.cs`; [полная цепочка](#document-saving-and-close-confirmation) |
 | Зависание после закрытия исполнителя / перетаскивания протокола | [Расследование и воспроизведение](investigations/docking-freeze-2026-10-29.md) | `UI/Controls/Runner/RunControl.xaml.cs`, `UI/Windows/WpfDocking/Windows/Docking/Primitives/DockManager.WindowHandler.cs`, `MainWindow/App.xaml.cs`, `Ask.Diagnostics/Infrastructure/JsonFileWriter.cs` |
 | Модель и чтение истории выпусков JSON | `Ask.Support/ReleaseNotes/ReleaseNotesReader.cs` | `ReleaseNotesModel.cs`, `ReleaseChangeModel.cs`, `ReleaseChangeCategory.cs` в той же папке; [история выпусков](#release-notes-catalog) |
 | «Что нового» в меню и справке, HTML истории | `MainWindow/ViewModels/SettingsViewModel.cs`, `Ask.Support/ReleaseNotes/ReleaseNotesHtmlRenderer.cs` | `SettingsService.HelpOpenReleaseNotes`, `HelpProvider.ShowHelp`, middleware `HelpServer`, узел ReleaseNotes в `AppHelp/ru/index.html`; [история выпусков](#release-notes-catalog) |
@@ -42,9 +43,11 @@ Size/Foreground и анимации общей кнопки; лицензия с
 | Заметки календаря | `UI/Controls/Calendar/CalendarControl.xaml.cs`, `CalendarControl.xaml` | `Ask.Core/Services/Calendar/CalendarNoteService.cs`, `CalendarNote.cs`; [заметки](#calendar-notes) |
 | Запуск приложения | `MainWindow/App.xaml.cs`, `MainWindow/Init/PreStartupInitializer.cs` | `MainWindow/Init/DatabaseInitializer.cs`, `MainWindow/Engine/AppServices.cs`, `MainWindow/MainWindow.xaml.cs` |
 | Версия, история коммитов и идентификация сборки | `Directory.Build.targets`, `Ask.Core/Services/App/ApplicationBuildInfo.cs` | `Ask.UI/Features/BuildDiagnostics/Views/BuildHistoryWindow.xaml`, `UI/Controls/EmptyWorkspace/EmptyWorkspaceView.xaml.cs`, `MainWindow/Init/PreStartupInitializer.cs`, `Ask.Diagnostics/Collectors/SystemInfoCollector.cs`, `Ask.Core/Services/Protocols/ExecutionProtocolHistoryService.cs` |
+| Автономное офлайн-обновление | `tools/AskMkiM.Updater.Builder/`, `tools/AskMkiM.Updater.Stub/` | `tools/AskMkiM.Updater.Core/`, `tools/AskMkiM.Updater.Core.Tests/`, `tools/AskMkiM.Updater/README.md`; [поток обновления](#offline-update-flow) |
 | DI и composition root | `MainWindow/Init/PreStartupInitializer.cs` | `Ask.Diagnostics/Extensions/ServiceCollectionExtensions.cs`, `Ask.Core/Services/App/ServiceLocator.cs`, `MainWindow/Engine/AppServices.cs` |
 | Трансляция программы контроля | `MainWindow/Services/TranslationServices.cs` | `Ask.Engine/ControlCommandAnalyser/CommandTranslationManager.cs`, `Ask.Engine/ControlCommandAnalyser/Parser/`, `Ask.Engine/ControlCommandAnalyser/Formatter/`, `Ask.Engine/ControlCommandAnalyser/Validation/` |
 | Диагностика текста при вводе | `Ask.UI/Controls/TextEditorControl/Diagnostics/LiveDiagnosticsController.cs` | `Ask.Engine/ControlCommandAnalyser/CommandTranslationManager.Diagnostics.cs`, `SourceDiagnostic.cs`, `Ask.UI/Controls/TextEditorControl/Diagnostics/DiagnosticUnderlineRenderer.cs`, оба `TextEditorUI.xaml.cs` |
+| Контекстное исправление предупреждений | `Ask.UI/Controls/TextEditorControl/Suggestions/InlineCommandSuggestionController.cs` | `WarningSourceSuggestionFactory`, `LiveDiagnosticsController`, `SourceDiagnostic`, оба `TextEditorUI.xaml.cs` |
 | Исполнение программы контроля | `UI/Controls/Runner/RunControl.xaml.cs` | `Ask.UI/Features/ProtocolNew/Execution/ActionExecutor.cs`, `Ask.Engine/ControlCommandExecutor/Execution/CommandExecutionManager.cs` |
 | Общая docking-область исполнителя | `UI/Controls/Runner/RunControl.xaml`, `RunControl.Docking.cs` | [Runner docking layout](#runner-docking-layout), `Ask.UI/ThirdParty/AvalonDock/Integration/ExecutionWorkspace/`, `RunnerDocumentStyle` |
 | AvalonDock и его интеграционный слой | `Ask.UI/ThirdParty/AvalonDock/Integration/ExecutionWorkspace/ExecutionWorkspaceControl.xaml(.cs)` | [AvalonDock execution workspace](#avalondock-execution-workspace), `tools/ExecutionWorkspacePrototype/`, `Ask.UI/ThirdParty/AvalonDock/source/` |
@@ -65,8 +68,9 @@ Size/Foreground и анимации общей кнопки; лицензия с
 | Пробойная установка GPT | `Ask.Device.ResponseProcessor/BreakdownTester/`, `Ask.Core/Shared/Interfaces/DeviceInterfaces/BreakdownTester/` | `Ask.Device.Application/FunctionAdapters/GPT/`, `Ask.Device.Runtime/Function/GPT/`, `Ask.Device.Runtime/Device/GPT79904.cs` |
 | Источник напряжения/тока | `Ask.Core/Shared/Interfaces/DeviceInterfaces/PowerSourceModule/` | `Ask.Device.Application/FunctionAdapters/ModuleVoltageCurrent/`, `Ask.Device.Runtime/Function/ModuleVoltageCurrentSource/` |
 | Внешний источник питания Б5-108, общий контракт источников | `Ask.Core/Shared/Interfaces/DeviceInterfaces/PowerSupply/IPowerSupply.cs`, `Ask.Device.Runtime/Device/B5108.cs` | `Ask.Device.Runtime/Function/B5108/`, `Ask.Device.Application/FunctionAdapters/B5108/`; [контракты и выполнение](#programmable-power-supply-contracts) |
+| Самоконтроль напряжения Б5-108 | `Ask.Device.Runtime/Function/B5108/SelftTest/SelfTestManager.cs` | [самоконтроль Б5-108](#самоконтроль-б5-108), `Ask.Device.ResponseProcessor/PowerSupply/PowerSupplySelfTestMessages.cs` |
 | БД и сервисный UI внешних источников питания | `Ask.DataBase.Engine/Static/Devices/PowerSupplies.cs`, `Ask.UI/Features/ServiceTools/PowerSupply/PowerSupplyControl.xaml(.cs)` | DTO/service/mapper, `AdminServices.GetPowerSuppliesAsync`, общая форма конфигурации; [полная цепочка](#programmable-power-supply-contracts) |
-| Добавление Б5-108 и IP-настройки выбранного тестера | `UI/Controls/Settings/DeviceConfig/PowerSupply/PowerSupplyWindow.xaml.cs` | общий `DeviceSettingsControl`, partial `.PowerSupply.cs`, `DeviceConfigControl`, `DeviceManagerControl`; [цепочки](#programmable-power-supply-contracts) |
+| Добавление Б5-108, IP и рабочие пределы U/I выбранного тестера | `Ask.UI/Features/EquipmentConfiguration/PowerSupply/PowerSupplySettingsControl.xaml(.cs)` | `PowerSupplyWindow`, общий `DeviceSettingsControl`, hosting partial `.PowerSupply.cs`, `PowerSupplyDto`, `PowerSupplyMapper`; [цепочки](#programmable-power-supply-contracts) |
 | Шасси и питание | `Ask.Core/Shared/Interfaces/DeviceInterfaces/Chassis/` | `Ask.Device.Runtime/Device/ManagerChassis.cs`, `Ask.Device.Runtime/Function/ManagerChassis/`, `Ask.Device.Emulator/Chassis/`, `UI/Components/PowerButton.xaml.cs` |
 | UPS | `Ask.Core/Shared/Interfaces/DeviceInterfaces/UninterruptiblePowerSupply/` | `Ask.Device.Application/FunctionAdapters/MikUps1101rRm/`, `Ask.Device.Runtime/Function/MikUps1101rRm/` |
 | COM | `Ask.Device.Runtime/Base/Device/DeviceWithCOM.cs` | `Ask.Device.Communication/Com/Protocols/ComProtocol.cs`, `Ask.Device.Communication/Com/Configuration/SerialPortCustom.cs` |
@@ -104,6 +108,7 @@ Size/Foreground и анимации общей кнопки; лицензия с
 - [Calendar notes CRUD](#calendar-notes)
 - [Сравнение открытых файлов](#file-comparison-ui)
 - [Application startup](#application-startup-flow)
+- [Document saving and close confirmation](#document-saving-and-close-confirmation)
 - [Database initialization](#database-startup-flow)
 - [Translation](#translation-flow)
 - [Control-program execution](#control-program-execution-flow)
@@ -195,6 +200,51 @@ startup-загрузка общей UI-модели не зависит от п�
 изоляция ролей, явный 0, перезагрузка модели) и
 `Ask.Engine.UnitTests/DataBase/UserInterfaceAutoLockStorageTests.cs` (migration, SQLite round trip,
 идемпотентный repair). `UiSettingsControl.Loaded` перечитывает модель текущей роли при восстановлении вкладки.
+
+## Offline Update Flow
+
+### Purpose
+
+Отдельный инструмент формирует один автономный EXE из опубликованной сборки AskMkiM
+и устанавливает его на закрытом компьютере без сети и прав администратора. Подсистема
+не входит в runtime основного приложения и не изменяет его composition root.
+
+### Projects and Entry Points
+
+- `tools/AskMkiM.Updater.Builder`: WPF-конструктор. Выбирает каталог опубликованной
+  сборки, читает `build-manifest.json`, использует готовый `AskMkiM.Updater.Stub.exe`
+  и создаёт автономный файл обновления.
+- `tools/AskMkiM.Updater.Stub`: self-contained single-file WPF-установщик для `win-x64`.
+  Читает присоединённый ZIP из собственного EXE, находит AskMkiM по сохранённому или
+  стандартному пути и предлагает выбрать `AskMkiM.exe`, если установка не найдена.
+- `tools/AskMkiM.Updater.Core`: общий манифест, SHA-256, безопасные пути, упаковка,
+  сравнение версий, резервное копирование, замена и автоматический откат.
+- `tools/AskMkiM.Updater/publish.ps1`: публикует конструктор и неизменяемую заготовку
+  установщика. Операционный порядок описан в `tools/AskMkiM.Updater/README.md`.
+
+### Package and Installation Flow
+
+```text
+published AskMkiM directory
+→ UpdateBuilder: version + protected-path filter + SHA-256 manifest + ZIP
+→ copy of self-contained Updater.Stub + appended ZIP/trailer
+→ one AskMkiM_Update_<version>.exe
+→ target selection and installed-version validation
+→ UpdateBackups/<timestamp>_<old>_to_<new>
+→ verified staging extraction
+→ atomic replacement of changed managed files
+→ .askmkim-installed-manifest.json
+→ optional start of updated AskMkiM
+```
+
+`Resources/app.db`, `Resources/role-auth.json`, `Settings`, `Archives`, `History`,
+`Backup`, `Saves`, `logs`, `CrashReports` и `UpdateBackups` защищаются одинаковой
+политикой при формировании и установке. База, данные ролей и `Settings` дополнительно
+копируются в snapshot резервной копии. Устаревшие файлы удаляются только после
+первой установки через этот механизм и только если они присутствовали в предыдущем
+управляемом манифесте. Ошибка после начала замены восстанавливает программные файлы;
+повреждённый пакет, совпадающая сборка, downgrade, запущенный AskMkiM и отсутствие
+прав записи останавливают обновление до изменения целевого каталога.
 
 ## Solution Structure
 
@@ -753,6 +803,18 @@ TextEditorUI (UI / Ask.UI), новый документ или PK/PKW
 анализ помечает проверку команды как незавершённую и продолжает последующие команды.
 Обычная трансляция сохраняет остановку при критической структурной ошибке.
 
+Оба редактора исходной программы подключают `InlineCommandSuggestionController`.
+Фоновая диагностика прикладывает к предупреждению точное изменение исходника, если
+результат можно получить без пользовательского решения. `WarningSourceSuggestionFactory`
+формирует вставку, замену или удаление для `ЗР`, дублирующихся ключей, игнорируемых
+напряжения и тока, значений по умолчанию СИ/ИЕ/времени, преобразования ПЭ в ПР и
+дополненного диапазона точек. Отсутствующая ВШ обрабатывается отдельно: используется
+рассчитанная `CheckVshModel` полная команда и место после блока РМ. При наведении
+контроллер показывает исправление полупрозрачным текстом, не изменяя документ;
+`Tab` применяет его одной операцией Undo, а `Esc` или закрытие диагностической карточки
+скрывает подсказку. Если пользователь игнорирует предложение, штатная трансляция
+сохраняет прежнее автоматическое поведение и предупреждение.
+
 `ParseSourceCommand` восстанавливает физические номера строк после удаления
 пустых строк и комментариев. Текст до первого корректного заголовка теперь
 возвращается как ошибка, односимвольная неизвестная мнемоника не теряется,
@@ -881,7 +943,9 @@ CommandExecutionManager.ExecuteAllCoreAsync loop
 признак вопроса: `40 ЦУ Тест?` → `MessageText = "Тест"`,
 `40 ЦУ Тест??` → `MessageText = "Тест?"`. Остальные знаки сохраняются;
 `SourceLines` содержит исходный текст. `CuCommandExecutor.ShowQuestionDialog`
-передаёт `MessageText` в окно с заголовком `ПОДТВЕРДИТЬ?`.
+передаёт `MessageText` в окно с заголовком `ПОДТВЕРДИТЬ?`. При ключе `Д`
+исполнитель также добавляет `MessageText` в `ProtocolModel.Info`, поэтому итоговый
+протокол содержит строку `DOC <номер> ЦУ: <текст>`.
 
 ```text
 CuCommandExecutor.ExecuteAsync
@@ -1154,6 +1218,9 @@ executor throws
 - `DeviceManager` — grouped facade для relay/switch equipment operations.
 
 `ПИ` вызывает `СИ` как вложенный executor до и после основной ACW/DCW-проверки.
+В начале выполнения `PiCommandExecutor` без отдельного ключа добавляет в
+`ProtocolModel.Info` краткую строку с заданными напряжением и временем:
+`DOC <номер> ПИ: Проверка прочности изоляции: <напряжение>, <время>`.
 Оба контекста `СИ1`/`СИ2` получают в `ProtocolSourceLines` исходные строки `ПИ`, поэтому
 левый протокол сохраняет параметры ПИ и адреса точек из программы контроля; самостоятельная
 `СИ` продолжает использовать собственные `SourceLines`. Для вложенных этапов
@@ -1968,9 +2035,9 @@ the global `ExecutionConfig`.
 Namespace: `Ask.Core.Shared.Interfaces.DeviceInterfaces.PowerSupply`.
 Отдельные contracts в `PowerSupply/Capabilities/` (тот же namespace с `.Capabilities`):
 
-- `IVoltageManager` → `VoltageManager`: `MinVoltage`, `MaxVoltage`, `VoltageStep`,
+- `IVoltageManager` → `VoltageManager`: настраиваемые `MinVoltage`, `MaxVoltage`, `VoltageStep`,
   `SetVoltageAsync` / `GetVoltageAsync` (вольты).
-- `ICurrentManager` → `CurrentManager`: `MinCurrent`, `MaxCurrent`, `CurrentStep`,
+- `ICurrentManager` → `CurrentManager`: настраиваемые `MinCurrent`, `MaxCurrent`, `CurrentStep`,
   `SetCurrentAsync` / `GetCurrentAsync` (амперы, уставка ограничения тока).
 - `IOutputManager` → `OutputManager`: `SetOutputStateAsync` / `GetOutputStateAsync`.
 - `IMeasurementManager` → `MeasurementManager`: `MeasureVoltageAsync` / `MeasureCurrentAsync`.
@@ -1978,7 +2045,8 @@ Namespace: `Ask.Core.Shared.Interfaces.DeviceInterfaces.PowerSupply`.
 Уставки и измерения представлены `decimal`; все операции принимают `CancellationToken`.
 Шаг — программное ограничение уставок относительно минимума, не физическое разрешение выхода.
 Чтение уставки отделено от измерения фактического выхода. `IPowerSupply.NumberChassis` задаёт логическую принадлежность выбранному тестеру;
-источник остаётся внешним устройством, не модулем МиНТ. Также наследует `IDeviceToDtoConverter<PowerSupplyDto>`. `B5108.Convert()` сохраняет конфигурацию и TCP-порт.
+источник остаётся внешним устройством, не модулем МиНТ. Также наследует `IDeviceToDtoConverter<PowerSupplyDto>`.
+`B5108.Convert()` сохраняет подключение и пользовательские диапазоны/шаги U/I; текущие уставки не сохраняются.
 Внешние источники не объединяются с модулем МиНТ и его `IPowerSourceModule`.
 
 Runtime implementation: `Ask.Device.Runtime/Device/B5108.cs` (`Ask.Device.Runtime.Device.B5108`)
@@ -1997,7 +2065,7 @@ timeout 3000 мс, команды `*IDN?` / `*RST`, ожидаемую моде�
 
 Прикладная композиция: `Ask.Device.Application/Composition/DeviceApplicationComposer.cs`
 → четыре отдельных adapters из `FunctionAdapters/B5108/`
-→ создание соответствующих runtime-менеджеров с устройством.
+→ оборачивание соответствующих runtime-менеджеров с сохранением загруженных диапазонов и шагов.
 Общая оболочка `EquipmentTrackingConnectable` продолжает регистрировать обращения к подключению.
 Для методов capability-интерфейсов после `CancellationToken` предусмотрен необязательный
 `IUserInteractionService`, передаваемый прикладным adapters в `UserActionHelper`.
@@ -2013,7 +2081,8 @@ Call chains:
   → `EquipmentMessages`.
 - `VoltageManagerAdapter.SetVoltageAsync` / `CurrentManagerAdapter.SetCurrentAsync`
   → `UserActionHelper.RunWithUserRepeatAsync` → runtime `VoltageManager` / `CurrentManager`
-  → проверка диапазона 0–150 В / 0–5 А и шага 0.1 В / 0.001 А
+  → проверка загруженного из конфигурации диапазона и шага
+  (defaults Б5-108: 0–150 В / 0–5 А и 0.1 В / 0.001 А)
   → общий per-device `OperationLock` протокола из `CreatePowerSupply`
   → `VOLT:LIM?` / `CURR:LIM?` → проверка текущего LIM
   → `VOLT <value>` / `CURR <value>` без ожидания ответа
@@ -2062,25 +2131,31 @@ Setters не включают выход, не меняют LIM и не вызы
 Проверки: `Ask.Engine.UnitTests/DeviceRuntime/B5108Tests.cs` — раздельные менеджеры/композиция,
 валидация, readback/errors, Idle, отмена, сериализация параллельных U/I и loopback TCP.
 Отдельно проверена отмена из UI во время уже выполняющегося запроса измерения.
+
 БД: `Ask.Core/Shared/DTO/Devices/PowerSupply/PowerSupplyDto.cs` → отдельная таблица `PowerSupplies`
-в `AppDbContext.Device.cs`. Поля AttachableDeviceDto (включая NumberChassis) + TCP `Port` (по умолчанию 80).
+в `AppDbContext.Device.cs`. Поля AttachableDeviceDto (включая NumberChassis), TCP `Port` (default 80),
+`MinVoltage`/`MaxVoltage`/`VoltageStep` в В (defaults 0/150/0.1) и
+`MinCurrent`/`MaxCurrent`/`CurrentStep` в А (defaults 0/5/0.001).
 Текущие U/I и включение выхода в БД не сохраняются.
 `Ask.DataBase.Provider/Services/Devices/PowerSupplyDtoService.cs` использует существующий `CrudService<T>`.
 `Ask.DataBase.Engine/Static/Devices/PowerSupplies.cs` → `DeviceRuntime` → ветки `IPowerSupply` в `DeviceEngine`
 → DTO service → `PowerSupplyMapper` / `DeviceMapperRegistry` → `DeviceBuilder`
 → `DeviceApplicationComposer` → runtime с отдельными прикладными adapters.
 Поддержаны Create/CreateRange/GetById/GetAll/GetByNumber/Update/Delete/DeleteAll, а также
-GetDevicesByNumberChassis/GetDeviceByNumberChassis. Номер источника уникален внутри выбранного тестера. Маппер переносит общие поля через ReflectionMapper и порт в ConnectedProfile.
+GetDevicesByNumberChassis/GetDeviceByNumberChassis. Номер источника уникален внутри выбранного тестера.
+Маппер переносит общие поля через ReflectionMapper, порт в ConnectedProfile, проверяет рабочие пределы
+и применяет их к runtime-менеджерам до `DeviceApplicationComposer`; adapters сохраняют эти значения.
 При удалении/замене записи DeviceCache освобождает `B5108.Dispose` → TCP-протокол.
 
-Схема: миграции `20261029090000_AddExternalPowerSupplies`, `20261029100000_AddPowerSupplyChassis` и snapshot,
+Схема: миграции `20261029090000_AddExternalPowerSupplies`, `20261029100000_AddPowerSupplyChassis`,
+`20261111090000_AddPowerSupplyOperatingLimits` и snapshot,
 общий SQL `Ask.DataBase.Provider/Services/Devices/PowerSupplyStorageSql.cs`.
 `DatabaseInitializationService.InitializeAsync` после применения/принятия схемы вызывает
 `EnsurePowerSupplyStorageAsync`: CREATE TABLE IF NOT EXISTS нужен также для legacy-БД,
 миграции которых принимаются как уже применённые. Существующие строки не меняются;
-настроенные устройства автоматически не создаются. Новая колонка NumberChassis добавляется
+настроенные устройства автоматически не создаются. NumberChassis и шесть колонок рабочих пределов добавляются
 также в legacy-таблицу; старые записи без принадлежности сохраняют NumberChassis=0,
-тестер за пользователя не выбирается. В root-редакторе БД таблица видна через reflection DbSet.
+тестер за пользователя не выбирается, а пределы получают defaults Б5-108. В root-редакторе БД таблица видна через reflection DbSet.
 Проверки: `Ask.Engine.UnitTests/DataBase/PowerSupplyStorageTests.cs` — миграции новой базы,
 идемпотентное добавление таблицы и сохранение старых данных, CRUD и восстановление LAN-конфигурации.
 
@@ -2095,10 +2170,17 @@ GetDevicesByNumberChassis/GetDeviceByNumberChassis. Номер источник�
 `PowerSupplyWindow.SetSettings(headUnit, editingDto)` → общий `DeviceSettingsControl`
 → `LoadDeviceModels<IPowerSupply>` → ReflectionHelper → B5108
 → определение DeviceWithIP → общий блок IP, общая валидация и синхронизация номера с последним октетом.
-Дополнительные параметры TCP находятся в partial `DeviceSettingsControl.PowerSupply.cs`:
-поле TCP-порта, default 80, допустимы 1–65535. `LoadFromDevice` восстанавливает порт и IP.
+Разметка дополнительных параметров вынесена в
+`Ask.UI/Features/EquipmentConfiguration/PowerSupply/PowerSupplySettingsControl.xaml`:
+TCP-порт (default 80, допустимы 1–65535), минимум/максимум/шаг напряжения в В и тока в мА.
+Code-behind этого контрола проверяет значения и преобразует ток в амперы перед записью DTO.
+Валидация требует неотрицательный минимум, максимум больше минимума и положительный шаг
+не больше диапазона. `UI/.../DeviceSettingsControl.PowerSupply.cs` только создаёт XAML-контрол,
+помещает его в `AdditionalSettingsContainer` и подключает поля к общей подсветке ошибок.
+`LoadFromDevice` восстанавливает порт, IP и пределы; ток из DTO переводится из А в мА для отображения.
 `SaveEvent` → `DeviceSettingsProcessorBase.ProcessDevice<PowerSupplyDto>`
-(общий номер, IP и NumberChassis) → порт → DeviceBuilder → PowerSupplies.Create/Update
+(общий номер, IP и NumberChassis) → `ApplyPowerSupplySettings` → DeviceBuilder
+→ `PowerSupplyMapper.ValidateOperatingLimits` → PowerSupplies.Create/Update
 → RequestSave → RefreshDeviceListAsync по текущему тестеру.
 Удаление → `DeviceListControl.RemoveDeviceFromDatabaseAsync` → PowerSupplies.Delete;
 удаление тестера также удаляет его источники через DeleteDevicesForChassisAsync.
@@ -2107,8 +2189,8 @@ GetDevicesByNumberChassis/GetDeviceByNumberChassis. Номер источник�
 
 Экспорт/импорт/печать:
 `UI/Controls/Settings/Configuration/DeviceConfigurationFileModel.cs` содержит PowerSupplies;
-DeviceConfigurationService экспортирует NumberChassis/IP/Port, проверяет принадлежность тестеру,
-дубликаты в пределах тестера и TCP-порт; импорт включает источники в существующую транзакционную
+DeviceConfigurationService экспортирует NumberChassis/IP/Port и рабочие пределы U/I, проверяет принадлежность тестеру,
+дубликаты в пределах тестера, TCP-порт и диапазоны/шаги; импорт включает источники в существующую транзакционную
 полную замену конфигурации. Старые JSON без раздела читаются с пустым списком, как остальные секции.
 DeviceConfigurationPrintService выводит раздел «Источник питания» у соответствующего тестера и TCP-порт.
 
@@ -2118,8 +2200,8 @@ root → Администрирование → Сервисные утилит�
 → `ServiceUtilitiesControl` → `Ask.UI/Features/ServiceTools/PowerSupply/PowerSupplyControl.xaml(.cs)`.
 Здесь только выбор уже настроенного источника и ручное управление, без сохранения LAN и создания записей.
 Список показывает модель, номер тестера и номер источника; справа остаётся общая консоль SetCommand.
-Уставки редактируются через NumericComboBox: U в В с шагом 0.1 В, I в мА с шагом 1 мА,
-перед CurrentManager значение переводится в амперы.
+Уставки редактируются через NumericComboBox: U в В, I в мА; минимум, максимум, шаг и подписи
+берутся из загруженных `IVoltageManager`/`ICurrentManager`, перед CurrentManager значение переводится в амперы.
 Подключение → ConnectableManager.InitializeAsync → чтение уставок/выхода/измерений, без включения выхода.
 Отключение связи не является выключением выхода; выключение выхода доступно и при непроставленном IsConnected.
 Выход и измерения вызывают отдельные managers; polling отсутствует.
@@ -2130,6 +2212,43 @@ Root-сервисные функции не добавляются в польз
 и `PowerSupplyConfigurationTests.cs`: общий IP-редактор и TCP-порт, секция списка, привязка
 к тестеру в JSON, root-сервисное управление и рендер тематических состояний.
 Независимый исследовательский прототип остаётся в `TestConsole/B5108/`.
+
+##### Самоконтроль Б5-108
+
+- `Ask.UI/Components/DeviceSelectorPanel/DeviceSelectorPanel.xaml.cs` загружает источники
+  через `PowerSupplies.GetAllAsync`, определяет `DeviceType.PowerSupply` и получает пункты
+  из `IPowerSupply.SelfTestManager.GetTestTypeEnum`. Доступна проверка напряжения.
+- `Ask.Engine/Tests/SelfControl/ModuleSelfExecutor.cs` → `GetFastMeterSafe`
+  (первый настроенный мультиметр) + `SwitchingDevices.GetDevicesByNumberChassisAsync`
+  (УКШ того же шасси) → `ISelfTestCheckerPowerSupply.StartSelfCheck`
+  → `B5108.SelfTestManager` → `Ask.Device.Runtime/Function/B5108/SelftTest/SelfTestManager.cs`.
+- `StartSelfCheck` добавляет `DeviceExecutionResult` / `TestExecutionResult`, инициализирует
+  источник, мультиметр и УКШ через их `ConnectableManager.InitializeAsync`, затем
+  `ConnectorManager.ConnectMultimeter(AB2)` + `ConnectPINT(AB2)`, выбирает DCV,
+  отключает выход, выставляет 0 В и ограничение тока 0,10 А, затем включает выход.
+  Для точек 0,1–0,9 В и 1–9 В
+  `CheckVoltagePointAsync` задаёт напряжение через `VoltageManager` → `VOLT`, затем
+  вызывает `IMultimeter.DcVoltageManager.MeasureDCVoltageAsync` → `DCVMeasurementBase`
+  → `MeasurementBase` → профиль мультиметра и Real/Idle адаптер. Допуск по уставке
+  ±(0,01 В + 1 %), обе границы включены. Брак записывается в `TestExecutionResult.Errors`.
+- `Ask.Device.ResponseProcessor/PowerSupply/PowerSupplySelfTestMessages.cs` →
+  `EquipmentMessages` / `SelfTestMessages` / `MeasurementMessages` → экранный протокол.
+  Ток имеет методы оформления точки, результата, погрешности и брака; измерение тока
+  в самоконтроле отсутствует, а `CurrentManager.SetCurrentAsync(0.10m, ...)` задаёт
+  защитное ограничение перед включением выхода и после завершения измерений.
+- `finally` в менеджере → `EquipmentExecutionContext.EnterMandatoryFinalization`.
+  Независимые шаги финализации выключают выход (если он ещё не отключён), сбрасывают
+  напряжение в 0 В и ток в 0,10 А, затем отключают мультиметр и ПИНТ от AB2. Ошибка
+  одного шага журналируется, но не препятствует следующим; при наличии основной ошибки
+  она сохраняется, а при штатном тесте первая ошибка финализации пробрасывается.
+  Коммутация ПИНТ проходит через `ConnectorManager.SetPINTState` →
+  `DeviceCommand(5, 5, bus, 1|2)` → `DeviceBusCommutationQueryExecutor` → Real/Idle
+  protocol → `DeviceBusCommutationResponseProcessor.CheckEquipmentOperationAsync`;
+  сервис вывода передаётся до response processor, поэтому подключение/отключение попадает
+  в экранный протокол согласно настройкам отображения соединений.
+  `Ask.UI/Features/ProtocolNew/Execution/ActionExecutor.cs` исключает `IPowerSupply` из
+  общего сброса самоконтроля, чтобы `*RST` не изменял предел тока. Источник остаётся
+  в учёте использованных устройств для протокола.
 
 ### Device matrix
 
@@ -2522,12 +2641,24 @@ IMultimeter.ConnectableManager.InitializeAsync()
 `HardwareWatchdogProtocol` оборачивает реальные COM/TCP/UDP/USB-протоколы при их создании
 в `DeviceWithCOM`, `DeviceWithIP`, `KeysightDevice`, `MultimeterB7783` и
 `MikUps1101rRmDevice`. Он запускает вызов `IDeviceProtocol.QueryAsync` вне вызывающего потока,
-ожидает не более 5 секунд, отменяет связанный `CancellationToken` и выбрасывает
-`TimeoutException`. Поэтому защищены как вызовы через `DeviceProtocolEmulator`, так и прямые
+ожидает не более 5 секунд и отменяет связанный `CancellationToken`. Если watchdog знает
+устройство, превышение границы всегда преобразуется в `DeviceNoResponseException`, в том
+числе для вызовов с protocol timeout `0`: этот timeout означает отсутствие внутреннего
+ожидания ответа, но не разрешает зависание самой операции. Без устройства сохраняется
+`TimeoutException`. Незавершённая нижележащая задача получает наблюдающий continuation,
+чтобы её позднее исключение не стало `TaskScheduler.UnobservedTaskException`.
+Поэтому защищены как вызовы через `DeviceProtocolEmulator`, так и прямые
 обращения к `device.DeviceProtocol`. `ModeSelectingDeviceProtocol` сохраняет вторую watchdog-
 границу для реальных обращений через Real/Idle-шлюз; холостой режим ей не ограничивается.
 Watchdog ограничивает ожидание вызывающего кода, но не может принудительно завершить уже
 зависший нативный вызов VISA внутри процесса.
+
+`UsbCommandHandler` использует ограниченный таймаутом синхронный VISA write/read. Для каждой
+команды открывается новый сеанс, перед обменом выполняется VISA `Clear`, а после завершения
+сеанс освобождается без автоматической повторной отправки SCPI-команды. Внешняя граница
+watchdog В7-78/3 составляет 7 секунд, поэтому внутренний пятсекундный VISA timeout успевает
+завершить I/O и освободить блокировку протокола. Зависший за пределами своего timeout нативный
+вызов VISA по-прежнему нельзя гарантированно остановить внутри процесса.
 
 Для команды `НЭ` токен `IUserInteractionService.GetCancellationToken()` проходит через
 `NeCommandExecutor → IDiodeMeasurement → DiodeMeasurementBase → MeasurementBase →
@@ -2736,7 +2867,8 @@ same path with gates enabled and performs real transport I/O.
   polls `ReadExisting`. `DeviceWithCOM` owns the resulting `SerialPort` and implements
   `IDisposable`: disposal closes and releases the port even when `Close` reports an error.
 - USB: `UsbProtocol` delegates discovery/commands to `IUsbCommandHandler`;
-  `UsbCommandHandler` includes B7783 and UPS/ViewPower branches.
+  `UsbCommandHandler` includes B7783 and UPS/ViewPower branches; VISA branch clears and recreates
+  its per-command session, while the B7783 watchdog leaves time for the inner VISA timeout.
 
 ### Equipment files
 
@@ -3271,11 +3403,80 @@ Renderer выбирает индексированные диапазоны ви
 редактировании, смене документа, прокрутке/изменении размера редактора, клике в редакторе/нажатии клавиши,
 деактивации/перемещении окна и `Unloaded`. Подписки на окно снимаются при `Unloaded`.
 `VisualLinesChanged` не закрывает карточку: создание Popup само может вызывать перерасчёт layout.
-`FileCompareService` сравнивает текст исходного редактора с `SavedTextSnapshot`.
-`DockItemService` подписывает редактируемые вкладки на `TextChanged` и добавляет `*`
-только в визуальный `DockItem.TabText`; чистый `DockItem.Title` остаётся ключом пути.
-`SaveFileManager` обновляет снимок и снимает индикатор после фактической записи,
-а неизменённый исходник `TranslatorItem` повторно не записывает и уведомление не показывает.
+### Document saving and close confirmation
+
+Единый признак несохранённых изменений строится по содержимому, а не по факту события
+`TextChanged`. `TextEditorService.CreateTextEditor` и `FileCreateService` фиксируют
+исходный `TextEditorModel.SavedTextSnapshot`; `DocumentTextState.IsModified` сравнивает
+его с текущим текстом после удаления начального BOM и нормализации `CRLF`/`CR` в `LF`.
+Поэтому открытие, переключение вкладок, UI-redraw и техническое представление переводов
+строк не делают документ изменённым. Штатные Undo/Redo AvalonEdit меняют текущий текст:
+возврат точно к снимку автоматически снимает modified-state, Redo снова его устанавливает.
+Если снимка нет, `FileCompareService` читает файл с `TextEditorModel.Encoding` и применяет
+то же сравнение; отсутствие файла считается изменением.
+
+Индикация:
+`TextEditorUI.TextChanged → DockItemService.UpdateModifiedIndicator
+→ FileCompareService.HasFileChanged → DocumentTextState.IsModified
+→ DockItem.TabText = Title + " *" / Title`. `DockItem.Title` не меняется и остаётся
+ключом `EditorWorkspaceModel.FilePaths`.
+
+Обычное сохранение:
+`FileViewModel.SaveFileCommand → MainWindow.Services.FileService.SaveFileAsync
+→ MultiWindowService.EditorDocumentService.SaveFile
+→ UI.Services.FileManager.FileService.SaveFile
+→ SaveFileManager.SaveFile(active DockItem)
+→ FileCompareService.HasFileChanged`; неизменённый документ не записывается.
+Изменённый документ проходит `SaveDataFromTextEditor
+→ WriteTextFileAtomically(temp рядом с целью, кодировка TextEditorModel.Encoding,
+опциональное шифрование протокола, File.Replace/File.Move)
+→ DocumentTextState.MarkSaved → UpdateModifiedIndicator`.
+Снимок меняется только после успешной замены целевого файла; ошибка записи оставляет
+прежний файл и modified-state. UTF-8 BOM/no-BOM и CP866 сохраняются выбранным экземпляром
+`Encoding`, полученным при автоопределении в `EncodingService` или смене кодировки UI.
+`SaveFileAs` после успешной записи дополнительно меняет `FilePath`, `FileName`, заголовок
+и словарь путей. Резервная копия при выборе «Нет» также пишется атомарно, UTF-8 без BOM.
+
+Закрытие одной вкладки имеет единственную точку подтверждения:
+`DocumentTab/Ctrl+F4/ControlManager → DockItem.PerformClose
+→ DockItem.Closing (подписка DockItemService.ConfigureDockItemClosing)
+→ SaveFileManager.ConfirmClose → FileCompareService.HasFileChanged
+→ Yes: SaveFile / No: SaveBackup / Cancel: e.Cancel=true`.
+`ControlManager` не выполняет предварительный `ConfirmClose`, поэтому один и тот же
+несохранённый буфер больше не запрашивается повторно. Закрытие контейнера вызывает
+`PerformClose` для каждого его DockItem и прекращается на первом Cancel/ошибке записи.
+
+Передача исходника в транслятор является перемещением того же редактора, а не закрытием
+документа: `TranslationServices.TryCreateNewTranslator
+→ MultiWindowService.RemoveActiveTextEditor(isTranslation: true)
+→ TextEditorService.CloseActiveTextEditor
+→ DockItemService.CloseForTransfer → DockItem.PerformClose`. На время этого вызова
+`DockItemService` подавляет только close-confirmation данного DockItem; буфер и его
+`SavedTextSnapshot` переходят в `TranslatorItem` без записи в основной файл или Backup.
+`TranslationInputNormalizer.Normalize` создаёт отдельный нормализованный вход транслятора
+(служебные символы, мнемоники, табуляция/отступы), не присваивая его `TextEditorUI.Text`.
+Исходник меняется только при явном согласии пользователя заменить латинские символы;
+`TranslatorItem.TranslatedSourceText` хранит фактический текст исходного редактора,
+поэтому техническая нормализация не создаёт ложный признак устаревшей трансляции.
+
+Завершение приложения:
+`Window/File Exit → MainWindow.Close → Window.ClosingCommand
+→ WindowService.HandleWindowClosingAsync
+→ IEditorDocumentService.ConfirmCloseAll
+→ UI FileService → SaveFileManager.ConfirmCloseAll`.
+Менеджер разворачивает `TextEditorContainer.DockItems`, для `RunControl` берёт
+`SourceDocument`, дедуплицирует документы по экземпляру исходного `TextEditorUI` и
+вызывает `ConfirmClose` не более одного раза на документ. Cancel или ошибка сохранения
+устанавливает `CancelEventArgs.Cancel` и оставляет приложение и буферы открытыми.
+
+Ключевые файлы: `UI/Services/FileManager/DocumentTextState.cs`,
+`UI/Services/FileManager/FileCompareService.cs`,
+`UI/Components/MultiEditorMethods/SaveFileManager.cs`,
+`UI/Services/DockItemService.cs`, `UI/Services/TranslationInputNormalizer.cs`,
+`UI/Components/MultiEditorMethods/ControlManager.cs`,
+`Ask.Core/Shared/Metadata/View/EditorHost/IEditorDocumentService.cs`,
+`MainWindow/Services/WindowService.cs`, `MainWindow/Services/TranslationServices.cs`.
+
 Панель действий итогового протокола находится внутри его вкладки. Для пары
 «исходная/транслированная программа» общие действия открытия, перехода к папке и
 печати находятся в панели исходника рядом с сохранением и трансляцией; отдельной
@@ -3816,8 +4017,9 @@ SettingsViewModel.SettingsCommand
     `ISwitchingDevice`; операции вызывают application adapters из properties
     устройства, обновляют программный список подключений, а исключения и
     отрицательные результаты записывают в постоянную консоль SetCommand;
-    ПИНТ показан как недоступный, поскольку его runtime-реализация намеренно
-    выбрасывает исключение;
+    ПИНТ в этом сервисном UI по-прежнему показан как временно недоступный, хотя
+    runtime `ConnectorManager` реализует команды ПИНТ для AB2/AB3; самоконтроль
+    Б5-108 вызывает runtime API напрямую;
   - `Ask.UI.Features.ServiceTools.RelaySwitchModule.RelaySwitchModuleControl` —
     сервисное управление выбранным МКР первого шасси: одиночные точки,
     операции с аппаратной проверкой, диапазоны, перевод точки между шинами,
@@ -3862,7 +4064,9 @@ SettingsViewModel.SettingsCommand
 
 Dialogs:
 
-- `Message.MessageBoxCustom` — generic modal messages;
+- `Message.MessageBoxCustom` — generic modal messages; поверхности, текст, кнопки и тень
+  используют ресурсы `MessageBox*` из текущих `dark.xaml`/`light.xaml`, custom-темы
+  наследуют их, а вопрос и основное действие используют фиолетовый акцент;
 - ProtocolUI drawers/overlays — pause/retry/selection actions;
 - `NotificationHostService` — non-modal notifications;
 - `RoleLoginWindow` — authentication/loading startup UI.
@@ -3981,10 +4185,13 @@ and are displayed in translator/runner error lists.
 таймаутом. ViewPower/ИБП и МИНТ сохраняют прежний путь.
 
 Внешние пятисекундные защиты `HardwareWatchdogProtocol` и `ModeSelectingDeviceProtocol`
-также формируют `DeviceNoResponseException` для ожидаемого ответа, если им передан
+также формируют `DeviceNoResponseException` при превышении длительности операции, если им передан
 `device`. Фабрики эмуляторов передают МКР/УКШ/шасси/мультиметр/GPT; runtime watchdog
-передаёт Keysight/В7-78/3 и GPT. Существующие вызовы без `device` и команды без ожидания
-ответа сохраняют `TimeoutException` как превышение длительности операции.
+передаёт Keysight/В7-78/3 и GPT. Это относится и к protocol-вызовам с `timeout = 0`:
+внутренний транспорт может не ожидать ответ, но зависание вызова остаётся отсутствием
+завершения операции устройства. Вызовы watchdog без `device` сохраняют `TimeoutException`.
+После таймаута watchdog наблюдает позднее завершение нижележащей задачи, исключая вторичный
+`UnobservedTaskException` и дублирующий crash-report.
 
 Оба `AdapterMeasurementExecutor` (`Ask.Device.Runtime/Function/Base/Multimeter/Measurements/Common/AdapterMeasurementResult.cs`
 и `Ask.Device.Application/Execution/AdapterMeasurementResult.cs`) пропускают исключение без превращения в `-1` или
@@ -4048,10 +4255,11 @@ available only after the latest attempt produced a valid equipment response.
 Retries are unlimited, and each retry passes through the original adapter,
 logging, protocol output and driver chain.
 
-`DeviceTransportException` and `ModuleRelayControlProtocolException` are written
-to the execution protocol before the interaction if the failed attempt did not
-already produce output. This keeps the underlying socket/transport reason visible
-while preserving the same Repeat/Finish decision flow. UDP receive timeouts for
+Любое аппаратное исключение, дошедшее до `UserActionHelper`, записывается
+в execution-протокол до показа интерактивных действий, если неудачная попытка ещё
+не сформировала строку сама. Для `DeviceNoResponseException` сохраняется отдельный
+статус `NoResponse`; остальные типы публикуются как ошибка. Это делает причину видимой,
+сохраняя тот же Repeat/Finish flow. UDP receive timeouts for
 MKR/UKSh/chassis use the separate NoResponse path above; MINT retains the
 legacy warning-string contract. Automatic transport retry is intentionally
 limited to `10055` during send, because resending after an uncertain receive could
@@ -4394,8 +4602,9 @@ ErrorItem → translator/runner ErrorList
 | Type | Kind | Project | Responsibility | Section |
 | --- | --- | --- | --- | --- |
 | `IPowerSupply` | interface | Ask.Core | внешний источник питания: отдельные менеджеры уставок напряжения/тока, выхода и измерений | [Power supply contracts](#programmable-power-supply-contracts) |
-| `PowerSupplyDto`, `PowerSupplyDtoService`, `PowerSupplyMapper`, `PowerSupplies` | DTO / CRUD / mapper / facade | Ask.Core / Ask.DataBase.Provider / Ask.DataBase.Engine | сохранение и восстановление внешних источников выбранного тестера | [Power supplies](#programmable-power-supply-contracts) |
+| `PowerSupplyDto`, `PowerSupplyDtoService`, `PowerSupplyMapper`, `PowerSupplies` | DTO / CRUD / mapper / facade | Ask.Core / Ask.DataBase.Provider / Ask.DataBase.Engine | сохранение и восстановление внешних источников выбранного тестера, включая настраиваемые пределы и шаги U/I | [Power supplies](#programmable-power-supply-contracts) |
 | `PowerSupplyControl` | WPF service control | Ask.UI | root-управление настроенным источником: уставки, выход и измерения | [Power supplies](#programmable-power-supply-contracts) |
+| `PowerSupplySettingsControl` | WPF configuration control | Ask.UI | XAML-форма TCP-порта и настраиваемых пределов U/I; отображает ток в мА и переносит в DTO в А | [Power supplies](#programmable-power-supply-contracts) |
 | `B5108`, менеджеры `Function.B5108` | device / managers | Ask.Device.Runtime | Б5-108: LAN/SCPI, последовательные операции, программный шаг, readback и Idle | [Power supply contracts](#programmable-power-supply-contracts) |
 | `PowerSupply.Capabilities.IVoltageManager`, `ICurrentManager` | interfaces | Ask.Core | программный шаг и диапазон, запись/чтение уставок в В/А | [Power supply contracts](#programmable-power-supply-contracts) |
 | `PowerSupply.Capabilities.IOutputManager`, `IMeasurementManager` | interfaces | Ask.Core | управление выходом и измерение фактических U/I | [Power supply contracts](#programmable-power-supply-contracts) |
@@ -4412,6 +4621,10 @@ ErrorItem → translator/runner ErrorList
 | `MainWindow` | View/shell | MainWindowProgram | top-level UI and lifecycle | [UI Architecture](#ui-architecture) |
 | `MultiEditorControl` | workspace View | UI | editors/tabs/user controls | [UI Architecture](#ui-architecture) |
 | `FileManager` | service composer | UI | workspace services | [UI Architecture](#ui-architecture) |
+| `IEditorDocumentService` / `UI.Services.FileManager.FileService` | contract / document service | Ask.Core / UI | открытие, сохранение и единое подтверждение закрытия всех документов | [Document saving](#document-saving-and-close-confirmation) |
+| `DocumentTextState` / `FileCompareService` | state helper / service | UI | content-based modified-state с нормализацией BOM и переводов строк | [Document saving](#document-saving-and-close-confirmation) |
+| `SaveFileManager` | document persistence coordinator | UI | атомарная запись, снимок сохранённого текста, Save As, backup и подтверждение закрытия | [Document saving](#document-saving-and-close-confirmation) |
+| `TranslationInputNormalizer` | translation input helper | UI | создаёт технически нормализованную копию входа транслятора без изменения исходного редактора | [Document saving](#document-saving-and-close-confirmation) |
 | `FileCompareSelectionControl` | WPF control | Ask.UI | выбор открытых редакторов и отображение построчного diff через DiffPlex | [Сравнение файлов](#file-comparison-ui) |
 | `ITextSearchTarget` / `IReplaceTextSearchTarget` | contracts | Ask.Core | подключение чтения, подсветки, переходов и опциональной замены для произвольного компонента | [Поиск](#pluggable-text-search) |
 | `TextSearchEngine` / `TextSearchSession` | engine / session | Ask.Core | буквальный поиск по снимкам, отмена, навигация, обновление и замена | [Поиск](#pluggable-text-search) |
