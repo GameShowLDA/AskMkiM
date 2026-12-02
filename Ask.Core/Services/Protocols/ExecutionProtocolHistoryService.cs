@@ -70,6 +70,32 @@ public static class ExecutionProtocolHistoryService
       inspectionEntry == null ? null : ReadEntry(inspectionEntry));
   }
 
+  /// <summary>Читает метаданные и проверяет наличие протоколов по записям архива.</summary>
+  public static (string MetadataJson, bool HasExecution, bool HasInspection) ReadRunArchiveMetadata(string archivePath)
+  {
+    if (!string.Equals(Path.GetExtension(archivePath), ProtocolFileExtensions.RunArchive, StringComparison.OrdinalIgnoreCase))
+      throw new InvalidDataException("Файл не является архивом запуска ASK.");
+    if (!FileEncryptionManager.IsFileEncrypted(archivePath))
+      throw new InvalidDataException("Архив запуска не зашифрован или имеет неподдерживаемый формат.");
+
+    byte[] archiveBytes = FileEncryptionManager.ReadEncryptedFileBytes(archivePath);
+    using var archiveStream = new MemoryStream(archiveBytes, writable: false);
+    using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
+    var entry = archive.GetEntry("metadata.json")
+      ?? throw new InvalidDataException("В архиве отсутствуют метаданные запуска.");
+    if (entry.Length > 1024 * 1024)
+      throw new InvalidDataException("Размер метаданных запуска превышает допустимый.");
+    string metadata = ReadEntry(entry);
+    using var json = JsonDocument.Parse(metadata);
+    if (!json.RootElement.TryGetProperty("SchemaVersion", out var version) || version.GetInt32() != 1)
+      throw new InvalidDataException("Версия формата архива запуска не поддерживается.");
+    bool hasExecution = archive.Entries.Any(entry =>
+      string.Equals(Path.GetExtension(entry.FullName), ProtocolFileExtensions.Trace, StringComparison.OrdinalIgnoreCase));
+    bool hasInspection = archive.Entries.Any(entry =>
+      entry.Length > 0 && ProtocolFileExtensions.IsSummary(Path.GetExtension(entry.FullName)));
+    return (metadata, hasExecution, hasInspection);
+  }
+
   private static string ReadRequiredEntry(ZipArchive archive, string entryName)
   {
     var entry = archive.GetEntry(entryName)
@@ -104,8 +130,12 @@ public static class ExecutionProtocolHistoryService
     string dateDirectory = Path.Combine(historyDirectory, DateTime.Now.ToString("yyyy-MM-dd"));
     Directory.CreateDirectory(dateDirectory);
 
-    string baseName = SanitizeFileName(Path.GetFileNameWithoutExtension(protocolName));
-    if (string.IsNullOrWhiteSpace(baseName)) baseName = DefaultProtocolName;
+    string? extension = Path.GetExtension(protocolName);
+    string? runName = ProtocolFileExtensions.IsProtocol(extension)
+      || string.Equals(extension, ProtocolFileExtensions.RunArchive, StringComparison.OrdinalIgnoreCase)
+      ? Path.GetFileNameWithoutExtension(protocolName)
+      : protocolName;
+    string baseName = GetSafeBaseName(runName);
     string archivePath = BuildUniqueFilePath(dateDirectory, baseName, ProtocolFileExtensions.RunArchive);
     string temporaryPath = Path.Combine(dateDirectory, $".{Guid.NewGuid():N}.tmp");
 
@@ -279,17 +309,11 @@ public static class ExecutionProtocolHistoryService
   /// Формирует уникальный путь к файлу протокола в указанном каталоге.
   /// </summary>
   /// <param name="dateDirectory">Каталог, в котором будет сохранён протокол.</param>
-  /// <param name="protocolName">Имя протокола, используемое при формировании имени файла.</param>
+  /// <param name="baseName">Подготовленное имя протокола без расширения файла.</param>
   /// <param name="extension">Расширение файла протокола.</param>
   /// <returns>Полный путь к файлу, не совпадающий с уже существующими файлами.</returns>
-  private static string BuildUniqueFilePath(string dateDirectory, string? protocolName, string extension)
+  private static string BuildUniqueFilePath(string dateDirectory, string baseName, string extension)
   {
-    string baseName = SanitizeFileName(Path.GetFileNameWithoutExtension(protocolName));
-    if (string.IsNullOrWhiteSpace(baseName))
-    {
-      baseName = DefaultProtocolName;
-    }
-
     string timestamp = DateTime.Now.ToString("HH-mm-ss");
     string fileName = $"{baseName}_{timestamp}{extension}";
     string filePath = Path.Combine(dateDirectory, fileName);
@@ -316,11 +340,17 @@ public static class ExecutionProtocolHistoryService
     Directory.CreateDirectory(dateDirectory);
 
     string filePath = string.IsNullOrWhiteSpace(targetPath)
-      ? BuildUniqueFilePath(dateDirectory, protocolName, extension)
+      ? BuildUniqueFilePath(dateDirectory, GetSafeBaseName(Path.GetFileNameWithoutExtension(protocolName)), extension)
       : Path.GetFullPath(targetPath);
     await File.WriteAllLinesAsync(filePath, lines, Utf8NoBom);
     FileEncryptionManager.EncryptFile(filePath);
     return Path.GetFullPath(filePath);
+  }
+
+  private static string GetSafeBaseName(string? name)
+  {
+    string baseName = SanitizeFileName(name);
+    return string.IsNullOrWhiteSpace(baseName) ? DefaultProtocolName : baseName;
   }
 
   /// <summary>

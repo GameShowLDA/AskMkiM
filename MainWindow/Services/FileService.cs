@@ -26,6 +26,7 @@ using System.Windows.Threading;
 using UI.Components;
 using Ask.UI.Features.FileComparison.Views;
 using Ask.UI.Features.ProtocolNew.Archive;
+using UI.Controls.ProtocolArchive;
 using UI.Controls.TextEditorControl;
 using static Ask.Core.Services.EventCore.Events.ExecutionEvents;
 using static Ask.LogLib.LoggerUtility;
@@ -233,6 +234,13 @@ namespace MainWindowProgram.Services
       }
 
       _multiWindow.EditorDocumentService.OpenFile(filePath, sourceArchiveName);
+    }
+
+    public void OpenRunProtocolsBrowser()
+    {
+      var browser = new RunProtocolsBrowserControl();
+      browser.OpenArchiveRequested += path => _ = OpenRunArchive(path);
+      _multiWindow.WorkspaceService.AddControl("Протоколы проверок", browser, TypeWindow.Files, "RunProtocolsBrowser");
     }
 
     private async Task OpenRunArchive(string archivePath)

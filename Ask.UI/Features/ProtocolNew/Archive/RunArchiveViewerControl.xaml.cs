@@ -142,7 +142,8 @@ public partial class RunArchiveViewerControl : UserControl
     var metadata = document.RootElement;
     var output = new StringBuilder();
 
-    AppendValue(output, "Запуск", ReadString(metadata, "Name"));
+    string processName = ReadString(metadata, "ProcessName");
+    AppendValue(output, "Запуск", string.IsNullOrWhiteSpace(processName) ? ReadString(metadata, "Name") : processName);
     AppendValue(output, "Тип проверки", TranslateCheckType(ReadString(metadata, "CheckType")));
     AppendValue(output, "Режим", ReadString(metadata, "Mode"));
     AppendValue(output, "Начало", FormatDate(ReadString(metadata, "StartedAt")));
