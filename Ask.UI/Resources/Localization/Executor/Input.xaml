@@ -13,6 +13,14 @@
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Bus_Group_AB4" Key="input.bus.group.ab4" />
 
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Electrical_Title" Key="input.electrical.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Title" Key="input.modeParameters.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Electrical" Key="input.modeParameters.electrical" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Time" Key="input.modeParameters.time" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Ramp" Key="input.modeParameters.ramp" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Voltage" Key="input.modeParameters.voltage" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_MeasurementPoints_Title" Key="input.measurementPoints.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_MeasurementPoints_First" Key="input.measurementPoints.first" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_MeasurementPoints_Second" Key="input.measurementPoints.second" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_First_Title" Key="input.first.title" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Second_Title" Key="input.second.title" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Time_Title" Key="input.time.title" />

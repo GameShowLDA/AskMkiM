@@ -120,6 +120,30 @@
   <data name="input.placeholder" xml:space="preserve">
     <value>Введите значение...</value>
   </data>
+  <data name="input.modeParameters.title" xml:space="preserve">
+    <value>Параметры режима</value>
+  </data>
+  <data name="input.modeParameters.electrical" xml:space="preserve">
+    <value>Электрический параметр</value>
+  </data>
+  <data name="input.modeParameters.time" xml:space="preserve">
+    <value>Время выполнения</value>
+  </data>
+  <data name="input.modeParameters.ramp" xml:space="preserve">
+    <value>Время нарастания</value>
+  </data>
+  <data name="input.modeParameters.voltage" xml:space="preserve">
+    <value>Напряжение</value>
+  </data>
+  <data name="input.measurementPoints.title" xml:space="preserve">
+    <value>Точки</value>
+  </data>
+  <data name="input.measurementPoints.first" xml:space="preserve">
+    <value>Начальная точка a.b.c</value>
+  </data>
+  <data name="input.measurementPoints.second" xml:space="preserve">
+    <value>Конечная точка a.b.c</value>
+  </data>
   <data name="input.first.title" xml:space="preserve">
     <value>Начальная точка a.b.c</value>
   </data>
@@ -348,6 +372,27 @@
   <data name="protocol.header.title" xml:space="preserve">
     <value>Ваша надпись</value>
   </data>
+  <data name="protocol.metrology.button.start" xml:space="preserve">
+    <value>ЗАПУСТИТЬ</value>
+  </data>
+  <data name="protocol.metrology.button.repeat" xml:space="preserve">
+    <value>ПОВТОРИТЬ</value>
+  </data>
+  <data name="protocol.metrology.button.pause" xml:space="preserve">
+    <value>ПАУЗА</value>
+  </data>
+  <data name="protocol.metrology.button.continue" xml:space="preserve">
+    <value>ПРОДОЛЖИТЬ</value>
+  </data>
+  <data name="protocol.metrology.button.stop" xml:space="preserve">
+    <value>ЗАВЕРШИТЬ ПРОВЕРКУ</value>
+  </data>
+  <data name="protocol.metrology.button.stepover" xml:space="preserve">
+    <value>ПОВЕРХ</value>
+  </data>
+  <data name="protocol.metrology.button.stepinto" xml:space="preserve">
+    <value>ВГЛУБЬ</value>
+  </data>
   <data name="protocol.button.start" xml:space="preserve">
     <value>ЗАПУСТИТЬ(F5)</value>
   </data>
@@ -356,6 +401,12 @@
   </data>
   <data name="protocol.button.loop" xml:space="preserve">
     <value>ЗАЦИКЛИТЬ</value>
+  </data>
+  <data name="protocol.mode.banner.working" xml:space="preserve">
+    <value>Реальный режим · с оборудованием</value>
+  </data>
+  <data name="protocol.mode.banner.idle" xml:space="preserve">
+    <value>Холостой режим · без оборудования</value>
   </data>
   <data name="protocol.mode.working" xml:space="preserve">
     <value>Рабочий режим</value>

@@ -89,6 +89,55 @@ namespace Ask.UI.Controls.ProtocolNew
       set => SetValue(ContentViewProperty, value);
     }
 
+    public static readonly DependencyProperty InputPanelContentMarginProperty =
+      DependencyProperty.Register(nameof(InputPanelContentMargin), typeof(Thickness), typeof(ProtocolUI),
+        new PropertyMetadata(new Thickness(20, 10, 20, 10)));
+
+    public Thickness InputPanelContentMargin
+    {
+      get => (Thickness)GetValue(InputPanelContentMarginProperty);
+      set => SetValue(InputPanelContentMarginProperty, value);
+    }
+
+    /// <summary>
+    /// Идентифицирует свойство отображения табло режима выполнения.
+    /// </summary>
+    public static readonly DependencyProperty ShowExecutionModeBannerProperty =
+      DependencyProperty.Register(nameof(ShowExecutionModeBanner), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Получает или задает значение, показывающее, нужно ли выводить табло режима выполнения внизу панели.
+    /// </summary>
+    public bool ShowExecutionModeBanner
+    {
+      get => (bool)GetValue(ShowExecutionModeBannerProperty);
+      set => SetValue(ShowExecutionModeBannerProperty, value);
+    }
+
+    /// <summary>
+    /// Идентифицирует свойство оформления кнопок выполнения для режима СИ.
+    /// </summary>
+    public static readonly DependencyProperty UseMetrologyExecutionButtonStyleProperty =
+      DependencyProperty.Register(nameof(UseMetrologyExecutionButtonStyle), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Получает или задает значение, определяющее, применять ли оформление кнопок выполнения режима СИ.
+    /// </summary>
+    public bool UseMetrologyExecutionButtonStyle
+    {
+      get => (bool)GetValue(UseMetrologyExecutionButtonStyleProperty);
+      set => SetValue(UseMetrologyExecutionButtonStyleProperty, value);
+    }
+
+    public static readonly DependencyProperty InputPanelMaxWidthProperty =
+      DependencyProperty.Register(nameof(InputPanelMaxWidth), typeof(double), typeof(ProtocolUI), new PropertyMetadata(400d));
+
+    public double InputPanelMaxWidth
+    {
+      get => (double)GetValue(InputPanelMaxWidthProperty);
+      set => SetValue(InputPanelMaxWidthProperty, value);
+    }
+
     public static readonly DependencyProperty IsTopMenuVisibleProperty =
             DependencyProperty.Register(
                 nameof(IsTopMenuVisible),

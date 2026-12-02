@@ -9,9 +9,9 @@
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
     
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_CI}, Path=Value}">
+    <Protocol:ProtocolUI x:Name="ProtocolUI" InputPanelMaxWidth="560" InputPanelContentMargin="10" ShowExecutionModeBanner="True" UseMetrologyExecutionButtonStyle="True" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_CI}, Path=Value}">
         <Protocol:ProtocolUI.ContentView>
-            <Custom:InputField Height="Auto" IsTimeVisible="True" IsVoltageVisible="True" UnitElectrical=",МОм"/>
+            <Custom:InputField Height="Auto" Width="472" UseMeasurementPointCards="True" UseModeParameterCard="True" IsTimeVisible="True" IsVoltageVisible="True" UnitElectrical=",МОм"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>
     

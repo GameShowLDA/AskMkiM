@@ -135,6 +135,9 @@
   <SolidColorBrush x:Key="NotificationCardBorderBrush" Color="#3F4C5F"/>
   <SolidColorBrush x:Key="NotificationTitleBrush" Color="#F2F6FD"/>
   <SolidColorBrush x:Key="NotificationMessageBrush" Color="#D8E1EE"/>
+  <SolidColorBrush x:Key="MeasurementPointsHeaderBackgroundBrush" Color="#1D2530"/>
+  <SolidColorBrush x:Key="MeasurementPointNumberForegroundBrush" Color="#121A24"/>
+
   <SolidColorBrush x:Key="NotificationInfoIconBrush" Color="#7FA4D6"/>
   <SolidColorBrush x:Key="NotificationSuccessIconBrush" Color="#61B282"/>
   <SolidColorBrush x:Key="NotificationWarningIconBrush" Color="#D2A35D"/>

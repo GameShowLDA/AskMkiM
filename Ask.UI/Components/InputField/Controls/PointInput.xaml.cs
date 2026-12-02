@@ -12,6 +12,33 @@ namespace Ask.UI.Components.InputField.Controls
   /// </summary>
   public partial class PointInput : UserControl
   {
+    public static readonly DependencyProperty UseMeasurementCardProperty =
+      DependencyProperty.Register(nameof(UseMeasurementCard), typeof(bool), typeof(PointInput), new PropertyMetadata(false));
+
+    public bool UseMeasurementCard
+    {
+      get => (bool)GetValue(UseMeasurementCardProperty);
+      set => SetValue(UseMeasurementCardProperty, value);
+    }
+
+    public static readonly DependencyProperty CardNumberProperty =
+      DependencyProperty.Register(nameof(CardNumber), typeof(string), typeof(PointInput), new PropertyMetadata(string.Empty));
+
+    public string CardNumber
+    {
+      get => (string)GetValue(CardNumberProperty);
+      set => SetValue(CardNumberProperty, value);
+    }
+
+    public static readonly DependencyProperty PresentationHeaderProperty =
+      DependencyProperty.Register(nameof(PresentationHeader), typeof(string), typeof(PointInput), new PropertyMetadata(string.Empty));
+
+    public string PresentationHeader
+    {
+      get => (string)GetValue(PresentationHeaderProperty);
+      set => SetValue(PresentationHeaderProperty, value);
+    }
+
     /// <summary>
     /// Свойство зависимости для заголовка поля точки.
     /// </summary>

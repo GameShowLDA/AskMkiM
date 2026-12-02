@@ -4,6 +4,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons"
              xmlns:inputControls="clr-namespace:Ask.UI.Components.TextBoxPlaceholder"
              mc:Ignorable="d"
              FocusVisualStyle="{x:Null}"
@@ -11,37 +12,119 @@
              d:DesignWidth="250">
 
     <Border CornerRadius="10">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="True">
+                        <Setter Property="Padding" Value="3,0,0,0"/>
+                        <Setter Property="Background" Value="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"/>
+                        <Setter Property="BorderThickness" Value="1"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition/>
                 <RowDefinition/>
             </Grid.RowDefinitions>
 
-            <Border x:Name="HeaderBorder"
-                    Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}"
-                    Padding="5"
-                    CornerRadius="10,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="0"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="True">
+                                    <Setter Property="Width" Value="214"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="HeaderBorder" Padding="5" CornerRadius="10,10,0,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource TestsInputBackgroundHeaderPanelBrush}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="True">
+                                <Setter Property="Background" Value="Transparent"/>
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding UseParameterRow, ElementName=Root}" Value="True"/>
+                                    <Condition Binding="{Binding IsExecuting, ElementName=Root}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Grid.ColumnSpan" Value="2"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
+                    <Border Width="32" Height="32" CornerRadius="7"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                            Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <icons:MeasurementParameterIcon Kind="{Binding Role, ElementName=Root}" Width="22" Height="22"
+                                                        Foreground="{DynamicResource NotificationInfoIconBrush}"/>
+                    </Border>
                     <TextBlock x:Name="EditingHeaderTextBlock"
                                FontFamily="{DynamicResource WinstonMedium}"
                                TextWrapping="Wrap"
                                TextTrimming="None"
-                               Text="{Binding Header, ElementName=Root}"
-                               FontSize="18"
                                Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"
-                               Margin="0,5"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center"/>
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="18"/>
+                                <Setter Property="Margin" Value="0,5"/>
+                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                <Setter Property="Text" Value="{Binding Header, ElementName=Root}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="True">
+                                        <Setter Property="FontSize" Value="14"/>
+                                        <Setter Property="Margin" Value="42,0,0,0"/>
+                                        <Setter Property="HorizontalAlignment" Value="Left"/>
+                                        <Setter Property="Text" Value="{Binding InlineHeader, ElementName=Root}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <TextBlock x:Name="ExecutionHeaderTextBlock"
                                FontFamily="{DynamicResource WinstonMedium}"
                                TextWrapping="Wrap"
                                TextTrimming="None"
-                               FontSize="18"
                                Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"
-                               Margin="0,5"
                                VerticalAlignment="Center"
-                               HorizontalAlignment="Center"
                                Visibility="Collapsed">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="18"/>
+                                <Setter Property="Margin" Value="0,5"/>
+                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="True">
+                                        <Setter Property="FontSize" Value="14"/>
+                                        <Setter Property="Margin" Value="42,0,0,0"/>
+                                        <Setter Property="HorizontalAlignment" Value="Left"/>
+
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
                         <Run Text="{Binding ExecutionHeader, ElementName=Root, Mode=OneWay}"/>
                         <Run Text=": "/>
                         <Run Text="{Binding Text, ElementName=Root, Mode=OneWay}"/>
@@ -50,15 +133,30 @@
                 </Grid>
             </Border>
 
-            <inputControls:TextBoxPlaceholder Grid.Row="1"
+            <inputControls:TextBoxPlaceholder
                                               x:Name="ValueTextBox"
                                               FontFamily="{DynamicResource WinstonLight}"
                                               Placeholder="{Binding Placeholder, ElementName=Root}"
                                               Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
                                               Unit="{Binding Unit, ElementName=Root}"
                                               Visibility="{Binding PlaceholderVisibility, ElementName=Root}"
-                                              Height="40"
-                                              Background="{DynamicResource TestsInputBackgroundInputPanelBrush}"/>
+                                              UseParameterFrame="{Binding UseParameterRow, ElementName=Root}"
+                                              Background="{DynamicResource TestsInputBackgroundInputPanelBrush}">
+                <inputControls:TextBoxPlaceholder.Style>
+                    <Style TargetType="inputControls:TextBoxPlaceholder">
+                        <Setter Property="Grid.Row" Value="1"/>
+                        <Setter Property="Height" Value="40"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="True">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="1"/>
+                                <Setter Property="Height" Value="Auto"/>
+                                <Setter Property="MinHeight" Value="44"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </inputControls:TextBoxPlaceholder.Style>
+            </inputControls:TextBoxPlaceholder>
         </Grid>
     </Border>
 </UserControl>

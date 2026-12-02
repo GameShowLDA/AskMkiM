@@ -12,6 +12,24 @@ namespace Ask.UI.Components.InputField.Controls
   /// </summary>
   public partial class ElectricalInput : UserControl
   {
+    public static readonly DependencyProperty UseParameterRowProperty =
+      DependencyProperty.Register(nameof(UseParameterRow), typeof(bool), typeof(ElectricalInput), new PropertyMetadata(false));
+
+    public bool UseParameterRow
+    {
+      get => (bool)GetValue(UseParameterRowProperty);
+      set => SetValue(UseParameterRowProperty, value);
+    }
+
+    public static readonly DependencyProperty InlineHeaderProperty =
+      DependencyProperty.Register(nameof(InlineHeader), typeof(string), typeof(ElectricalInput), new PropertyMetadata(string.Empty));
+
+    public string InlineHeader
+    {
+      get => (string)GetValue(InlineHeaderProperty);
+      set => SetValue(InlineHeaderProperty, value);
+    }
+
     /// <summary>
     /// Свойство зависимости для заголовка поля.
     /// </summary>

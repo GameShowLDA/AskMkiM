@@ -1,6 +1,8 @@
 <UserControl x:Class="Ask.UI.Components.InputField.InputField"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons"
+             x:Name="InputRoot"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:Ask.UI.Components.InputField"
@@ -88,69 +90,209 @@
             </Grid.RowDefinitions>
 
 
-            <dataControls:PointInput
-                Header="{Binding Source={StaticResource LS_Input_First_Title}, Path=Value}"
-                ExecutionHeader="Первая точка"
-                Role="First"
-                Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                Margin="5"
-                x:Name="FirstPointTextBox"
-                Text="1.6.1"
-                />
+            <Border Grid.RowSpan="2">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseMeasurementPointCards, ElementName=InputRoot}" Value="True">
+                                <Setter Property="Margin" Value="0,5"/>
+                                <Setter Property="CornerRadius" Value="10"/>
+                                <Setter Property="Background" Value="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition>
+                            <ColumnDefinition.Style>
+                                <Style TargetType="ColumnDefinition">
+                                    <Setter Property="Width" Value="0"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding UseMeasurementPointCards, ElementName=InputRoot}" Value="True">
+                                            <Setter Property="Width" Value="*"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ColumnDefinition.Style>
+                        </ColumnDefinition>
+                    </Grid.ColumnDefinitions>
 
-            <dataControls:PointInput
-                Header="{Binding Source={StaticResource LS_Input_Second_Title}, Path=Value}"
-                ExecutionHeader="Вторая точка"
-                Role="Second"
-                Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                Margin="5"
-                x:Name="LastPointTextBox"
-                Text="1.6.100"
-                Grid.Row="1"
-                />
 
-            <!--Электрический параметр-->
-            <dataControls:ElectricalInput Grid.Row="2"
-                                          x:Name="ElectricalTextBox"
-                                          Margin="5"
-                                          Header="{Binding Source={StaticResource LS_Input_Electrical_Title}, Path=Value}"
-                                          ExecutionHeader="Электрический параметр"
-                                          Role="Parameter"
-                                          Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                                          Unit="{Binding UnitElectrical, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Border Grid.ColumnSpan="2" CornerRadius="9,9,0,0"
+                            Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                            Padding="16,9,12,9"
+                            Visibility="{Binding UseMeasurementPointCards, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:MeasurementTargetIcon Size="19" Margin="0,0,9,0"
+                                   Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                            <TextBlock Text="{Binding Source={StaticResource LS_Input_MeasurementPoints_Title}, Path=Value}"
+                                       FontSize="17" VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource WinstonMedium}"
+                                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                        </StackPanel>
+                    </Border>
 
-            <!--Время выполнения в сек.-->
-            <dataControls:TimeInput Grid.Row="3"
-                                    x:Name="TimeTextBox"
-                                    Margin="5"
-                                    Header="{Binding Source={StaticResource LS_Input_Time_Title}, Path=Value}"
-                                    ExecutionHeader="Время выполнения"
-                                    Role="ExecutionTime"
-                                    Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Time}, Path=Value}"
-                                    Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
-                                    Visibility="{Binding IsTimeVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                    <!-- The accent continues behind the rounded upper corner of the points body. -->
+                    <Border Grid.ColumnSpan="2" Margin="0,0,0,-9" CornerRadius="9,9,0,0"
+                            BorderBrush="{DynamicResource NotificationInfoIconBrush}"
+                            BorderThickness="4,0,0,0" IsHitTestVisible="False"
+                            Visibility="{Binding UseMeasurementPointCards, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
 
-            <!--Время нарастания в сек.-->
-            <dataControls:TimeInput Grid.Row="4"
-                                    x:Name="TimeRampTextBox"
-                                    Margin="5"
-                                    Header="{Binding Source={StaticResource LS_Input_TimeRamp_Title}, Path=Value}"
-                                    ExecutionHeader="Время нарастания"
-                                    Role="RampTime"
-                                    Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Time}, Path=Value}"
-                                    Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
-                                    Visibility="{Binding IsTimeRampVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                    <Border Grid.Row="1" Grid.ColumnSpan="2" CornerRadius="9"
+                            Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+                            IsHitTestVisible="False"
+                            Visibility="{Binding UseMeasurementPointCards, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
 
-            <!--Напряжение в В.-->
-            <dataControls:ElectricalInput Grid.Row="5"
-                                          x:Name="VoltageTextBox"
-                                          Margin="5"
-                                          Header="{Binding Source={StaticResource LS_Input_Voltage_Title}, Path=Value}"
-                                          ExecutionHeader="Напряжение"
-                                          Role="Voltage"
-                                          Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                                          Unit="{Binding Source={StaticResource LS_Unit_Volts}, Path=Value}"
-                                          Visibility="{Binding IsVoltageVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                    <dataControls:PointInput x:Name="FirstPointTextBox" Text="1.6.1" Role="First"
+                                             CardNumber="1"
+                                             Header="{Binding PresentationHeader, RelativeSource={RelativeSource Self}}"
+                                             UseMeasurementCard="{Binding UseMeasurementPointCards, ElementName=InputRoot}"
+                                             Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}">
+                        <dataControls:PointInput.Style>
+                            <Style TargetType="dataControls:PointInput">
+                                <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_First_Title}, Path=Value}"/>
+                                <Setter Property="ExecutionHeader" Value="Первая точка"/>
+                                <Setter Property="Margin" Value="5"/>
+                                <Style.Triggers>
+                                    <Trigger Property="UseMeasurementCard" Value="True">
+                                        <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_First}, Path=Value}"/>
+                                        <Setter Property="ExecutionHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_First}, Path=Value}"/>
+                                        <Setter Property="Grid.Row" Value="1"/>
+                                        <Setter Property="Margin" Value="8,8,5,8"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </dataControls:PointInput.Style>
+                    </dataControls:PointInput>
+                    <dataControls:PointInput x:Name="LastPointTextBox" Text="1.6.100" Role="Second"
+                                             CardNumber="2"
+                                             Header="{Binding PresentationHeader, RelativeSource={RelativeSource Self}}"
+                                             UseMeasurementCard="{Binding UseMeasurementPointCards, ElementName=InputRoot}"
+                                             Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}">
+                        <dataControls:PointInput.Style>
+                            <Style TargetType="dataControls:PointInput">
+                                <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_Second_Title}, Path=Value}"/>
+                                <Setter Property="ExecutionHeader" Value="Вторая точка"/>
+                                <Setter Property="Margin" Value="5"/>
+                                <Setter Property="Grid.Row" Value="1"/>
+                                <Style.Triggers>
+                                    <Trigger Property="UseMeasurementCard" Value="True">
+                                        <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_Second}, Path=Value}"/>
+                                        <Setter Property="ExecutionHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_Second}, Path=Value}"/>
+                                        <Setter Property="Grid.Column" Value="1"/>
+                                        <Setter Property="Margin" Value="5,8,8,8"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </dataControls:PointInput.Style>
+                    </dataControls:PointInput>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="2" Grid.RowSpan="4">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="True">
+                                <Setter Property="Margin" Value="0,5"/>
+                                <Setter Property="CornerRadius" Value="10"/>
+                                <Setter Property="Background" Value="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                            CornerRadius="9,9,0,0" Padding="16,9,12,9"
+                            Visibility="{Binding UseModeParameterCard, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:SettingsGearIcon Size="22" Margin="0,0,9,0"
+                                                    Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                            <TextBlock Text="{Binding Source={StaticResource LS_Input_ModeParameters_Title}, Path=Value}"
+                                       FontSize="17" VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource WinstonMedium}"
+                                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Margin="0,0,0,-9" CornerRadius="9,9,0,0"
+                            BorderBrush="{DynamicResource NotificationInfoIconBrush}"
+                            BorderThickness="4,0,0,0" IsHitTestVisible="False"
+                            Visibility="{Binding UseModeParameterCard, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
+                    <Border Grid.Row="1" Grid.RowSpan="4" CornerRadius="9"
+                            Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+                            IsHitTestVisible="False"
+                            Visibility="{Binding UseModeParameterCard, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
+
+                    <dataControls:ElectricalInput Grid.Row="1"
+                                                  x:Name="ElectricalTextBox"
+                                                  UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                                  InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Electrical}, Path=Value}"
+                                                  Margin="5"
+                                                  Header="{Binding Source={StaticResource LS_Input_Electrical_Title}, Path=Value}"
+                                                  ExecutionHeader="Электрический параметр"
+                                                  Role="Parameter"
+                                                  Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
+                                                  Unit="{Binding UnitElectrical, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <!--Время выполнения в сек.-->
+                    <dataControls:TimeInput Grid.Row="2"
+                                            x:Name="TimeTextBox"
+                                            UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                            InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Time}, Path=Value}"
+                                            Margin="5"
+                                            Header="{Binding Source={StaticResource LS_Input_Time_Title}, Path=Value}"
+                                            ExecutionHeader="Время выполнения"
+                                            Role="ExecutionTime"
+                                            Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Time}, Path=Value}"
+                                            Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
+                                            Visibility="{Binding IsTimeVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+
+                    <!--Время нарастания в сек.-->
+                    <dataControls:TimeInput Grid.Row="3"
+                                            x:Name="TimeRampTextBox"
+                                            UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                            InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Ramp}, Path=Value}"
+                                            Margin="5"
+                                            Header="{Binding Source={StaticResource LS_Input_TimeRamp_Title}, Path=Value}"
+                                            ExecutionHeader="Время нарастания"
+                                            Role="RampTime"
+                                            Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Time}, Path=Value}"
+                                            Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
+                                            Visibility="{Binding IsTimeRampVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+
+                    <!--Напряжение в В.-->
+                    <dataControls:ElectricalInput Grid.Row="4"
+                                                  x:Name="VoltageTextBox"
+                                                  UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                                  InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Voltage}, Path=Value}"
+                                                  Margin="5"
+                                                  Header="{Binding Source={StaticResource LS_Input_Voltage_Title}, Path=Value}"
+                                                  ExecutionHeader="Напряжение"
+                                                  Role="Voltage"
+                                                  Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
+                                                  Unit="{Binding Source={StaticResource LS_Unit_Volts}, Path=Value}"
+                                                  Visibility="{Binding IsVoltageVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+
+                </Grid>
+            </Border>
 
             <!--Шины для проверки-->
             <dataControls:BusInput Grid.Row="6"

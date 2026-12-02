@@ -20,6 +20,24 @@ namespace Ask.UI.Components.InputField
   {
     #region Свойства отображения элементов.
 
+    public static readonly DependencyProperty UseModeParameterCardProperty =
+      DependencyProperty.Register(nameof(UseModeParameterCard), typeof(bool), typeof(InputField), new PropertyMetadata(false));
+
+    public bool UseModeParameterCard
+    {
+      get => (bool)GetValue(UseModeParameterCardProperty);
+      set => SetValue(UseModeParameterCardProperty, value);
+    }
+
+    public static readonly DependencyProperty UseMeasurementPointCardsProperty =
+      DependencyProperty.Register(nameof(UseMeasurementPointCards), typeof(bool), typeof(InputField), new PropertyMetadata(false));
+
+    public bool UseMeasurementPointCards
+    {
+      get => (bool)GetValue(UseMeasurementPointCardsProperty);
+      set => SetValue(UseMeasurementPointCardsProperty, value);
+    }
+
     /// <summary>
     /// Свойство зависимости, определяющее, отображается ли поле времени.
     /// </summary>

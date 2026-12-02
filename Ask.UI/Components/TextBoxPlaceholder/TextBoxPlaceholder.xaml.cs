@@ -10,6 +10,15 @@ using System.Windows.Media;
 
 namespace Ask.UI.Components.TextBoxPlaceholder
 {
+  internal sealed class InlineUnitConverter : IValueConverter
+  {
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+      => value is string unit ? unit.Trim().TrimStart(',').TrimStart() : string.Empty;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+      => Binding.DoNothing;
+  }
+
   /// <summary>
   /// TextBox с Placeholder внутри самого поля.
   /// </summary>
@@ -18,6 +27,24 @@ namespace Ask.UI.Components.TextBoxPlaceholder
     /// <summary>
     /// Свойство зависимости для текста placeholder'а, отображаемого внутри поля ввода.
     /// </summary>
+    public static readonly DependencyProperty UseParameterFrameProperty =
+      DependencyProperty.Register(nameof(UseParameterFrame), typeof(bool), typeof(TextBoxPlaceholder), new PropertyMetadata(false));
+
+    public bool UseParameterFrame
+    {
+      get => (bool)GetValue(UseParameterFrameProperty);
+      set => SetValue(UseParameterFrameProperty, value);
+    }
+
+    public static readonly DependencyProperty UseRoundedFrameProperty =
+      DependencyProperty.Register(nameof(UseRoundedFrame), typeof(bool), typeof(TextBoxPlaceholder), new PropertyMetadata(false));
+
+    public bool UseRoundedFrame
+    {
+      get => (bool)GetValue(UseRoundedFrameProperty);
+      set => SetValue(UseRoundedFrameProperty, value);
+    }
+
     public static readonly DependencyProperty PlaceholderProperty =
         DependencyProperty.Register(
             nameof(Placeholder),

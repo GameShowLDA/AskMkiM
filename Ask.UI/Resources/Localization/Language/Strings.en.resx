@@ -120,6 +120,30 @@
   <data name="input.placeholder" xml:space="preserve">
     <value>Enter a value...</value>
   </data>
+  <data name="input.modeParameters.title" xml:space="preserve">
+    <value>Mode parameters</value>
+  </data>
+  <data name="input.modeParameters.electrical" xml:space="preserve">
+    <value>Electrical parameter</value>
+  </data>
+  <data name="input.modeParameters.time" xml:space="preserve">
+    <value>Execution time</value>
+  </data>
+  <data name="input.modeParameters.ramp" xml:space="preserve">
+    <value>Ramp time</value>
+  </data>
+  <data name="input.modeParameters.voltage" xml:space="preserve">
+    <value>Voltage</value>
+  </data>
+  <data name="input.measurementPoints.title" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="input.measurementPoints.first" xml:space="preserve">
+    <value>Start point a.b.c</value>
+  </data>
+  <data name="input.measurementPoints.second" xml:space="preserve">
+    <value>End point a.b.c</value>
+  </data>
   <data name="input.first.title" xml:space="preserve">
     <value>Start point a.b.c</value>
   </data>
@@ -345,6 +369,27 @@
   <data name="protocol.header.title" xml:space="preserve">
     <value>Your title</value>
   </data>
+  <data name="protocol.metrology.button.start" xml:space="preserve">
+    <value>START</value>
+  </data>
+  <data name="protocol.metrology.button.repeat" xml:space="preserve">
+    <value>REPEAT</value>
+  </data>
+  <data name="protocol.metrology.button.pause" xml:space="preserve">
+    <value>PAUSE</value>
+  </data>
+  <data name="protocol.metrology.button.continue" xml:space="preserve">
+    <value>CONTINUE</value>
+  </data>
+  <data name="protocol.metrology.button.stop" xml:space="preserve">
+    <value>END TEST</value>
+  </data>
+  <data name="protocol.metrology.button.stepover" xml:space="preserve">
+    <value>STEP OVER</value>
+  </data>
+  <data name="protocol.metrology.button.stepinto" xml:space="preserve">
+    <value>STEP INTO</value>
+  </data>
   <data name="protocol.button.start" xml:space="preserve">
     <value>START (F5)</value>
   </data>
@@ -353,6 +398,12 @@
   </data>
   <data name="protocol.button.loop" xml:space="preserve">
     <value>LOOP</value>
+  </data>
+  <data name="protocol.mode.banner.working" xml:space="preserve">
+    <value>Live mode · with equipment</value>
+  </data>
+  <data name="protocol.mode.banner.idle" xml:space="preserve">
+    <value>Dry run · no equipment</value>
   </data>
   <data name="protocol.mode.working" xml:space="preserve">
     <value>Live equipment mode</value>

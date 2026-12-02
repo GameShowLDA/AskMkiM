@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="Ask.UI.Controls.ProtocolNew.ProtocolUI"
+﻿<UserControl x:Class="Ask.UI.Controls.ProtocolNew.ProtocolUI" x:Name="ProtocolRoot"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
@@ -11,6 +11,19 @@
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="800">
     <UserControl.Resources>
+        <DataTemplate x:Key="MetrologyActionContentTemplate">
+            <Grid Margin="14,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" Margin="10,0,0,0" MinWidth="34" TextAlignment="Right"
+                           Text="{Binding Path=(AutomationProperties.AcceleratorKey), RelativeSource={RelativeSource AncestorType=Button}}"
+                           VerticalAlignment="Center" Opacity="0.8"/>
+            </Grid>
+        </DataTemplate>
 
         <Style x:Key="ExecutionModeLabelStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
@@ -410,7 +423,7 @@
         <Border Name="ButtonPanels" Grid.Row="2" Background="Transparent">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="MenuButtonColumn" Width="Auto" MaxWidth="400"/>
+                    <ColumnDefinition x:Name="MenuButtonColumn" Width="Auto" MaxWidth="{Binding InputPanelMaxWidth, ElementName=ProtocolRoot}"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
@@ -423,6 +436,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <Border Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}" CornerRadius="13,13,0,0">
@@ -469,31 +483,98 @@
                                       HorizontalScrollBarVisibility="Disabled"
                                       CanContentScroll="False">
                             <StackPanel>
-                                <ContentControl  x:Name="ContentPanel" Content="{Binding ContentView}" Margin="20,10,20,10"/>
+                                <ContentControl  x:Name="ContentPanel" Content="{Binding ContentView}" Margin="{Binding InputPanelContentMargin, ElementName=ProtocolRoot}"/>
 
-                                <StackPanel x:Name="BigButtonsPanel" Margin="20,0,20,20">
-                                    <TextBlock Style="{StaticResource ExecutionModeLabelStyle}"
-                                               Margin="0,0,0,6"
-                                               Visibility="{Binding ElementName=StartButton, Path=Visibility}"/>
+                                <StackPanel x:Name="BigButtonsPanel">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Margin" Value="20,0,20,20"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                                                    <Setter Property="Margin" Value="10,0,10,20"/>
+                                                    <Setter Property="Width" Value="{Binding Content.ActualWidth, ElementName=ContentPanel}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Margin="0,0,0,6">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource ExecutionModeLabelStyle}">
+                                                <Setter Property="Visibility" Value="{Binding ElementName=StartButton, Path=Visibility}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ShowExecutionModeBanner, ElementName=ProtocolRoot}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
 
-                                    <Button x:Name="StartButton" 
-                                    ToolTip="Начать выполнение проверки (F5)"
-                                    Content="{Binding Source={StaticResource LS_Protocol_Btn_Start}, Path=Value}" 
-                                    Style="{DynamicResource ShadowButtonStyle}"/>
+                                    <Button x:Name="StartButton"
+                                    ToolTip="Начать выполнение проверки (F5)" >
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource ShadowButtonStyle}">
+                                                <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_Btn_Start}, Path=Value}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                        <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Start}, Path=Value}"/>
+                                                        <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                        <Setter Property="AutomationProperties.AcceleratorKey" Value="F5"/>
+                                                        <Setter Property="Background" Value="{DynamicResource TestsMainButtonGreenEndBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource TestsMainButtonGreenEndBrush}"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
 
-                                    <Button x:Name="RepeatButton" 
+                                    <Button x:Name="RepeatButton"
                                     ToolTip="Запустить повторное выполнение проверки (R)"
-                                    Content="{Binding Source={StaticResource LS_Protocol_Btn_Repeat}, Path=Value}" 
-                                    Margin="0,10,0,0" 
-                                    Style="{DynamicResource ShadowButtonStyle}" 
-                                    />
+                                    Margin="0,10,0,0" >
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource ShadowButtonStyle}">
+                                                <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_Btn_Repeat}, Path=Value}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                        <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Repeat}, Path=Value}"/>
+                                                        <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                        <Setter Property="AutomationProperties.AcceleratorKey" Value="R"/>
+                                                        <Setter Property="Background" Value="#315D96"/>
+                                                        <Setter Property="BorderBrush" Value="#315D96"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
 
-                                    <Button x:Name="PauseButton" 
+                                    <Button x:Name="PauseButton"
                                     ToolTip="Приостановить выполнение проверки (P/F5)"
-                                    Content="{Binding Source={StaticResource LS_Protocol_Btn_Stop}, Path=Value}" 
-                                    Margin="0,10,0,0"
-                                    Style="{DynamicResource ButtonStyleV5}"
-                                    />
+                                    Margin="0,10,0,0">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource ButtonStyleV5}">
+                                                <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_Btn_Stop}, Path=Value}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                        <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Pause}, Path=Value}"/>
+                                                        <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                        <Setter Property="AutomationProperties.AcceleratorKey" Value="F5"/>
+                                                        <Setter Property="Background" Value="{DynamicResource TestsMainButtonOrangeEndBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource TestsMainButtonOrangeStartBrush}"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
 
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -501,46 +582,130 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <Button x:Name="StepOver" 
+                                        <Button x:Name="StepOver"
                                         ToolTip="Выполнить следующий шаг без углубления в проверку (F10)"
-                                        Content="{Binding Source={StaticResource LS_Protocol_Btn_StepOver}, Path=Value}" 
-                                        FontSize="18" 
-                                        Grid.Column="0" 
-                                        Margin="0,10,5,0" 
-                                        Style="{StaticResource ShadowButtonStyle}" />
+                                        FontSize="18"
+                                        Grid.Column="0"
+                                        Margin="0,10,5,0">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource ShadowButtonStyle}">
+                                                    <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_Btn_StepOver}, Path=Value}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                            <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_StepOver}, Path=Value}"/>
+                                                            <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                            <Setter Property="BorderThickness" Value="0"/>
+                                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                            <Setter Property="AutomationProperties.AcceleratorKey" Value="F10"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
 
-                                        <Button x:Name="StepInto" 
+                                        <Button x:Name="StepInto"
                                         ToolTip="Выполнить следующий шаг с входом в проверку (F11)"
-                                        Content="{Binding Source={StaticResource LS_Protocol_Btn_StepInto}, Path=Value}" 
-                                        FontSize="18" 
-                                        Grid.Column="1" 
-                                        Margin="5,10,0,0" 
-                                        Cursor="Hand" 
-                                        Style="{StaticResource ShadowButtonStyle}"/>
+                                        FontSize="18"
+                                        Grid.Column="1"
+                                        Margin="5,10,0,0"
+                                        Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource ShadowButtonStyle}">
+                                                    <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_Btn_StepInto}, Path=Value}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                            <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_StepInto}, Path=Value}"/>
+                                                            <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                            <Setter Property="BorderThickness" Value="0"/>
+                                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                            <Setter Property="AutomationProperties.AcceleratorKey" Value="F11"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
 
                                     </Grid>
 
-                                    <Button x:Name="ContinueButton"  
+                                    <Button x:Name="ContinueButton"
                                     ToolTip="Возобновить выполнение проверки (P/F5)"
-                                    Content="{Binding Source={StaticResource LS_Protocol_Btn_Continue}, Path=Value}" 
-                                    FontSize="18" 
-                                    Grid.Column="0" 
-                                    Margin="0,10,0,0" 
-                                    Style="{DynamicResource ButtonStyleV6}"
-                                    />
+                                    FontSize="18"
+                                    Grid.Column="0"
+                                    Margin="0,10,0,0" >
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource ButtonStyleV6}">
+                                                <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_Btn_Continue}, Path=Value}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                        <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Continue}, Path=Value}"/>
+                                                        <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                        <Setter Property="AutomationProperties.AcceleratorKey" Value="F5"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
 
-                                    <Button x:Name="StopButton" 
+                                    <Button x:Name="StopButton"
                                     ToolTip="Остановить выполнение и завершить проверку (Esc)"
-                                    Content="{Binding Source={StaticResource LS_Protocol_Btn_Exit}, Path=Value}" 
-                                    FontSize="18" 
-                                    Grid.Column="1" 
-                                    Margin="0,10,0,0" 
-                                    Style="{DynamicResource ButtonStyleV7}"
-                                    />
+                                    FontSize="18"
+                                    Grid.Column="1"
+                                    Margin="0,10,0,0" >
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource ButtonStyleV7}">
+                                                <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_Btn_Exit}, Path=Value}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
+                                                        <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Stop}, Path=Value}"/>
+                                                        <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                        <Setter Property="AutomationProperties.AcceleratorKey" Value="Esc"/>
+                                                        <Setter Property="Background" Value="#943A42"/>
+                                                        <Setter Property="BorderBrush" Value="#943A42"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
 
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
+
+                        <Border Grid.Row="2" Margin="10,8,10,10" HorizontalAlignment="Left" Width="{Binding Content.ActualWidth, ElementName=ContentPanel}" Padding="12,9" CornerRadius="9">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Setter Property="Background" Value="#7E3037"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ShowExecutionModeBanner, ElementName=ProtocolRoot}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsIdleExecutionMode, RelativeSource={RelativeSource AncestorType=local:ProtocolUI}}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource TestsMainButtonGreenEndBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Banner_Working}, Path=Value}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsIdleExecutionMode, RelativeSource={RelativeSource AncestorType=local:ProtocolUI}}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                                                <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Banner_Idle}, Path=Value}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
                     </Grid>
                 </Border>
 
