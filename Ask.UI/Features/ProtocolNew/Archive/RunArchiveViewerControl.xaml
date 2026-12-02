@@ -1,0 +1,6 @@
+<UserControl x:Class="Ask.UI.Features.ProtocolNew.Archive.RunArchiveViewerControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:workspace="clr-namespace:Ask.UI.ThirdParty.Docking.Integration.ExecutionWorkspace">
+    <workspace:ExecutionWorkspaceControl x:Name="ArchiveWorkspace" />
+</UserControl>

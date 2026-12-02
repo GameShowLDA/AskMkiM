@@ -71,8 +71,8 @@ internal sealed class ExecutionFinalizer
         AsAsync(() => processingStateChanged?.Invoke(false))),
       ("вывод обязательного финального блока программы контроля",
         () => _protocolCompletionService.AppendControlProgramCompletionAsync(settings, protocol, completionStatus)),
-      ("сохранение протоколов",
-        () => _protocolCompletionService.SaveAndExposeAsync(settings, protocol)),
+      ("сохранение архива запуска",
+        () => _protocolCompletionService.SaveRunArchiveAsync(settings, protocol, completionStatus)),
       ("завершение сбора журнала", AsAsync(protocol.StopLogCapture)));
   }
 
