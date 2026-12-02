@@ -2,6 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:LocalizeStrings="clr-namespace:Ask.UI.Infrastructure.Localization">
 
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Mode_Working" Key="protocol.mode.working" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Mode_Idle" Key="protocol.mode.idle" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Header_File"        Key="protocol.header.file" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Header_Title"       Key="protocol.header.title" />
 

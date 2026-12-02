@@ -32,6 +32,7 @@ namespace Ask.UI.Components.ProtocolListBox
     private const double ZoomStep = 1.0;
     private const double DefaultFontSize = 20.0;
     private const double MouseWheelScrollStep = 48.0;
+    private const double ScrollEndTolerance = 2.0;
     private readonly List<ShowMessageModel> _historyMessages = new();
     private readonly List<(int LineNumber, ErrorOverviewSeverity Severity, string Message)> _errorOverviewDiagnostics = new();
     private readonly List<(int LineNumber, ErrorOverviewSeverity Severity, string Message)> _overviewDiagnostics = new();
@@ -353,8 +354,25 @@ namespace Ask.UI.Components.ProtocolListBox
 
     private void ProtocolVerticalScrollBar_Scroll(object sender, ScrollEventArgs e)
     {
-      _followTail = false;
-      _protocolScrollViewer?.ScrollToVerticalOffset(e.NewValue);
+      // Отпускание ползунка не меняет позицию и не отменяет последнее решение о прокрутке.
+      if (_protocolScrollViewer == null || e.ScrollEventType == ScrollEventType.EndScroll)
+      {
+        return;
+      }
+
+      _followTail = e.ScrollEventType == ScrollEventType.Last ||
+        e.NewValue >= ProtocolVerticalScrollBar.Maximum - ScrollEndTolerance;
+
+      if (_followTail)
+      {
+        _protocolScrollViewer.ScrollToVerticalOffset(_protocolScrollViewer.ExtentHeight);
+        // Высота журнала может увеличиться между перетаскиванием и обновлением разметки.
+        RequestScrollToEnd();
+      }
+      else
+      {
+        _protocolScrollViewer.ScrollToVerticalOffset(e.NewValue);
+      }
     }
 
     private void RefreshErrorOverviewViewport()
@@ -1226,9 +1244,8 @@ namespace Ask.UI.Components.ProtocolListBox
         return true;
       }
 
-      const double tolerance = 2.0;
       return _protocolScrollViewer.VerticalOffset >=
-        _protocolScrollViewer.ScrollableHeight - tolerance;
+        _protocolScrollViewer.ScrollableHeight - ScrollEndTolerance;
     }
 
     public Task AppendEmptyLineAsync(int indentLevel = 0)

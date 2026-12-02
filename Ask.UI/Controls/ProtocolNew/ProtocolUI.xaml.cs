@@ -212,8 +212,27 @@ namespace Ask.UI.Controls.ProtocolNew
       ButtonService = this;
     }
 
+    private static readonly DependencyPropertyKey IsIdleExecutionModePropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(IsIdleExecutionMode), typeof(bool), typeof(ProtocolUI),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty IsIdleExecutionModeProperty = IsIdleExecutionModePropertyKey.DependencyProperty;
+
+    public bool IsIdleExecutionMode => (bool)GetValue(IsIdleExecutionModeProperty);
+
+    private void UpdateExecutionMode(object? sender, bool isIdle)
+    {
+      if (Dispatcher.CheckAccess())
+        SetValue(IsIdleExecutionModePropertyKey, isIdle);
+      else
+        Dispatcher.BeginInvoke(new Action(() => SetValue(IsIdleExecutionModePropertyKey, ExecutionConfig.GetIsIdleModeEnabled())));
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+      ExecutionConfig.IdleModeChange -= UpdateExecutionMode;
+      ExecutionConfig.IdleModeChange += UpdateExecutionMode;
+      UpdateExecutionMode(null, ExecutionConfig.GetIsIdleModeEnabled());
       AttachEventSubscriptions();
       UpdateProtocolManagerLayout();
     }
@@ -495,6 +514,7 @@ namespace Ask.UI.Controls.ProtocolNew
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+      ExecutionConfig.IdleModeChange -= UpdateExecutionMode;
       if (!_eventSubscriptionsAttached)
       {
         return;

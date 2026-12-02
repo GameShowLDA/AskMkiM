@@ -12,6 +12,18 @@
              d:DesignHeight="600" d:DesignWidth="800">
     <UserControl.Resources>
 
+        <Style x:Key="ExecutionModeLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+            <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Mode_Working}, Path=Value}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsIdleExecutionMode, RelativeSource={RelativeSource AncestorType=local:ProtocolUI}}" Value="True">
+                    <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Mode_Idle}, Path=Value}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="BorderedTextBox" TargetType="TextBox">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontSize" Value="20"/>
@@ -292,8 +304,14 @@
                     </Grid.ColumnDefinitions>
 
                     <Icons:PlayIcon Size="16" IsHitTestVisible="False"/>
-                    <TextBlock Name="headerFile" 
-                               Text="{Binding Source={StaticResource LS_Protocol_Header_File}, Path=Value}" Grid.Column="2" Foreground="{StaticResource ForegroundSolidColorBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Name="headerFile"
+                                   Text="{Binding Source={StaticResource LS_Protocol_Header_File}, Path=Value}"
+                                   Foreground="{StaticResource ForegroundSolidColorBrush}" FontSize="13"
+                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{StaticResource ExecutionModeLabelStyle}"
+                                   Foreground="{StaticResource ForegroundSolidColorBrush}"/>
+                    </StackPanel>
                 </Grid>
             </Button>
 
@@ -454,6 +472,9 @@
                                 <ContentControl  x:Name="ContentPanel" Content="{Binding ContentView}" Margin="20,10,20,10"/>
 
                                 <StackPanel x:Name="BigButtonsPanel" Margin="20,0,20,20">
+                                    <TextBlock Style="{StaticResource ExecutionModeLabelStyle}"
+                                               Margin="0,0,0,6"
+                                               Visibility="{Binding ElementName=StartButton, Path=Visibility}"/>
 
                                     <Button x:Name="StartButton" 
                                     ToolTip="Начать выполнение проверки (F5)"

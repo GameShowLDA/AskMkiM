@@ -131,6 +131,13 @@ namespace Ask.UI.Controls.ErrorList
     private void IssueTable_KeyDown(object sender, KeyEventArgs e)
     {
       var key = e.Key == Key.System ? e.SystemKey : e.Key;
+      if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && SelectedIssue is { } issue)
+      {
+        ItemDoubleClicked?.Invoke(issue);
+        e.Handled = true;
+        return;
+      }
+
       if (key == Key.F9)
       {
         BreakpointToggleRequested?.Invoke(this, new IssueBreakpointToggleRequestedEventArgs(SelectedIssue));

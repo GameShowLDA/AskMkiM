@@ -357,8 +357,14 @@
   <data name="protocol.button.loop" xml:space="preserve">
     <value>ЗАЦИКЛИТЬ</value>
   </data>
+  <data name="protocol.mode.working" xml:space="preserve">
+    <value>Рабочий режим</value>
+  </data>
+  <data name="protocol.mode.idle" xml:space="preserve">
+    <value>Холостой режим (без оборудования)</value>
+  </data>
   <data name="protocol.button.stop" xml:space="preserve">
-    <value>ОСТАНОВИТЬ(P)</value>
+    <value>Пауза (P)</value>
   </data>
   <data name="protocol.button.stepover" xml:space="preserve">
     <value>Поверх(F10)</value>
@@ -367,10 +373,10 @@
     <value>Вглубь(F11)</value>
   </data>
   <data name="protocol.button.continue" xml:space="preserve">
-    <value>ПРОДОЛЖИТЬ(P)</value>
+    <value>Продолжить (P)</value>
   </data>
   <data name="protocol.button.exit" xml:space="preserve">
-    <value>ЗАВЕРШИТЬ(Esc)</value>
+    <value>Завершить проверку (Esc)</value>
   </data>
   <data name="protocol.tooltip.start" xml:space="preserve">
     <value>Запустить (Enter/F5)</value>
