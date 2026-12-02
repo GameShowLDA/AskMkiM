@@ -14,7 +14,7 @@ using static Ask.Core.Services.EventCore.Adapters.ExecutionEventAdapter;
 namespace Ask.UI.Components.InputField
 {
   /// <summary>
-  /// Проверяет, что все обязательные поля режима СИ заполнены, не проверяя формат значений.
+  /// Проверяет, что все обязательные поля режима измерения заполнены, не проверяя формат значений.
   /// </summary>
   public sealed class RequiredMeasurementFieldsConverter : System.Windows.Data.IMultiValueConverter
   {
@@ -34,18 +34,46 @@ namespace Ask.UI.Components.InputField
   public partial class InputField : UserControl, IInputFieldAccessor, IInputHighlightService
   {
     /// <summary>
-    /// Идентифицирует свойство заполненности двух точек и трёх параметров режима СИ.
+    /// Идентифицирует свойство заполненности обязательных полей режима измерения.
     /// </summary>
     public static readonly DependencyProperty HasCompleteMeasurementInputProperty =
       DependencyProperty.Register(nameof(HasCompleteMeasurementInput), typeof(bool), typeof(InputField), new PropertyMetadata(false));
 
     /// <summary>
-    /// Получает или задаёт признак того, что обязательные поля СИ содержат непустой текст.
+    /// Получает или задаёт признак того, что обязательные поля режима содержат непустой текст.
     /// </summary>
     public bool HasCompleteMeasurementInput
     {
       get => (bool)GetValue(HasCompleteMeasurementInputProperty);
       set => SetValue(HasCompleteMeasurementInputProperty, value);
+    }
+
+    /// <summary>
+    /// Идентифицирует набор обязательных полей текущего режима.
+    /// </summary>
+    public static readonly DependencyProperty RequiredMeasurementFieldsProperty =
+      DependencyProperty.Register(nameof(RequiredMeasurementFields), typeof(MeasurementInputRequirements), typeof(InputField),
+        new PropertyMetadata(MeasurementInputRequirements.None, OnRequiredMeasurementFieldsChanged));
+
+    /// <summary>
+    /// Получает или задаёт набор полей, обязательных для запуска измерения.
+    /// </summary>
+    public MeasurementInputRequirements RequiredMeasurementFields
+    {
+      get => (MeasurementInputRequirements)GetValue(RequiredMeasurementFieldsProperty);
+      set => SetValue(RequiredMeasurementFieldsProperty, value);
+    }
+
+    /// <summary>
+    /// Переподключает проверку при изменении набора обязательных полей.
+    /// </summary>
+    private static void OnRequiredMeasurementFieldsChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+      var input = (InputField)target;
+      if (input.FirstPointTextBox != null)
+      {
+        input.BindMeasurementInputCompleteness();
+      }
     }
 
     #region Свойства отображения элементов.
@@ -257,9 +285,31 @@ namespace Ask.UI.Components.InputField
         Converter = new RequiredMeasurementFieldsConverter(),
       };
 
-      foreach (var field in new FrameworkElement[] { FirstPointTextBox, LastPointTextBox, ElectricalTextBox, TimeTextBox, VoltageTextBox })
+      var fields = new (MeasurementInputRequirements Requirement, FrameworkElement Element)[]
       {
-        binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = field });
+        (MeasurementInputRequirements.FirstPoint, FirstPointTextBox),
+        (MeasurementInputRequirements.LastPoint, LastPointTextBox),
+        (MeasurementInputRequirements.Electrical, ElectricalTextBox),
+        (MeasurementInputRequirements.Time, TimeTextBox),
+        (MeasurementInputRequirements.Voltage, VoltageTextBox),
+        (MeasurementInputRequirements.RampTime, TimeRampTextBox),
+      };
+
+      var unresolved = RequiredMeasurementFields;
+      foreach (var (requirement, element) in fields)
+      {
+        if ((unresolved & requirement) != 0)
+        {
+          binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = element });
+          unresolved &= ~requirement;
+        }
+      }
+
+      if (unresolved != MeasurementInputRequirements.None || binding.Bindings.Count == 0)
+      {
+        System.Windows.Data.BindingOperations.ClearBinding(this, HasCompleteMeasurementInputProperty);
+        SetCurrentValue(HasCompleteMeasurementInputProperty, false);
+        return;
       }
 
       SetBinding(HasCompleteMeasurementInputProperty, binding);

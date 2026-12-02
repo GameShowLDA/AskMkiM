@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:protocol="clr-namespace:Ask.UI.Controls.ProtocolNew"
+                    xmlns:fields="clr-namespace:Ask.UI.Components.InputField">
+
+    <Style x:Key="MetrologyProtocolPanelStyle" TargetType="{x:Type protocol:ProtocolUI}">
+        <Setter Property="InputPanelMaxWidth" Value="560"/>
+        <Setter Property="InputPanelContentMargin" Value="10"/>
+        <Setter Property="ShowExecutionModeBanner" Value="True"/>
+        <Setter Property="UseMetrologyExecutionButtonStyle" Value="True"/>
+        <Setter Property="CanStartWithCurrentInputs" Value="{Binding Path=ContentView.HasCompleteMeasurementInput, RelativeSource={RelativeSource Self}, FallbackValue=False}"/>
+    </Style>
+
+    <Style x:Key="MetrologyInputFieldStyle" TargetType="{x:Type fields:InputField}">
+        <Setter Property="Width" Value="472"/>
+        <Setter Property="UseMeasurementPointCards" Value="True"/>
+        <Setter Property="UseModeParameterCard" Value="True"/>
+    </Style>
+
+</ResourceDictionary>
