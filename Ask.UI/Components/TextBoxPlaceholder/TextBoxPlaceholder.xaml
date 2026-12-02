@@ -113,6 +113,55 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+
+            <Grid Grid.ColumnSpan="2" IsHitTestVisible="False">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseRoundedFrame, RelativeSource={RelativeSource AncestorType=local:TextBoxPlaceholder}}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding UseParameterFrame, RelativeSource={RelativeSource AncestorType=local:TextBoxPlaceholder}}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Border CornerRadius="{Binding CornerRadius, ElementName=BorderData}">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#30000000" Offset="0"/>
+                            <GradientStop Color="#00000000" Offset="0.28"/>
+                            <GradientStop Color="#00FFFFFF" Offset="0.76"/>
+                            <GradientStop Color="#20FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Border CornerRadius="{Binding CornerRadius, ElementName=BorderData}">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#20000000" Offset="0"/>
+                            <GradientStop Color="#00000000" Offset="0.07"/>
+                            <GradientStop Color="#00FFFFFF" Offset="0.96"/>
+                            <GradientStop Color="#14FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Border CornerRadius="{Binding CornerRadius, ElementName=BorderData}"
+                        BorderBrush="{DynamicResource NotificationInfoIconBrush}" BorderThickness="1">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Opacity" Value="0"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=local:TextBoxPlaceholder}}" Value="True">
+                                    <Setter Property="Opacity" Value="0.8"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 
