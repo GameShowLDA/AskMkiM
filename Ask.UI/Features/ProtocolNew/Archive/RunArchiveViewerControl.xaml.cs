@@ -7,6 +7,8 @@ using Ask.UI.Controls.TextEditorControl;
 using Ask.UI.ThirdParty.Docking.Integration.ExecutionWorkspace;
 using System.ComponentModel;
 using System.IO;
+using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -19,6 +21,7 @@ public partial class RunArchiveViewerControl : UserControl
 
   private readonly string _layoutPath = BuildLayoutPath();
   private readonly bool _showingProgram;
+  private readonly bool _hasInspectionProtocol;
   private Window? _hostWindow;
   private bool _layoutInitialized;
 
@@ -28,6 +31,7 @@ public partial class RunArchiveViewerControl : UserControl
   {
     InitializeComponent();
     _showingProgram = archive.ControlProgramText != null;
+    _hasInspectionProtocol = !string.IsNullOrWhiteSpace(archive.InspectionProtocolText);
 
     var leftEditor = new TextEditorUI(archive.ControlProgramText == null ? FileType.None : FileType.OPK)
     {
@@ -42,18 +46,23 @@ public partial class RunArchiveViewerControl : UserControl
       ExecutionWorkspacePane.Protocol,
       archive.ControlProgramText == null ? "Данные запуска" : "Программа контроля");
 
-    UserControl protocols = string.IsNullOrWhiteSpace(archive.InspectionProtocolText)
-      ? new SavedExecutionProtocolUI(executionMessages)
-      : new SavedProtocolPairUI(executionMessages, archive.InspectionProtocolText);
-    if (protocols is SavedProtocolPairUI protocolPair)
-      protocolPair.ExportPdfRequested += text => ExportPdfRequested?.Invoke(text);
-    ArchiveWorkspace.SetContent(ExecutionWorkspacePane.Result, protocols);
-    ArchiveWorkspace.SetTitle(ExecutionWorkspacePane.Result, "Протоколы запуска");
+    ArchiveWorkspace.SetContent(
+      ExecutionWorkspacePane.Equipment,
+      new SavedExecutionProtocolUI(executionMessages));
+    ArchiveWorkspace.SetTitle(ExecutionWorkspacePane.Equipment, "Протокол выполнения");
+    if (_hasInspectionProtocol)
+    {
+      var inspectionProtocol = new SavedArchiveInspectionProtocolUI(archive.InspectionProtocolText);
+      inspectionProtocol.ExportPdfRequested += text => ExportPdfRequested?.Invoke(text);
+      ArchiveWorkspace.SetContent(ExecutionWorkspacePane.Translation, inspectionProtocol);
+      ArchiveWorkspace.SetTitle(ExecutionWorkspacePane.Translation, "Итоговый протокол");
+    }
 
     ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Errors);
-    ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Equipment);
-    ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Translation);
     ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Source);
+    ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Result);
+    if (!_hasInspectionProtocol)
+      ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Translation);
 
     Loaded += OnLoaded;
     Unloaded += OnUnloaded;
@@ -65,13 +74,18 @@ public partial class RunArchiveViewerControl : UserControl
     {
       ArchiveWorkspace.TryRestoreLayout(_layoutPath);
       ArchiveWorkspace.SetTitle(ExecutionWorkspacePane.Protocol, _showingProgram ? "Программа контроля" : "Данные запуска");
-      ArchiveWorkspace.SetTitle(ExecutionWorkspacePane.Result, "Протоколы запуска");
+      ArchiveWorkspace.SetTitle(ExecutionWorkspacePane.Equipment, "Протокол выполнения");
+      if (ArchiveWorkspace.IsPaneVisible(ExecutionWorkspacePane.Translation))
+        ArchiveWorkspace.SetTitle(ExecutionWorkspacePane.Translation, "Итоговый протокол");
       ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Errors);
-      ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Equipment);
-      ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Translation);
       ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Source);
+      ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Result);
+      if (_hasInspectionProtocol)
+        ArchiveWorkspace.ShowPane(ExecutionWorkspacePane.Translation, activate: false);
+      else
+        ArchiveWorkspace.HidePane(ExecutionWorkspacePane.Translation);
       ArchiveWorkspace.ShowPane(ExecutionWorkspacePane.Protocol, activate: false);
-      ArchiveWorkspace.ShowPane(ExecutionWorkspacePane.Result);
+      ArchiveWorkspace.ShowPane(ExecutionWorkspacePane.Equipment);
       _layoutInitialized = true;
     }
 
@@ -118,15 +132,70 @@ public partial class RunArchiveViewerControl : UserControl
     return Path.Combine(
       Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
       "AskMkiM",
-      "run-archive-viewer",
+      "run-archive-viewer-v2",
       $"{role}.avalondock.json");
   }
 
   private static string FormatMetadataAndParameters(string metadataJson, string? parameters)
   {
-    if (string.IsNullOrWhiteSpace(parameters))
-      return metadataJson;
+    using var document = JsonDocument.Parse(metadataJson);
+    var metadata = document.RootElement;
+    var output = new StringBuilder();
 
-    return $"{metadataJson}{Environment.NewLine}{Environment.NewLine}Параметры выполнения:{Environment.NewLine}{parameters}";
+    AppendValue(output, "Запуск", ReadString(metadata, "Name"));
+    AppendValue(output, "Тип проверки", TranslateCheckType(ReadString(metadata, "CheckType")));
+    AppendValue(output, "Режим", ReadString(metadata, "Mode"));
+    AppendValue(output, "Начало", FormatDate(ReadString(metadata, "StartedAt")));
+    AppendValue(output, "Окончание", FormatDate(ReadString(metadata, "FinishedAt")));
+    AppendValue(output, "Длительность", ReadString(metadata, "Duration"));
+    AppendValue(output, "Результат", TranslateCompletionStatus(ReadString(metadata, "CompletionStatus")));
+
+    string objectCode = ReadString(metadata, "ControlObjectCode");
+    string objectName = ReadString(metadata, "ControlObjectName");
+    string controlObject = string.Join(" — ", new[] { objectCode, objectName }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    AppendValue(output, "Объект контроля", controlObject);
+    AppendValue(output, "Версия приложения", ReadString(metadata, "ApplicationVersion"));
+
+    if (!string.IsNullOrWhiteSpace(parameters))
+    {
+      output.AppendLine();
+      output.AppendLine("Параметры выполнения:");
+      output.AppendLine(parameters.TrimEnd());
+    }
+
+    return output.ToString().TrimEnd();
   }
+
+  private static string ReadString(JsonElement metadata, string propertyName) =>
+    metadata.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String
+      ? property.GetString() ?? string.Empty
+      : string.Empty;
+
+  private static void AppendValue(StringBuilder output, string label, string value)
+  {
+    if (!string.IsNullOrWhiteSpace(value))
+      output.AppendLine($"{label}: {value}");
+  }
+
+  private static string FormatDate(string value) =>
+    DateTimeOffset.TryParse(value, out var date)
+      ? date.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
+      : value;
+
+  private static string TranslateCheckType(string value) => value switch
+  {
+    "ControlProgram" => "Программа контроля",
+    "SelfTest" => "Самоконтроль",
+    "Metrology" => "Метрология",
+    "Test" => "Тест",
+    "None" => "Не указан",
+    _ => value
+  };
+
+  private static string TranslateCompletionStatus(string value) => value switch
+  {
+    "Success" => "Успешно",
+    "Interrupted" => "Прервано",
+    _ => value
+  };
 }
