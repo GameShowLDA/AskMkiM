@@ -5,6 +5,7 @@ using Ask.Core.Shared.Metadata.Enums.HotkeysEnums;
 using Ask.UI.Features.ProtocolNew.Controls;
 using Ask.UI.Features.ProtocolNew.Hotkeys;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using static Ask.LogLib.LoggerUtility;
 
@@ -427,16 +428,38 @@ namespace Ask.UI.Controls.ProtocolNew
     private void SetupEventHandlers()
     {
       SetEventControls();
-      StartButtonElement.PreviewMouseDown += StartMeasureResistanceButton_PreviewMouseDown;
-      StopButtonElement.PreviewMouseDown += ExitButton_PreviewMouseDown;
+      BindExecutionButton(StartButtonElement, StartButton, StartMeasureResistanceButton_PreviewMouseDown);
+      BindExecutionButton(StopButtonElement, StopButton, ExitButton_PreviewMouseDown);
 
-      PauseButtonElement.PreviewMouseDown += StopButton_PreviewMouseDown;
-      ContinueButtonElement.PreviewMouseDown += NextButton_PreviewMouseDown;
+      BindExecutionButton(PauseButtonElement, PauseButton, StopButton_PreviewMouseDown);
+      BindExecutionButton(ContinueButtonElement, ContinueButton, NextButton_PreviewMouseDown);
 
-      StepOverButtonElement.PreviewMouseDown += TopLayer_PreviewMouseDown;
-      StepIntoButtonElement.PreviewMouseDown += BottomLayer_PreviewMouseDown;
+      BindExecutionButton(StepOverButtonElement, StepOver, TopLayer_PreviewMouseDown);
+      BindExecutionButton(StepIntoButtonElement, StepInto, BottomLayer_PreviewMouseDown);
 
-      RepeatButtonElement.PreviewMouseDown += ReturnMeasureResistanceButton_PreviewMouseDown;
+      BindExecutionButton(RepeatButtonElement, RepeatButton, ReturnMeasureResistanceButton_PreviewMouseDown);
+    }
+
+    /// <summary>
+    /// Подключает управление мышью: кнопки панели СИ выполняют действие по Click, остальные сохраняют прежнее поведение.
+    /// </summary>
+    private void BindExecutionButton(UIElement legacyButton, Button metrologyButton, PreviewMouseDownEventHandler execute)
+    {
+      legacyButton.PreviewMouseDown += (sender, args) =>
+      {
+        if (!UseMetrologyExecutionButtonStyle || !ReferenceEquals(sender, metrologyButton))
+        {
+          execute(sender, args);
+        }
+      };
+
+      metrologyButton.Click += (sender, _) =>
+      {
+        if (UseMetrologyExecutionButtonStyle)
+        {
+          execute(sender, CreateMouseArgs());
+        }
+      };
     }
 
     /// <summary>
@@ -584,6 +607,12 @@ namespace Ask.UI.Controls.ProtocolNew
         Source = StartButtonElement
       };
 
+      if (UseMetrologyExecutionButtonStyle && ReferenceEquals(StartButtonElement, StartButton))
+      {
+        StartMeasureResistanceButton_PreviewMouseDown(StartButton, args);
+        return;
+      }
+
       StartButtonElement.RaiseEvent(args);
     }
 
@@ -594,6 +623,12 @@ namespace Ask.UI.Controls.ProtocolNew
         RoutedEvent = UIElement.PreviewMouseDownEvent,
         Source = StopButtonElement
       };
+
+      if (UseMetrologyExecutionButtonStyle && ReferenceEquals(StopButtonElement, StopButton))
+      {
+        ExitButton_PreviewMouseDown(StopButton, args);
+        return;
+      }
 
       StopButtonElement.RaiseEvent(args);
     }
@@ -606,6 +641,12 @@ namespace Ask.UI.Controls.ProtocolNew
         Source = PauseButtonElement
       };
 
+      if (UseMetrologyExecutionButtonStyle && ReferenceEquals(PauseButtonElement, PauseButton))
+      {
+        StopButton_PreviewMouseDown(PauseButton, args);
+        return;
+      }
+
       PauseButtonElement.RaiseEvent(args);
     }
 
@@ -616,6 +657,12 @@ namespace Ask.UI.Controls.ProtocolNew
         RoutedEvent = UIElement.PreviewMouseDownEvent,
         Source = ContinueButtonElement
       };
+
+      if (UseMetrologyExecutionButtonStyle && ReferenceEquals(ContinueButtonElement, ContinueButton))
+      {
+        NextButton_PreviewMouseDown(ContinueButton, args);
+        return;
+      }
 
       ContinueButtonElement.RaiseEvent(args);
     }

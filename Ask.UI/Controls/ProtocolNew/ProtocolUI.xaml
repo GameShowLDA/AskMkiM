@@ -11,128 +11,231 @@
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="800">
     <UserControl.Resources>
-        <DataTemplate x:Key="MetrologyActionContentTemplate">
-            <Grid Margin="14,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <ResourceDictionary>
+            <ControlTemplate x:Key="MetrologyActionButtonTemplate" TargetType="Button">
+                <Grid x:Name="ButtonRoot" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <ScaleTransform ScaleX="1" ScaleY="1"/>
+                    </Grid.RenderTransform>
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualStateGroup.Transitions>
+                                <VisualTransition GeneratedDuration="0:0:0.16"/>
+                                <VisualTransition To="Pressed" GeneratedDuration="0:0:0.08"/>
+                                <VisualTransition From="Pressed" GeneratedDuration="0:0:0.22"/>
+                                <VisualTransition To="Disabled" GeneratedDuration="0"/>
+                            </VisualStateGroup.Transitions>
+                            <VisualState x:Name="Normal"/>
+                            <VisualState x:Name="MouseOver">
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="ButtonRoot"
+                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                     To="1.008" Duration="0"/>
+                                    <DoubleAnimation Storyboard.TargetName="ButtonRoot"
+                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                     To="1.008" Duration="0"/>
+                                    <DoubleAnimation Storyboard.TargetName="ButtonBevel"
+                                                     Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                </Storyboard>
+                            </VisualState>
+                            <VisualState x:Name="Pressed">
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="RaisedShadows"
+                                                     Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
+                                    <DoubleAnimation Storyboard.TargetName="InsetShading"
+                                                     Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                    <DoubleAnimation Storyboard.TargetName="ButtonBevel"
+                                                     Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
+                                </Storyboard>
+                            </VisualState>
+                            <VisualState x:Name="Disabled">
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="RaisedShadows"
+                                                     Storyboard.TargetProperty="Opacity" To="0.2" Duration="0"/>
+                                </Storyboard>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                    <Grid x:Name="RaisedShadows" IsHitTestVisible="False">
+                        <Border CornerRadius="10" Background="{TemplateBinding Background}">
+                            <Border.Effect>
+                                <DropShadowEffect Color="{Binding Foreground.Color, RelativeSource={RelativeSource TemplatedParent}}" Direction="135" BlurRadius="8"
+                                                  ShadowDepth="2" Opacity="{DynamicResource TopPanelButtonHighlightOpacity}"/>
+                            </Border.Effect>
+                        </Border>
+                        <Border CornerRadius="10" Background="{TemplateBinding Background}">
+                            <Border.Effect>
+                                <DropShadowEffect Color="Black" Direction="315" BlurRadius="8"
+                                                  ShadowDepth="2" Opacity="0.4"/>
+                            </Border.Effect>
+                        </Border>
+                    </Grid>
+                    <Border x:Name="ButtonSurface" CornerRadius="10"
+                            Background="{TemplateBinding Background}"/>
+                    <Border x:Name="ButtonBevel" CornerRadius="10" BorderThickness="1"
+                            BorderBrush="{DynamicResource TopPanelButtonBevelBrush}"
+                            Opacity="0.65" IsHitTestVisible="False"/>
+                    <Grid x:Name="InsetShading" Opacity="0" IsHitTestVisible="False">
+                        <Border CornerRadius="10">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#80000000" Offset="0"/>
+                                    <GradientStop Color="#00000000" Offset="0.32"/>
+                                    <GradientStop Color="#00FFFFFF" Offset="0.68"/>
+                                    <GradientStop Color="#20FFFFFF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="10">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#50000000" Offset="0"/>
+                                    <GradientStop Color="#00000000" Offset="0.06"/>
+                                    <GradientStop Color="#00FFFFFF" Offset="0.94"/>
+                                    <GradientStop Color="#16FFFFFF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                    </Grid>
+                    <Border x:Name="FocusRing" CornerRadius="10" BorderThickness="1.5"
+                            BorderBrush="{DynamicResource ActiveBorderSolidColorBrush}"
+                            Opacity="0" IsHitTestVisible="False"/>
+                    <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      RecognizesAccessKey="True"/>
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.55"/>
+                        <Setter Property="Cursor" Value="Arrow"/>
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
 
-                <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Column="1" Margin="10,0,0,0" MinWidth="34" TextAlignment="Right"
-                           Text="{Binding Path=(AutomationProperties.AcceleratorKey), RelativeSource={RelativeSource AncestorType=Button}}"
-                           VerticalAlignment="Center" Opacity="0.8"/>
-            </Grid>
-        </DataTemplate>
+            <DataTemplate x:Key="MetrologyActionContentTemplate">
+                <Grid Margin="14,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-        <Style x:Key="ExecutionModeLabelStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
-            <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Mode_Working}, Path=Value}"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsIdleExecutionMode, RelativeSource={RelativeSource AncestorType=local:ProtocolUI}}" Value="True">
-                    <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Mode_Idle}, Path=Value}"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="1" Margin="10,0,0,0" MinWidth="34" TextAlignment="Right"
+                               Text="{Binding Path=(AutomationProperties.AcceleratorKey), RelativeSource={RelativeSource AncestorType=Button}}"
+                               VerticalAlignment="Center" Opacity="0.8"/>
+                </Grid>
+            </DataTemplate>
 
-        <Style x:Key="BorderedTextBox" TargetType="TextBox">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="FontSize" Value="20"/>
-            <Setter Property="Foreground" Value="Wheat"/>
-            <Setter Property="BorderThickness" Value="0"/>
-        </Style>
+            <Style x:Key="ExecutionModeLabelStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+                <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Mode_Working}, Path=Value}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsIdleExecutionMode, RelativeSource={RelativeSource AncestorType=local:ProtocolUI}}" Value="True">
+                        <Setter Property="Text" Value="{Binding Source={StaticResource LS_Protocol_Mode_Idle}, Path=Value}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
 
-        <Style x:Key="BorderStyle" TargetType="Border">
-            <Setter Property="BorderThickness" Value="0,0,0,2"/>
-            <Setter Property="BorderBrush" Value="White"/>
-            <Setter Property="Margin" Value="0,0,0,15"/>
-        </Style>
+            <Style x:Key="BorderedTextBox" TargetType="TextBox">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="FontSize" Value="20"/>
+                <Setter Property="Foreground" Value="Wheat"/>
+                <Setter Property="BorderThickness" Value="0"/>
+            </Style>
 
-        <Style x:Key="TopMenuButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Margin" Value="3,4"/>
-            <Setter Property="Padding" Value="8,4"/>
-            <Setter Property="MinHeight" Value="30"/>
-            <Setter Property="MinWidth" Value="34"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid SnapsToDevicePixels="True">
-                            <Border x:Name="ButtonChrome"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="6"/>
-                            <Border x:Name="HoverOverlay"
-                                    Background="{DynamicResource TestsInteractivePressedSolidColorBrush}"
-                                    CornerRadius="6"
-                                    Opacity="0"
-                                    IsHitTestVisible="False"/>
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay"
-                                                             Storyboard.TargetProperty="Opacity"
-                                                             To="0.12"
-                                                             Duration="0:0:0.12"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay"
-                                                             Storyboard.TargetProperty="Opacity"
-                                                             To="0"
-                                                             Duration="0:0:0.18"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                                <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource TestsInteractiveBackgroundSolidColorBrush}"/>
-                                <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource IsCheckedColorSolidColorBrush}"/>
-                                <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource TestsInteractivePressedSolidColorBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ButtonChrome" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+            <Style x:Key="BorderStyle" TargetType="Border">
+                <Setter Property="BorderThickness" Value="0,0,0,2"/>
+                <Setter Property="BorderBrush" Value="White"/>
+                <Setter Property="Margin" Value="0,0,0,15"/>
+            </Style>
 
-        <Style x:Key="TopMenuStartButtonStyle" TargetType="Button" BasedOn="{StaticResource TopMenuButtonStyle}">
-            <Setter Property="MinWidth" Value="150"/>
-            <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        </Style>
+            <Style x:Key="TopMenuButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderBrush" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Margin" Value="3,4"/>
+                <Setter Property="Padding" Value="8,4"/>
+                <Setter Property="MinHeight" Value="30"/>
+                <Setter Property="MinWidth" Value="34"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid SnapsToDevicePixels="True">
+                                <Border x:Name="ButtonChrome"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="6"/>
+                                <Border x:Name="HoverOverlay"
+                                        Background="{DynamicResource TestsInteractivePressedSolidColorBrush}"
+                                        CornerRadius="6"
+                                        Opacity="0"
+                                        IsHitTestVisible="False"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="HoverOverlay"
+                                                                 Storyboard.TargetProperty="Opacity"
+                                                                 To="0.12"
+                                                                 Duration="0:0:0.12"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <Trigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="HoverOverlay"
+                                                                 Storyboard.TargetProperty="Opacity"
+                                                                 To="0"
+                                                                 Duration="0:0:0.18"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.ExitActions>
+                                    <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource TestsInteractiveBackgroundSolidColorBrush}"/>
+                                    <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="ButtonChrome" Property="Background" Value="{DynamicResource IsCheckedColorSolidColorBrush}"/>
+                                    <Setter TargetName="ButtonChrome" Property="BorderBrush" Value="{DynamicResource TestsInteractivePressedSolidColorBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="ButtonChrome" Property="Opacity" Value="0.45"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
 
-        <DataTemplate x:Key="DynamicContentTemplate">
-            <StackPanel>
-                <ContentPresenter Content="{Binding}" />
-            </StackPanel>
-        </DataTemplate>
+            <Style x:Key="TopMenuStartButtonStyle" TargetType="Button" BasedOn="{StaticResource TopMenuButtonStyle}">
+                <Setter Property="MinWidth" Value="150"/>
+                <Setter Property="Padding" Value="10,4"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            </Style>
 
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-        <local:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis"/>
+            <DataTemplate x:Key="DynamicContentTemplate">
+                <StackPanel>
+                    <ContentPresenter Content="{Binding}" />
+                </StackPanel>
+            </DataTemplate>
 
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+            <local:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis"/>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid Background="Transparent">
@@ -520,6 +623,9 @@
                                                     <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
                                                         <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Start}, Path=Value}"/>
                                                         <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="Template" Value="{StaticResource MetrologyActionButtonTemplate}"/>
+                                                        <Setter Property="ClickMode" Value="Release"/>
+                                                        <Setter Property="Padding" Value="0"/>
                                                         <Setter Property="BorderThickness" Value="0"/>
                                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                                         <Setter Property="AutomationProperties.AcceleratorKey" Value="F5"/>
@@ -542,6 +648,9 @@
                                                     <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
                                                         <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Repeat}, Path=Value}"/>
                                                         <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="Template" Value="{StaticResource MetrologyActionButtonTemplate}"/>
+                                                        <Setter Property="ClickMode" Value="Release"/>
+                                                        <Setter Property="Padding" Value="0"/>
                                                         <Setter Property="BorderThickness" Value="0"/>
                                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                                         <Setter Property="AutomationProperties.AcceleratorKey" Value="R"/>
@@ -564,6 +673,9 @@
                                                     <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
                                                         <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Pause}, Path=Value}"/>
                                                         <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="Template" Value="{StaticResource MetrologyActionButtonTemplate}"/>
+                                                        <Setter Property="ClickMode" Value="Release"/>
+                                                        <Setter Property="Padding" Value="0"/>
                                                         <Setter Property="BorderThickness" Value="0"/>
                                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                                         <Setter Property="AutomationProperties.AcceleratorKey" Value="F5"/>
@@ -594,6 +706,9 @@
                                                         <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
                                                             <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_StepOver}, Path=Value}"/>
                                                             <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                            <Setter Property="Template" Value="{StaticResource MetrologyActionButtonTemplate}"/>
+                                                            <Setter Property="ClickMode" Value="Release"/>
+                                                            <Setter Property="Padding" Value="0"/>
                                                             <Setter Property="BorderThickness" Value="0"/>
                                                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                                             <Setter Property="AutomationProperties.AcceleratorKey" Value="F10"/>
@@ -616,6 +731,9 @@
                                                         <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
                                                             <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_StepInto}, Path=Value}"/>
                                                             <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                            <Setter Property="Template" Value="{StaticResource MetrologyActionButtonTemplate}"/>
+                                                            <Setter Property="ClickMode" Value="Release"/>
+                                                            <Setter Property="Padding" Value="0"/>
                                                             <Setter Property="BorderThickness" Value="0"/>
                                                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                                             <Setter Property="AutomationProperties.AcceleratorKey" Value="F11"/>
@@ -639,6 +757,9 @@
                                                     <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
                                                         <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Continue}, Path=Value}"/>
                                                         <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="Template" Value="{StaticResource MetrologyActionButtonTemplate}"/>
+                                                        <Setter Property="ClickMode" Value="Release"/>
+                                                        <Setter Property="Padding" Value="0"/>
                                                         <Setter Property="BorderThickness" Value="0"/>
                                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                                         <Setter Property="AutomationProperties.AcceleratorKey" Value="F5"/>
@@ -660,6 +781,9 @@
                                                     <DataTrigger Binding="{Binding UseMetrologyExecutionButtonStyle, ElementName=ProtocolRoot}" Value="True">
                                                         <Setter Property="Content" Value="{Binding Source={StaticResource LS_Protocol_MetrologyBtn_Stop}, Path=Value}"/>
                                                         <Setter Property="ContentTemplate" Value="{StaticResource MetrologyActionContentTemplate}"/>
+                                                        <Setter Property="Template" Value="{StaticResource MetrologyActionButtonTemplate}"/>
+                                                        <Setter Property="ClickMode" Value="Release"/>
+                                                        <Setter Property="Padding" Value="0"/>
                                                         <Setter Property="BorderThickness" Value="0"/>
                                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                                         <Setter Property="AutomationProperties.AcceleratorKey" Value="Esc"/>
