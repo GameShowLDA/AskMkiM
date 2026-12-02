@@ -29,6 +29,7 @@ public partial class RunProtocolsBrowserControl : UserControl
   private IReadOnlyList<ProtocolRow> _items = [];
   private int _page = 1;
   private bool _isLoading;
+  private bool _hasLoadedHistory;
 
   public event Action<string>? OpenArchiveRequested;
 
@@ -60,15 +61,26 @@ public partial class RunProtocolsBrowserControl : UserControl
     _isLoading = true;
     RefreshButton.IsEnabled = false;
     RefreshButton.Content = "Обновление…";
+    if (!_hasLoadedHistory)
+      EmptyResultsText.Text = "Загрузка истории протоколов…";
+
     try
     {
       _items = await Task.Run(ReadHistory);
-      RefreshPage(1);
+      if (!_hasLoadedHistory)
+        EmptyResultsText.Text = "Укажите корректный период, чтобы показать проверки.";
+
+      _hasLoadedHistory = true;
+      var selectedPath = (ResultsGrid.SelectedItem as ProtocolRow)?.Path;
+      RefreshPage(1, selectedPath);
     }
     catch (Exception exception)
     {
       Ask.LogLib.LoggerUtility.LogException("Не удалось загрузить историю протоколов.", exception);
-      FoundLabel.Text = "Не удалось загрузить историю протоколов";
+      if (_hasLoadedHistory)
+        FoundLabel.Text = "Не удалось обновить историю протоколов";
+      else
+        EmptyResultsText.Text = "Не удалось загрузить историю. Нажмите «Обновить», чтобы повторить.";
     }
     finally
     {
@@ -186,7 +198,7 @@ public partial class RunProtocolsBrowserControl : UserControl
     };
   }
 
-  private void RefreshPage(int requestedPage)
+  private void RefreshPage(int requestedPage, string? selectedPath = null)
   {
     string? filter = (DateFilter.SelectedItem as ComboBoxItem)?.Tag as string;
     DateTime? periodStart = null;
@@ -212,14 +224,37 @@ public partial class RunProtocolsBrowserControl : UserControl
       ? size
       : 20;
     int pageCount = Math.Max(1, (rows.Count + pageSize - 1) / pageSize);
+    int selectedIndex = selectedPath == null
+      ? -1
+      : rows.FindIndex(row => string.Equals(row.Path, selectedPath, StringComparison.OrdinalIgnoreCase));
+    if (selectedIndex >= 0)
+      requestedPage = selectedIndex / pageSize + 1;
+
     _page = Math.Clamp(requestedPage, 1, pageCount);
 
     int offset = (_page - 1) * pageSize;
     ResultsGrid.ItemsSource = rows.Skip(offset).Take(pageSize).ToArray();
+    if (selectedIndex >= 0)
+    {
+      var selectedRow = rows[selectedIndex];
+      ResultsGrid.SelectedItem = selectedRow;
+      ResultsGrid.ScrollIntoView(selectedRow);
+    }
+
+    bool hasResults = rows.Count != 0;
+    PaginationPanel.Visibility = hasResults ? Visibility.Visible : Visibility.Collapsed;
+    EmptyResultsPanel.Visibility = hasResults ? Visibility.Collapsed : Visibility.Visible;
+    if (!hasResults)
+    {
+      bool hasHistory = _items.Count != 0;
+      EmptyResultsText.Text = hasHistory
+        ? "По выбранным фильтрам ничего не найдено."
+        : "Сохранённых проверок пока нет.";
+      EmptyResetButton.Visibility = hasHistory ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     FoundLabel.Text = $"Найдено: {rows.Count}";
-    PageSummary.Text = rows.Count == 0
-      ? "Нет записей"
-      : $"Показано {offset + 1}–{Math.Min(offset + pageSize, rows.Count)} из {rows.Count}";
+    PageSummary.Text = $"Показано {offset + 1}–{Math.Min(offset + pageSize, rows.Count)} из {rows.Count}";
     PageLabel.Text = $"{_page} / {pageCount}";
     PreviousPageButton.IsEnabled = _page > 1;
     NextPageButton.IsEnabled = _page < pageCount;
@@ -227,7 +262,7 @@ public partial class RunProtocolsBrowserControl : UserControl
 
   private void RefreshFromStart()
   {
-    if (!IsLoaded)
+    if (!IsLoaded || !_hasLoadedHistory)
       return;
 
     RefreshPage(1);
@@ -244,7 +279,15 @@ public partial class RunProtocolsBrowserControl : UserControl
     RefreshFromStart();
   }
 
-  private void Reset_Click(object sender, RoutedEventArgs e)
+  private void Reset_Click(object sender, RoutedEventArgs e) => ResetFilters();
+
+  private void EmptyReset_Click(object sender, RoutedEventArgs e)
+  {
+    SearchBox.Focus();
+    ResetFilters();
+  }
+
+  private void ResetFilters()
   {
     SearchBox.Clear();
     DateFrom.Clear();
@@ -271,6 +314,18 @@ public partial class RunProtocolsBrowserControl : UserControl
   private void PreviousPage_Click(object sender, RoutedEventArgs e) => RefreshPage(_page - 1);
 
   private void NextPage_Click(object sender, RoutedEventArgs e) => RefreshPage(_page + 1);
+
+  private void ResultsGrid_PreviewKeyDown(object sender, KeyEventArgs e)
+  {
+    if (e.Key != Key.Enter || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None)
+      return;
+
+    if (e.OriginalSource is DataGridCell { DataContext: ProtocolRow { HasExecution: true } row })
+    {
+      e.Handled = true;
+      OpenArchiveRequested?.Invoke(row.Path);
+    }
+  }
 
   private void ProtocolCell_DoubleClick(object sender, MouseButtonEventArgs e)
   {

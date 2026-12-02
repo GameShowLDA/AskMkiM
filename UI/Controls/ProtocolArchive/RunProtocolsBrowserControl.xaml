@@ -38,6 +38,18 @@
             <Setter Property="Padding" Value="0"/>
         </Style>
 
+        <Style x:Key="ProtocolSearchButtonStyle" TargetType="Button" BasedOn="{StaticResource ProtocolButtonStyle}">
+            <Setter Property="Background" Value="{DynamicResource SettingsSelectorSelectedSolidColorBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style x:Key="ProtocolResetButtonStyle" TargetType="Button" BasedOn="{StaticResource ProtocolButtonStyle}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+        </Style>
+
         <Style x:Key="ProtocolCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource ModernDataGridCellStyle}">
             <Setter Property="Padding" Value="12,8"/>
             <EventSetter Event="MouseDoubleClick" Handler="ProtocolCell_DoubleClick"/>
@@ -173,9 +185,9 @@
                                 <ComboBoxItem Content="Период" Tag="period"/>
                             </ComboBox>
                             <Button Content="Сбросить" Margin="8,0,0,0"
-                                    Style="{StaticResource ProtocolButtonStyle}" Click="Reset_Click"/>
+                                    Style="{StaticResource ProtocolResetButtonStyle}" Click="Reset_Click"/>
                             <Button Content="Найти" Margin="8,0,0,0"
-                                    Style="{StaticResource ProtocolButtonStyle}" Click="Search_Click"/>
+                                    Style="{StaticResource ProtocolSearchButtonStyle}" Click="Search_Click"/>
                             <Button x:Name="RefreshButton" Content="Обновить" Width="116" Margin="8,0,0,0"
                                     ToolTip="Перечитать историю протоколов с диска"
                                     Style="{StaticResource ProtocolButtonStyle}" Click="Refresh_Click"/>
@@ -263,6 +275,8 @@
                               SelectionMode="Single" SelectionUnit="FullRow" MinRowHeight="54"
                               Style="{DynamicResource ModernDataGridStyle}"
                               CellStyle="{StaticResource ProtocolCellStyle}"
+                              PreviewKeyDown="ResultsGrid_PreviewKeyDown"
+                              AutomationProperties.Name="Найденные проверки"
                               ColumnHeaderStyle="{StaticResource ProtocolHeaderStyle}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Дата и время" Binding="{Binding StartedDisplay}"
@@ -313,7 +327,18 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <Border Grid.Row="1" Padding="12,8" BorderThickness="0,1,0,0"
+                    <StackPanel x:Name="EmptyResultsPanel" Grid.Row="1" Margin="16,22"
+                                HorizontalAlignment="Center">
+                        <TextBlock x:Name="EmptyResultsText" Text="Загрузка истории протоколов…"
+                                   TextAlignment="Center" TextWrapping="Wrap" FontSize="14"
+                                   Foreground="{DynamicResource ForegrounfBrushes85}"/>
+                        <Button x:Name="EmptyResetButton" Content="Сбросить фильтры" Margin="0,8,0,0"
+                                HorizontalAlignment="Center" Visibility="Collapsed"
+                                Style="{StaticResource ProtocolResetButtonStyle}" Click="EmptyReset_Click"/>
+                    </StackPanel>
+
+                    <Border x:Name="PaginationPanel" Grid.Row="1" Padding="12,8" BorderThickness="0,1,0,0"
+                            Visibility="Collapsed"
                             BorderBrush="{DynamicResource ModernDataGridBorderBrush}">
                         <DockPanel LastChildFill="False">
                             <TextBlock x:Name="PageSummary" VerticalAlignment="Center"/>
