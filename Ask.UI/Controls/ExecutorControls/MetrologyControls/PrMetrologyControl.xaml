@@ -8,9 +8,14 @@
              xmlns:Custom="clr-namespace:Ask.UI.Components.InputField"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_PR}, Path=Value}">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
+    </UserControl.Resources>
+
+    <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_PR}, Path=Value}">
         <Protocol:ProtocolUI.ContentView>
-            <Custom:InputField Height="Auto" UnitElectrical=",Ом"/>
+            <Custom:InputField Style="{StaticResource MetrologyInputFieldStyle}"
+                               RequiredMeasurementFields="FirstPoint, LastPoint, Electrical" UnitElectrical=",Ом"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>
 </UserControl>
