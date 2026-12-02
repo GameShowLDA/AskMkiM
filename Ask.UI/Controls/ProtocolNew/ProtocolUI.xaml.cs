@@ -129,6 +129,21 @@ namespace Ask.UI.Controls.ProtocolNew
       set => SetValue(UseMetrologyExecutionButtonStyleProperty, value);
     }
 
+    /// <summary>
+    /// Идентифицирует свойство доступности запуска по заполненности формы.
+    /// </summary>
+    public static readonly DependencyProperty CanStartWithCurrentInputsProperty =
+      DependencyProperty.Register(nameof(CanStartWithCurrentInputs), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(true));
+
+    /// <summary>
+    /// Получает или задаёт признак заполненности обязательных полей для запуска.
+    /// </summary>
+    public bool CanStartWithCurrentInputs
+    {
+      get => (bool)GetValue(CanStartWithCurrentInputsProperty);
+      set => SetValue(CanStartWithCurrentInputsProperty, value);
+    }
+
     public static readonly DependencyProperty InputPanelMaxWidthProperty =
       DependencyProperty.Register(nameof(InputPanelMaxWidth), typeof(double), typeof(ProtocolUI), new PropertyMetadata(400d));
 
@@ -361,7 +376,7 @@ namespace Ask.UI.Controls.ProtocolNew
     }
 
     /// <inheritdoc />
-    bool IProtocolHotkeyContext.CanStart => StartButtonElement.Visibility == Visibility.Visible;
+    bool IProtocolHotkeyContext.CanStart => CanStartWithCurrentInputs && StartButtonElement.Visibility == Visibility.Visible;
 
     /// <inheritdoc />
     bool IProtocolHotkeyContext.CanPause => PauseButtonElement.Visibility == Visibility.Visible;
@@ -582,7 +597,11 @@ namespace Ask.UI.Controls.ProtocolNew
     {
       if (StartButtonElement.Visibility == Visibility.Visible)
       {
-        StartFromHotkey();
+        if (CanStartWithCurrentInputs)
+        {
+          StartFromHotkey();
+        }
+
         return;
       }
 

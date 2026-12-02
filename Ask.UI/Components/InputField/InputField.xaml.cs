@@ -14,10 +14,40 @@ using static Ask.Core.Services.EventCore.Adapters.ExecutionEventAdapter;
 namespace Ask.UI.Components.InputField
 {
   /// <summary>
+  /// Проверяет, что все обязательные поля режима СИ заполнены, не проверяя формат значений.
+  /// </summary>
+  public sealed class RequiredMeasurementFieldsConverter : System.Windows.Data.IMultiValueConverter
+  {
+    /// <inheritdoc />
+    public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+      values.Length > 0 && Array.TrueForAll(values, value => value is string text && !string.IsNullOrWhiteSpace(text));
+
+
+    /// <inheritdoc />
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture) =>
+      throw new NotSupportedException();
+  }
+
+  /// <summary>
   /// Логика взаимодействия для InputField.xaml.
   /// </summary>
   public partial class InputField : UserControl, IInputFieldAccessor, IInputHighlightService
   {
+    /// <summary>
+    /// Идентифицирует свойство заполненности двух точек и трёх параметров режима СИ.
+    /// </summary>
+    public static readonly DependencyProperty HasCompleteMeasurementInputProperty =
+      DependencyProperty.Register(nameof(HasCompleteMeasurementInput), typeof(bool), typeof(InputField), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Получает или задаёт признак того, что обязательные поля СИ содержат непустой текст.
+    /// </summary>
+    public bool HasCompleteMeasurementInput
+    {
+      get => (bool)GetValue(HasCompleteMeasurementInputProperty);
+      set => SetValue(HasCompleteMeasurementInputProperty, value);
+    }
+
     #region Свойства отображения элементов.
 
     public static readonly DependencyProperty UseModeParameterCardProperty =
@@ -208,11 +238,31 @@ namespace Ask.UI.Components.InputField
     public InputField()
     {
       InitializeComponent();
+      BindMeasurementInputCompleteness();
 
       Loaded += (sender, args) => SubscribeToValidationEvents();
       Unloaded += InputField_Unloaded;
 
       SetBaseData();
+    }
+
+    /// <summary>
+    /// Отслеживает заполненность обязательных полей после создания элементов формы.
+    /// </summary>
+    private void BindMeasurementInputCompleteness()
+    {
+      var binding = new System.Windows.Data.MultiBinding
+      {
+        Mode = System.Windows.Data.BindingMode.OneWay,
+        Converter = new RequiredMeasurementFieldsConverter(),
+      };
+
+      foreach (var field in new FrameworkElement[] { FirstPointTextBox, LastPointTextBox, ElectricalTextBox, TimeTextBox, VoltageTextBox })
+      {
+        binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = field });
+      }
+
+      SetBinding(HasCompleteMeasurementInputProperty, binding);
     }
 
     private void SetBaseData()

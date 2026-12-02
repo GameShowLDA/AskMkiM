@@ -369,6 +369,9 @@
   <data name="protocol.header.title" xml:space="preserve">
     <value>Your title</value>
   </data>
+  <data name="protocol.metrology.start.blocked" xml:space="preserve">
+    <value>Fill in both points and all mode parameters.</value>
+  </data>
   <data name="protocol.metrology.button.start" xml:space="preserve">
     <value>START</value>
   </data>

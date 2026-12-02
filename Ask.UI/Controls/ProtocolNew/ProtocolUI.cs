@@ -163,7 +163,7 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <returns>Задача, представляющая асинхронную операцию запуска.</returns>
     public async Task StartAsync(bool startStepByStep, bool isStepInto)
     {
-      if (_isStartPending || ActionExecutor.IsActive) return;
+      if (!CanStartWithCurrentInputs || _isStartPending || ActionExecutor.IsActive) return;
       _isStartPending = true;
       try
       {

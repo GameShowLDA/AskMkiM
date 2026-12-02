@@ -372,6 +372,9 @@
   <data name="protocol.header.title" xml:space="preserve">
     <value>Ваша надпись</value>
   </data>
+  <data name="protocol.metrology.start.blocked" xml:space="preserve">
+    <value>Заполните обе точки и все параметры режима.</value>
+  </data>
   <data name="protocol.metrology.button.start" xml:space="preserve">
     <value>ЗАПУСТИТЬ</value>
   </data>

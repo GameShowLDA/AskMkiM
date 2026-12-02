@@ -10,6 +10,7 @@
 
     <UserControl.Resources>
         <local:MarginConverter x:Key="MarginConverter"/>
+        <local:EmptyInputTextConverter x:Key="EmptyInputTextConverter"/>
         <local:InlineUnitConverter x:Key="InlineUnitConverter"/>
     </UserControl.Resources>
 
@@ -48,8 +49,7 @@
                  PreviewTextInput="InputBox_PreviewTextInput"
                     PreviewKeyDown="InputBox_PreviewKeyDown"
                  GotFocus="InputBox_GotFocus"
-                 CaretBrush="{DynamicResource  TestsInputHeaderSolidColorBrush}"
-                 LostFocus="InputBox_LostFocus">
+                 CaretBrush="{DynamicResource  TestsInputHeaderSolidColorBrush}">
                 <TextBox.Style>
                     <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                         <Setter Property="MinWidth" Value="100"/>
@@ -63,6 +63,27 @@
                     </Style>
                 </TextBox.Style>
             </TextBox>
+
+            <TextBlock Text="{Binding Placeholder, RelativeSource={RelativeSource AncestorType=local:TextBoxPlaceholder}}"
+                       Margin="7,0,7,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                       FontSize="{Binding FontSize, ElementName=InputBox}"
+                       Foreground="{DynamicResource TestsInputDescriptionSolidColorBrush}"
+                       TextTrimming="CharacterEllipsis">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Text, ElementName=InputBox, Converter={StaticResource EmptyInputTextConverter}}" Value="True"/>
+                                    <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=InputBox}" Value="False"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
 
             <Border Grid.Column="1" Width="34" CornerRadius="0,5,5,0" IsHitTestVisible="False"
                     Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}">
