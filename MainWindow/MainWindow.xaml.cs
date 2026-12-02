@@ -722,11 +722,11 @@ namespace MainWindowProgram
         return;
       }
 
-      DarkThemeButton.Visibility = IsDarkTheme(theme)
+      DarkThemeButton.Visibility = theme == ThemeMode.Dark
         ? Visibility.Visible
         : Visibility.Collapsed;
 
-      LightThemeButton.Visibility = IsLightTheme(theme)
+      LightThemeButton.Visibility = theme == ThemeMode.Light
         ? Visibility.Visible
         : Visibility.Collapsed;
     }
@@ -740,7 +740,7 @@ namespace MainWindowProgram
         return;
       }
 
-      var nextTheme = GetOppositeTheme(ThemeSettings.CurrentTheme);
+      var nextTheme = ThemeSettings.CurrentTheme == ThemeMode.Light ? ThemeMode.Dark : ThemeMode.Light;
 
       try
       {
@@ -760,22 +760,6 @@ namespace MainWindowProgram
         _isThemeToggleInProgress = false;
       }
     }
-
-    private static bool IsDarkTheme(ThemeMode theme) =>
-      theme == ThemeMode.Dark || theme == ThemeMode.DarkCustom;
-
-    private static bool IsLightTheme(ThemeMode theme) =>
-      theme == ThemeMode.Light || theme == ThemeMode.LightCustom;
-
-    private static ThemeMode GetOppositeTheme(ThemeMode theme) =>
-      theme switch
-      {
-        ThemeMode.Dark => ThemeMode.Light,
-        ThemeMode.Light => ThemeMode.Dark,
-        ThemeMode.DarkCustom => ThemeMode.LightCustom,
-        ThemeMode.LightCustom => ThemeMode.DarkCustom,
-        _ => ThemeMode.Dark,
-      };
 
     /// <summary>
     /// Глобальная обработка ввода и навигации по ошибкам.

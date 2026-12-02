@@ -18,19 +18,20 @@ namespace UI.Theme
       var newThemeDict = (ResourceDictionary)Application.LoadComponent(uri);
       LogInformation($"[ThemeManager] Словарь успешно загружен: {uri}");
 
-      Application.Current.Resources.Clear();
-      Application.Current.Resources.MergedDictionaries.Add(newThemeDict);
+      var dictionaries = Application.Current.Resources.MergedDictionaries;
+      int currentIndex = _currentThemeDict == null ? -1 : dictionaries.IndexOf(_currentThemeDict);
+      if (currentIndex >= 0)
+        dictionaries[currentIndex] = newThemeDict;
+      else
+        dictionaries.Add(newThemeDict);
+
+      _currentThemeDict = newThemeDict;
     }
 
     private static Uri GetThemeUri(ThemeMode theme) =>
-      theme switch
-      {
-        ThemeMode.Dark => new Uri("/UI;component/Resources/Theme/dark.xaml", UriKind.Relative),
-        ThemeMode.Light => new Uri("/UI;component/Resources/Theme/light.xaml", UriKind.Relative),
-        ThemeMode.DarkCustom => new Uri("/UI;component/Resources/Theme/dark.custom.xaml", UriKind.Relative),
-        ThemeMode.LightCustom => new Uri("/UI;component/Resources/Theme/light.custom.xaml", UriKind.Relative),
-        _ => new Uri("/UI;component/Resources/Theme/dark.xaml", UriKind.Relative),
-      };
+      theme == ThemeMode.Light
+        ? new Uri("/UI;component/Resources/Theme/light.custom.xaml", UriKind.Relative)
+        : new Uri("/UI;component/Resources/Theme/dark.custom.xaml", UriKind.Relative);
 
     private static bool _initialized;
 

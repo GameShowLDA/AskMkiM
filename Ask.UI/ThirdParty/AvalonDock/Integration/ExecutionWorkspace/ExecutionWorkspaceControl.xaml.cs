@@ -31,7 +31,7 @@ public partial class ExecutionWorkspaceControl : UserControl
     public ExecutionWorkspaceControl()
     {
         InitializeComponent();
-        IsDarkTheme = IsDark(ThemeSettings.CurrentTheme);
+        IsDarkTheme = ThemeSettings.CurrentTheme == ThemeMode.Dark;
         ApplyTheme(IsDarkTheme);
         ResetLayout();
         Loaded += ExecutionWorkspaceControl_Loaded;
@@ -292,7 +292,7 @@ public partial class ExecutionWorkspaceControl : UserControl
 
     private void ExecutionWorkspaceControl_Loaded(object sender, RoutedEventArgs e)
     {
-        IsDarkTheme = IsDark(ThemeSettings.CurrentTheme);
+        IsDarkTheme = ThemeSettings.CurrentTheme == ThemeMode.Dark;
         if (_themeSubscribed)
         {
             return;
@@ -314,9 +314,7 @@ public partial class ExecutionWorkspaceControl : UserControl
     }
 
     private void ThemeSettings_ThemeChanged(ThemeMode theme) =>
-        Dispatcher.BeginInvoke(() => IsDarkTheme = IsDark(theme));
-
-    private static bool IsDark(ThemeMode theme) => theme is ThemeMode.Dark or ThemeMode.DarkCustom;
+        Dispatcher.BeginInvoke(() => IsDarkTheme = theme == ThemeMode.Dark);
 
     private LayoutAnchorable CreatePane(ExecutionWorkspacePane pane, string contentId, string title)
     {

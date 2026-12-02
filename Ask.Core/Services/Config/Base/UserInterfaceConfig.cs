@@ -34,7 +34,13 @@ namespace Ask.Core.Services.Config.Base
     /// Устанавливает тему оформления интерфейса программы.
     /// </summary>
     /// <param name="theme">Название темы интерфейса.</param>
-    public static void SetTheme(ThemeMode theme) => UserInterfaceModel.Theme = theme;
+    public static void SetTheme(ThemeMode theme)
+    {
+      // В предыдущих версиях значения 2 и 3 соответствовали тёмной и светлой custom-темам.
+      UserInterfaceModel.Theme = theme is ThemeMode.Light or (ThemeMode)3
+        ? ThemeMode.Light
+        : ThemeMode.Dark;
+    }
 
     public static void SetSyntaxHighlighting(bool enable) => UserInterfaceModel.UseSyntaxHighlighting = enable;
 

@@ -584,7 +584,7 @@ namespace Ask.UI.Controls.TextEditorControl
         return;
       }
 
-      using var stream = OpenHighlightingStream(xshdFile);
+      using var stream = SyntaxHighlightingResources.Open(ThemeSettings.CurrentTheme, xshdFile);
       if (stream == null)
       {
         textEditor.SyntaxHighlighting = null;
@@ -636,39 +636,6 @@ namespace Ask.UI.Controls.TextEditorControl
       if (highlightingColor != null)
         highlightingColor.Foreground = new SimpleHighlightingBrush(brush.Color);
     }
-
-    private static Stream? OpenHighlightingStream(string fileName)
-    {
-      foreach (var resourceUri in GetHighlightingResourceCandidates(fileName))
-      {
-        var resourceInfo = Application.GetResourceStream(resourceUri);
-        if (resourceInfo?.Stream != null)
-        {
-          return resourceInfo.Stream;
-        }
-      }
-
-      return null;
-    }
-
-    private static IEnumerable<Uri> GetHighlightingResourceCandidates(string fileName)
-    {
-      var preferredThemeFolder = ThemeSettings.CurrentTheme is ThemeMode.Light or ThemeMode.LightCustom
-        ? "Light"
-        : "Dark";
-
-      yield return BuildHighlightingResourceUri(preferredThemeFolder, fileName);
-
-      if (!string.Equals(preferredThemeFolder, "Dark", StringComparison.Ordinal))
-      {
-        yield return BuildHighlightingResourceUri("Dark", fileName);
-      }
-    }
-
-    private static Uri BuildHighlightingResourceUri(string themeFolder, string fileName) =>
-      new(
-        $"pack://application:,,,/Ask.UI;component/Resources/Assets/SyntaxHighlighting/{themeFolder}/{fileName}",
-        UriKind.Absolute);
 
     #region Конструкторы
 
