@@ -321,15 +321,6 @@
             </Button>
 
             <Grid Grid.Column="2">
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
                 <Button x:Name="PauseButtonTop" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_Pause}, Path=Value}">
                     <Icons:PauseIcon Size="18" IsHitTestVisible="False"/>
                 </Button>
