@@ -18,6 +18,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Ask.Core.Shared.Metadata.Enums.ExecutionEnums;
 
 namespace Ask.UI.Controls.ProtocolNew
 {
@@ -195,6 +196,7 @@ namespace Ask.UI.Controls.ProtocolNew
 
         _modeSettings.Current.Mode = ExecutionConfig.GetIsIdleModeEnabled() ? "Холостой режим" : "Рабочий режим";
         _modeSettings.Current.StartTime = TimeOnly.FromDateTime(DateTime.Now);
+        _modeSettings.Current.StartedAt = DateTime.Now;
         _modeSettings.Current.ExecutionDuration = TimeSpan.Zero;
         _modeSettings.Current.DeviceResults.Clear();
         var executionName = actionSettings.NameProvider?.Invoke();
@@ -496,6 +498,18 @@ namespace Ask.UI.Controls.ProtocolNew
     public async Task SaveInspectionProtocolAsync(string name, CheckType checkType)
     {
       await _protocolStorage.SaveInspectionProtocolAsync(name, checkType);
+    }
+
+    public Task<string> SaveRunArchiveAsync(
+      string name,
+      ActionSettings settings,
+      ExecutionCompletionStatus completionStatus)
+    {
+      return _protocolStorage.SaveRunArchiveAsync(
+        name,
+        settings,
+        completionStatus,
+        protocolTextBox.GetMessagesSnapshot());
     }
 
     #endregion

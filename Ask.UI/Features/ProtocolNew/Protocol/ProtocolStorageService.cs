@@ -1,6 +1,8 @@
 using Ask.Core.Services.Protocols;
 using Ask.Core.Shared.DTO.Protocol;
 using Ask.Core.Shared.Metadata.Enums.FileEnums;
+using Ask.Core.Shared.DTO.Executor;
+using Ask.Core.Shared.Metadata.Enums.ExecutionEnums;
 using System.IO;
 
 namespace Ask.UI.Features.ProtocolNew.Protocol
@@ -76,6 +78,28 @@ namespace Ask.UI.Features.ProtocolNew.Protocol
         InspectionProtocolText,
         checkType,
         _lastExecutionProtocolPath);
+    }
+
+    public async Task<string> SaveRunArchiveAsync(
+      string name,
+      ActionSettings settings,
+      ExecutionCompletionStatus completionStatus,
+      IReadOnlyList<ShowMessageModel> messages)
+    {
+      return await ExecutionProtocolHistoryService.SaveRunArchiveAsync(
+        name,
+        messages,
+        _environmentSnapshot,
+        LogCapture.Snapshot(messages),
+        InspectionProtocolText,
+        settings.CheckType,
+        settings.StartedAt,
+        settings.ExecutionDuration,
+        settings.ControlProgramSource,
+        settings.InputParameters,
+        settings.ControlObjectCode,
+        settings.ControlObjectName,
+        completionStatus.ToString());
     }
 
     /// <summary>

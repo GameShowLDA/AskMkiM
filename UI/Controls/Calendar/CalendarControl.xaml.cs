@@ -73,6 +73,8 @@ public partial class CalendarControl : UserControl
     _viewModel.Refresh();
   }
 
+  internal void ShowDate(DateTime date) => _viewModel.ShowDate(date);
+
   private static void OnNotesEnabledChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
   {
     var control = (CalendarControl)sender;

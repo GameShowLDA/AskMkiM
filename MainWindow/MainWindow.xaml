@@ -130,6 +130,7 @@
                         <Separator Style="{DynamicResource SeparatorMenuStyle}"/>
                         <MenuItem Header="{Binding Source={StaticResource LS_Menu_Open}, Path=Value}" Style="{DynamicResource StyleMenuItem}" Tag="OpenFile" Command="{Binding File.OpenFileCommand}" utilities:HelpProvider.HelpKey="FuncOpen"/>
                         <MenuItem Header="{Binding Source={StaticResource LS_Menu_Create}, Path=Value}" Style="{DynamicResource StyleMenuItem}" Tag="CreateNewFile" Command="{Binding File.CreateNewFileCommand}" utilities:HelpProvider.HelpKey="FuncCreate"/>
+                        <MenuItem Header="Просмотр протоколов" Style="{DynamicResource StyleMenuItem}" Tag="ViewProtocols" Command="{Binding File.ViewProtocolsCommand}"/>
                         <Separator Style="{DynamicResource SeparatorMenuStyle}"/>
                         <MenuItem Header="{Binding Source={StaticResource LS_Menu_LegacyConversion}, Path=Value}" Style="{DynamicResource SideMenuItemStyle}" utilities:HelpProvider.HelpKey="FuncConvert">
                             <MenuItem Header="{Binding Source={StaticResource LS_Menu_LegacyConversion_OpkToPkw}, Path=Value}" Style="{DynamicResource StyleMenuItem}" Tag="ConvertOpkToPk" Command="{Binding File.ConvertOpkToPkCommand}" utilities:HelpProvider.HelpKey="FuncConvert"/>
