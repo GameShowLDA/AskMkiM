@@ -1,5 +1,8 @@
 using Ask.Core.Services.Protocols;
 using Ask.Core.Shared.Metadata.Static;
+using Ask.UI.Features.Notifications.Models;
+using Ask.UI.Infrastructure.UI.Overlay.Notifications.Runtime;
+using Microsoft.Win32;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -30,6 +33,8 @@ public partial class RunProtocolsBrowserControl : UserControl
   private int _page = 1;
   private bool _isLoading;
   private bool _hasLoadedHistory;
+  private bool _isSavingArchive;
+  private bool _isImportingArchives;
 
   public event Action<string>? OpenArchiveRequested;
 
@@ -60,6 +65,7 @@ public partial class RunProtocolsBrowserControl : UserControl
 
     _isLoading = true;
     RefreshButton.IsEnabled = false;
+    ImportArchivesButton.IsEnabled = false;
     RefreshButton.Content = "Обновление…";
     if (!_hasLoadedHistory)
       EmptyResultsText.Text = "Загрузка истории протоколов…";
@@ -86,8 +92,129 @@ public partial class RunProtocolsBrowserControl : UserControl
     {
       _isLoading = false;
       RefreshButton.Content = "Обновить";
-      RefreshButton.IsEnabled = true;
+      RefreshButton.IsEnabled = !_isImportingArchives;
+      ImportArchivesButton.IsEnabled = !_isImportingArchives;
     }
+  }
+
+  /// <summary>
+  /// Добавляет выбранные архивы в историю и перечитывает таблицу.
+  /// </summary>
+  private async void ImportArchives_Click(object sender, RoutedEventArgs e)
+  {
+    if (_isLoading || _isImportingArchives)
+      return;
+
+    _isImportingArchives = true;
+    ImportArchivesButton.IsEnabled = false;
+    RefreshButton.IsEnabled = false;
+    try
+    {
+      string extension = ProtocolFileExtensions.RunArchive;
+      var dialog = new OpenFileDialog
+      {
+        Title = "Импортировать архивы проверок",
+        Filter = $"Архивы проверок (*{extension})|*{extension}",
+        CheckFileExists = true,
+        Multiselect = true,
+      };
+
+      var owner = Window.GetWindow(this);
+      if ((owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) != true)
+        return;
+
+      var paths = dialog.FileNames;
+      var result = await Task.Run(() => ImportArchives(paths));
+      if (result.Imported > 0)
+        await ReloadHistoryAsync();
+
+      string message = $"Добавлено: {result.Imported}. Уже в истории: {result.Duplicates}. Не удалось: {result.Failed}.";
+      if (result.FirstError is not null)
+        message += $"\n{result.FirstError}";
+
+      NotificationHostService.Instance.Show("Импорт архивов", message,
+        result.Failed > 0 ? NotificationType.Warning : NotificationType.Success);
+    }
+    finally
+    {
+      _isImportingArchives = false;
+      ImportArchivesButton.IsEnabled = !_isLoading;
+      RefreshButton.IsEnabled = !_isLoading;
+    }
+  }
+
+  /// <summary>
+  /// Проверяет архивы по одному и копирует их в папки истории по датам проверок.
+  /// </summary>
+  private static (int Imported, int Duplicates, int Failed, string? FirstError) ImportArchives(IEnumerable<string> paths)
+  {
+    int imported = 0, duplicates = 0, failed = 0;
+    string? firstError = null;
+    foreach (string path in paths)
+    {
+      try
+      {
+        var row = ReadRow(path);
+        if (!row.HasExecution && !row.HasInspection)
+          throw new InvalidDataException("В архиве нет протоколов проверки.");
+
+        string history = ExecutionProtocolHistoryService.GetHistoryDirectory();
+        string relative = Path.GetRelativePath(history, Path.GetFullPath(path));
+        if (!Path.IsPathRooted(relative) && relative != ".."
+            && !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+        {
+          duplicates++;
+          continue;
+        }
+
+        string directory = Path.Combine(history, row.StartedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(directory);
+        string name = Path.GetFileNameWithoutExtension(path);
+        string extension = ProtocolFileExtensions.RunArchive;
+        string destination = Path.Combine(directory, name + extension);
+
+        byte[]? sourceHash = null;
+        for (int suffix = 2; File.Exists(destination); suffix++)
+        {
+          sourceHash ??= ReadArchiveHash(path);
+          if (sourceHash.AsSpan().SequenceEqual(ReadArchiveHash(destination)))
+          {
+            destination = string.Empty;
+            break;
+          }
+
+          destination = Path.Combine(directory, $"{name} ({suffix}){extension}");
+        }
+
+        if (destination.Length == 0)
+        {
+          duplicates++;
+          continue;
+        }
+
+        SaveArchiveCopy(path, destination, overwrite: false);
+        imported++;
+      }
+      catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
+        or JsonException or FormatException or InvalidOperationException or ArgumentException
+        or System.Security.Cryptography.CryptographicException)
+      {
+        failed++;
+        firstError ??= $"{Path.GetFileName(path)}: {exception.Message}";
+        Ask.LogLib.LoggerUtility.LogException("Не удалось импортировать архив проверки.", exception);
+      }
+    }
+
+    return (imported, duplicates, failed, firstError);
+  }
+
+  /// <summary>
+  /// Вычисляет контрольную сумму файла без загрузки всего архива в память.
+  /// </summary>
+  private static byte[] ReadArchiveHash(string path)
+  {
+    using var stream = File.OpenRead(path);
+    return System.Security.Cryptography.SHA256.HashData(stream);
   }
 
   private static List<ProtocolRow> ReadHistory()
@@ -334,6 +461,91 @@ public partial class RunProtocolsBrowserControl : UserControl
     {
       e.Handled = true;
       OpenArchiveRequested?.Invoke(row.Path);
+    }
+  }
+
+  /// <summary>
+  /// Предлагает сохранить копию исходного архива проверки из выбранной строки.
+  /// </summary>
+  private async void SaveArchive_Click(object sender, RoutedEventArgs e)
+  {
+    if (_isSavingArchive || sender is not Button { DataContext: ProtocolRow row })
+      return;
+
+    _isSavingArchive = true;
+    try
+    {
+      string extension = ProtocolFileExtensions.RunArchive;
+      var dialog = new SaveFileDialog
+      {
+        Title = "Сохранить архив проверки",
+        Filter = $"Архив проверки (*{extension})|*{extension}",
+        DefaultExt = extension,
+        AddExtension = true,
+        OverwritePrompt = true,
+        FileName = Path.GetFileName(row.Path),
+      };
+
+      var owner = Window.GetWindow(this);
+      if ((owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) != true)
+        return;
+
+      string sourcePath = Path.GetFullPath(row.Path);
+      string destinationPath = Path.GetFullPath(dialog.FileName);
+      if (!string.Equals(Path.GetExtension(destinationPath), extension, StringComparison.OrdinalIgnoreCase))
+        throw new IOException($"Имя файла должно заканчиваться на {extension}.");
+
+      if (string.Equals(sourcePath, destinationPath, StringComparison.OrdinalIgnoreCase))
+        throw new IOException("Выберите другое имя или папку: это исходный архив.");
+
+      await Task.Run(() => SaveArchiveCopy(sourcePath, destinationPath, overwrite: true));
+      NotificationHostService.Instance.Show("Архив сохранён", destinationPath, NotificationType.Success);
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+    {
+      Ask.LogLib.LoggerUtility.LogException("Не удалось сохранить копию архива проверки.", exception);
+      NotificationHostService.Instance.Show("Не удалось сохранить архив", exception.Message, NotificationType.Error);
+    }
+    finally
+    {
+      _isSavingArchive = false;
+    }
+  }
+
+  /// <summary>
+  /// Копирует архив без переупаковки и заменяет файл назначения только после успешного копирования.
+  /// </summary>
+  private static void SaveArchiveCopy(string sourcePath, string destinationPath, bool overwrite)
+  {
+    string directory = Path.GetDirectoryName(destinationPath)
+      ?? throw new IOException("Не удалось определить папку сохранения.");
+    string temporaryPath = Path.Combine(directory, $".askrun-{Guid.NewGuid():N}.tmp");
+    bool temporaryCreated = false;
+    try
+    {
+      using (var source = File.OpenRead(sourcePath))
+      using (var destination = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+      {
+        temporaryCreated = true;
+        source.CopyTo(destination);
+      }
+
+      File.Move(temporaryPath, destinationPath, overwrite);
+      temporaryCreated = false;
+    }
+    finally
+    {
+      if (temporaryCreated)
+      {
+        try
+        {
+          File.Delete(temporaryPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+          Ask.LogLib.LoggerUtility.LogException("Не удалось удалить временную копию архива.", exception);
+        }
+      }
     }
   }
 

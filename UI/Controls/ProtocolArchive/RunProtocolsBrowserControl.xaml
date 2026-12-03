@@ -156,6 +156,22 @@
             </Grid.RowDefinitions>
 
             <DockPanel Margin="0,0,0,18">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button x:Name="RefreshButton" Content="Обновить" Width="116" Margin="0,0,8,0"
+                            ToolTip="Перечитать историю протоколов с диска"
+                            Style="{StaticResource ProtocolButtonStyle}" Click="Refresh_Click"/>
+                    <Button x:Name="ImportArchivesButton"
+                            Style="{StaticResource ProtocolButtonStyle}" Click="ImportArchives_Click"
+                            AutomationProperties.Name="Импортировать архивы проверок"
+                            ToolTip="Добавить архивы проверок (.askrun) в историю">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:ImportConfigIcon Size="16" Margin="0,0,6,0"
+                                                    IsImporting="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=IsMouseOver}"
+                                                    Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"/>
+                            <TextBlock Text="Импортировать"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 <Border Width="56" Height="56" Margin="0,0,16,0"
                         CornerRadius="10"
                         Background="{DynamicResource SettingsNestedGroupBackgroundSolidColorBrush}">
@@ -188,9 +204,6 @@
                                     Style="{StaticResource ProtocolResetButtonStyle}" Click="Reset_Click"/>
                             <Button Content="Найти" Margin="8,0,0,0"
                                     Style="{StaticResource ProtocolSearchButtonStyle}" Click="Search_Click"/>
-                            <Button x:Name="RefreshButton" Content="Обновить" Width="116" Margin="8,0,0,0"
-                                    ToolTip="Перечитать историю протоколов с диска"
-                                    Style="{StaticResource ProtocolButtonStyle}" Click="Refresh_Click"/>
                         </StackPanel>
 
                         <Border Padding="10,0" CornerRadius="8" BorderThickness="1"
@@ -307,20 +320,30 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Архив" Width="134"
+                            <DataGridTemplateColumn Header="Действия" Width="170" CanUserSort="False"
                                                     HeaderStyle="{StaticResource ProtocolCenteredHeaderStyle}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource ProtocolButtonStyle}" Click="OpenArchive_Click"
-                                                HorizontalAlignment="Center"
-                                                IsEnabled="{Binding HasExecution}" AutomationProperties.Name="Открыть архив запуска">
-                                            <StackPanel Orientation="Horizontal">
-                                                <icons:FileDocumentIcon Size="14" Margin="0,0,6,0"
-                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                                <TextBlock Text="Открыть"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                            </StackPanel>
-                                        </Button>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button Style="{StaticResource ProtocolButtonStyle}" Click="OpenArchive_Click"
+                                                    HorizontalAlignment="Center"
+                                                    IsEnabled="{Binding HasExecution}" AutomationProperties.Name="Открыть архив запуска">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <icons:FileDocumentIcon Size="14" Margin="0,0,6,0"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                    <TextBlock Text="Открыть"
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource ProtocolButtonStyle}" Click="SaveArchive_Click"
+                                                    Width="36" Padding="0" Margin="8,0,0,0"
+                                                    AutomationProperties.Name="Сохранить копию"
+                                                    ToolTip="Сохранить копию">
+                                                <icons:ExportConfigIcon Size="16"
+                                                                        IsExporting="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=IsMouseOver}"
+                                                                        Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"/>
+                                            </Button>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
