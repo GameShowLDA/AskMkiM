@@ -136,6 +136,21 @@ namespace Ask.UI.Controls.ProtocolNew
       DependencyProperty.Register(nameof(CanStartWithCurrentInputs), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(true));
 
     /// <summary>
+    /// Определяет свойство, ограничивающее набор верхних кнопок для метрологических режимов.
+    /// </summary>
+    public static readonly DependencyProperty IsMetrologyPanelProperty =
+      DependencyProperty.Register(nameof(IsMetrologyPanel), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Показывает, что панель относится к метрологическому режиму.
+    /// </summary>
+    public bool IsMetrologyPanel
+    {
+      get => (bool)GetValue(IsMetrologyPanelProperty);
+      set => SetValue(IsMetrologyPanelProperty, value);
+    }
+
+    /// <summary>
     /// Получает или задаёт признак заполненности обязательных полей для запуска.
     /// </summary>
     public bool CanStartWithCurrentInputs
@@ -509,13 +524,38 @@ namespace Ask.UI.Controls.ProtocolNew
       return protocolTextBox.GetMessagesSnapshot();
     }
 
+    /// <summary>
+    /// Переключает левую панель и верхнюю панель управления, сохраняя состояние кнопок.
+    /// </summary>
     private void ArrowButton_Click(object sender, RoutedEventArgs e)
     {
-      var vis = ArrowButton.IsArrowUp ? Visibility.Visible : Visibility.Collapsed;
+      if (IsMetrologyPanel)
+      {
+        return;
+      }
 
-      header.Visibility = vis;
-      ContentPanel.Visibility = vis;
-      BigButtonsPanel.Visibility = vis;
+      var showTopMenu = ReferenceEquals(sender, ArrowButton);
+      if (showTopMenu == IsTopMenuVisible)
+      {
+        return;
+      }
+
+      var currentButtons = new[]
+      {
+        StartButtonElement, PauseButtonElement, ContinueButtonElement, StopButtonElement,
+        RepeatButtonElement, StepOverButtonElement, StepIntoButtonElement
+      };
+      var targetButtons = showTopMenu
+        ? new[] { StartButtonTop, PauseButtonTop, ContinueButtonTop, StopButtonTop, RepeatButtonTop, StepOverTop, StepIntoTop }
+        : new[] { StartButton, PauseButton, ContinueButton, StopButton, RepeatButton, StepOver, StepInto };
+
+      for (var index = 0; index < currentButtons.Length; index++)
+      {
+        targetButtons[index].Visibility = currentButtons[index].Visibility;
+      }
+
+      RestoreSidePanelButton.Visibility = showTopMenu ? Visibility.Visible : Visibility.Collapsed;
+      SetCurrentValue(IsTopMenuVisibleProperty, showTopMenu);
     }
 
     private void CommandJumpButtonTop_Click(object sender, RoutedEventArgs e) => RequestCommandJump();

@@ -285,9 +285,10 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.ColumnSpan="10"
+            <Border Grid.ColumnSpan="11"
                     Background="{DynamicResource SettingsNestedGroupBackgroundSolidColorBrush}"
                     BorderBrush="{DynamicResource TopPanelHoverBackgroundBrush}"
                     BorderThickness="1"
@@ -319,43 +320,96 @@
                 </Grid>
             </Button>
 
-            <Button x:Name="PauseButtonTop" Grid.Column="2" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_Pause}, Path=Value}">
-                <Icons:PauseIcon Size="18" IsHitTestVisible="False"/>
-            </Button>
+            <Grid Grid.Column="2">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Button x:Name="PauseButtonTop" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_Pause}, Path=Value}">
+                    <Icons:PauseIcon Size="18" IsHitTestVisible="False"/>
+                </Button>
+            </Grid>
 
             <Button x:Name="StopButtonTop" Grid.Column="3" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_Stop}, Path=Value}">
                 <Icons:StopIcon Size="18" IsHitTestVisible="False"/>
             </Button>
 
-            <Button x:Name="SkipCommandButtonTop"
-                    Grid.Column="4"
-                    Style="{StaticResource TopMenuButtonStyle}"
-                    ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_SkipCommand}, Path=Value}"
-                    Click="SkipCommandButtonTop_Click"
-                    Visibility="{Binding ElementName=ContinueButtonTop, Path=Visibility}">
-                <Icons:NextCommandIcon Size="17" IsHitTestVisible="False"/>
-            </Button>
+            <Grid Grid.Column="4">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Button x:Name="SkipCommandButtonTop"
+                        Style="{StaticResource TopMenuButtonStyle}"
+                        ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_SkipCommand}, Path=Value}"
+                        Click="SkipCommandButtonTop_Click"
+                        Visibility="{Binding ElementName=ContinueButtonTop, Path=Visibility}">
+                    <Icons:NextCommandIcon Size="17" IsHitTestVisible="False"/>
+                </Button>
+            </Grid>
 
             <Button x:Name="RepeatButtonTop" Grid.Column="5" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_Repeat}, Path=Value}">
                 <Icons:RepeatIcon Size="18" IsHitTestVisible="False"/>
             </Button>
 
-            <Button x:Name="StepOverTop" Grid.Column="6" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_StepOver}, Path=Value}">
-                <Icons:StepOverIcon Size="17" IsHitTestVisible="False"/>
-            </Button>
+            <Grid Grid.Column="6">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Button x:Name="StepOverTop" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_StepOver}, Path=Value}">
+                    <Icons:StepOverIcon Size="17" IsHitTestVisible="False"/>
+                </Button>
+            </Grid>
 
-            <Button x:Name="StepIntoTop" Grid.Column="7" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_StepInto}, Path=Value}">
-                <Icons:StepIntoIcon Size="17" IsHitTestVisible="False"/>
-            </Button>
+            <Grid Grid.Column="7">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Button x:Name="StepIntoTop" Style="{StaticResource TopMenuButtonStyle}" ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_StepInto}, Path=Value}">
+                    <Icons:StepIntoIcon Size="17" IsHitTestVisible="False"/>
+                </Button>
+            </Grid>
 
-            <Button x:Name="CommandJumpButtonTop"
-                    Grid.Column="8"
-                    Style="{StaticResource TopMenuButtonStyle}"
-                    ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_CommandJump}, Path=Value}"
-                    Click="CommandJumpButtonTop_Click"
-                    Visibility="{Binding ElementName=ContinueButtonTop, Path=Visibility}">
-                <Icons:FastForwardIcon Size="17" IsHitTestVisible="False"/>
-            </Button>
+            <Grid Grid.Column="8">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Button x:Name="CommandJumpButtonTop"
+                        Style="{StaticResource TopMenuButtonStyle}"
+                        ToolTip="{Binding Source={StaticResource LS_Protocol_Tooltip_CommandJump}, Path=Value}"
+                        Click="CommandJumpButtonTop_Click"
+                        Visibility="{Binding ElementName=ContinueButtonTop, Path=Visibility}">
+                    <Icons:FastForwardIcon Size="17" IsHitTestVisible="False"/>
+                </Button>
+            </Grid>
 
             <Button x:Name="ExecutionSettingsButtonTop"
                     Grid.Column="9"
@@ -368,6 +422,23 @@
                                         Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
                                         IsHovering="False"/>
             </Button>
+
+            <Icons:ArrowButton x:Name="RestoreSidePanelButton"
+                               Grid.Column="10"
+                               Margin="8,4"
+                               VerticalAlignment="Center"
+                               Visibility="Collapsed"
+                               ToggleOnClick="False"
+                               RenderTransformOrigin="0.5,0.5"
+                               ButtonBackground="{DynamicResource TestsInteractiveBackgroundSolidColorBrush}"
+                               ButtonBorder="{DynamicResource TestsInteractiveBorderSolidColorBrush}"
+                               ArrowBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}"
+                               ArrowHoverBrush="{DynamicResource TestsInteractivePressedSolidColorBrush}"
+                               Click="ArrowButton_Click">
+                <Icons:ArrowButton.RenderTransform>
+                    <RotateTransform Angle="-90"/>
+                </Icons:ArrowButton.RenderTransform>
+            </Icons:ArrowButton>
 
             <Popup x:Name="ExecutionSettingsPopup"
                    PlacementTarget="{Binding ElementName=ExecutionSettingsButtonTop}"
@@ -442,7 +513,17 @@
                                                    ButtonBorder="{DynamicResource TestsInteractiveBorderSolidColorBrush}"
                                                    ArrowBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}"
                                                    ArrowHoverBrush="{DynamicResource TestsInteractivePressedSolidColorBrush}"
+                                                   ToggleOnClick="False"
                                                    Click="ArrowButton_Click">
+                                    <Icons:ArrowButton.Style>
+                                        <Style TargetType="{x:Type Icons:ArrowButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Icons:ArrowButton.Style>
                                     <Icons:ArrowButton.RenderTransform>
                                         <TransformGroup>
                                             <ScaleTransform/>

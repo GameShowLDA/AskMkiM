@@ -12,7 +12,7 @@
         <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
     </UserControl.Resources>
 
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_IE}, Path=Value}">
+    <Protocol:ProtocolUI x:Name="ProtocolUI" IsMetrologyPanel="True" Style="{StaticResource MetrologyProtocolPanelStyle}" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_IE}, Path=Value}">
         <Protocol:ProtocolUI.ContentView>
             <Custom:InputField Style="{StaticResource MetrologyInputFieldStyle}"
                                RequiredMeasurementFields="FirstPoint, LastPoint, Electrical" UnitElectrical=",нФ"/>

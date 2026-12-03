@@ -13,7 +13,7 @@
         <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
     </UserControl.Resources>
 
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}"
+    <Protocol:ProtocolUI x:Name="ProtocolUI" IsMetrologyPanel="True" Style="{StaticResource MetrologyProtocolPanelStyle}"
                          Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_CI}, Path=Value}">
         <Protocol:ProtocolUI.ContentView>
             <Custom:InputField Style="{StaticResource MetrologyInputFieldStyle}"
