@@ -1,6 +1,7 @@
 using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Shared.DTO.Executor;
+using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Chains;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
@@ -100,6 +101,29 @@ public class NamedSsirtChainTests
     var error = Assert.Single(errors);
     Assert.Equal("Точки X1/101-X1/110 не найдены в РМ.", error.Description);
     Assert.Equal("X1/1-110", error.SourceFragment);
+  }
+
+  [Theory(DisplayName = "ССИРТ: диапазон с разделителем звёздочкой создаёт отдельную цепь для каждой точки")]
+  [InlineData("*К1-*К17")]
+  [InlineData("*К1-*17")]
+  public void ParsePoints_WithStarSeparatedRange_CreatesSeparateGroupForEveryPoint(string expression)
+  {
+    var model = CreatePrCommand();
+    var rm = CreatePrefixedRmCommand("К", 17);
+
+    var (scheme, errors) = PointParser.ParsePoints(expression, model, rm);
+
+    Assert.Empty(errors);
+    Assert.NotNull(scheme);
+    Assert.Equal(17, scheme!.GroupModels.Count);
+    Assert.All(scheme.GroupModels, group =>
+    {
+      var chain = Assert.Single(group.ChainModels);
+      var point = Assert.Single(chain.PointModels);
+      Assert.Equal(PointType.Star, point.PointType);
+    });
+    Assert.Equal(Enumerable.Range(1, 17).Select(point => $"1.1.{point}"),
+      scheme.EnumeratePoints().Select(point => point.ToString()));
   }
 
   [Fact(DisplayName = "Точки шин: отсутствующий диапазон объединяется в одну ошибку")]

@@ -8,6 +8,7 @@ using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Chains;
+using Ask.Engine.ControlCommandAnalyser.Model.Interface;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using System.Text.RegularExpressions;
 using static Ask.LogLib.LoggerUtility;
@@ -356,10 +357,50 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       if (!ValidateReferencedCommand(referenced, errors, match.Value))
         return expr;
 
-      // ВАЖНО: берём ИСХОДНОЕ выражение ССИРТ
-      var referencedExpr = referenced.PointsSourse;
+      var referencedExpr = TryBuildPointsExpression(referenced, out var resolvedExpression)
+        ? resolvedExpression
+        : referenced.PointsSourse;
 
       return expr.Replace(match.Value, referencedExpr);
+    }
+
+    private static bool TryBuildPointsExpression(
+      BaseCommandModel command,
+      out string expression)
+    {
+      expression = string.Empty;
+      if (command is not IHasScheme { Scheme: not null } hasScheme
+        || hasScheme.Scheme.IsEmpty())
+      {
+        return false;
+      }
+
+      var groups = new List<string>();
+      foreach (var group in hasScheme.Scheme.GroupModels)
+      {
+        var chains = new List<string>();
+        foreach (var chain in group.ChainModels)
+        {
+          if (chain.PointModels.Any(point => string.IsNullOrWhiteSpace(point.Mnemonic)))
+            return false;
+
+          chains.Add(string.Join(",", chain.PointModels.Select(point => point.Mnemonic)));
+        }
+
+        if (chains.Count == 0)
+          continue;
+
+        var groupExpression = string.Join("#", chains);
+        if (!string.IsNullOrWhiteSpace(group.ChainName))
+          groupExpression = $"{group.ChainName}={groupExpression}";
+        groups.Add(groupExpression);
+      }
+
+      if (groups.Count == 0)
+        return false;
+
+      expression = $"*{string.Join("*", groups)}*";
+      return true;
     }
 
     private static BaseCommandModel FindReferencedCommand(
@@ -370,7 +411,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     string sourceReference)
     {
       var cmd = allCommands
-          .Where(c => int.Parse(c.CommandNumber) == number)
+          .Where(c => int.TryParse(c.CommandNumber, out var commandNumber)
+            && commandNumber == number)
           .OrderBy(c => c.StartLineNumber)
           .LastOrDefault(c => c.StartLineNumber < current.StartLineNumber);
 
@@ -394,7 +436,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     string sourceReference)
     {
       // 1. ССИРТ должен быть
-      if (string.IsNullOrWhiteSpace(cmd.PointsSourse))
+      if (string.IsNullOrWhiteSpace(cmd.PointsSourse)
+        && !TryBuildPointsExpression(cmd, out _))
       {
         AddRefError(
           errors, $"Команда {cmd.CommandNumber} не содержит ССИРТ.", sourceReference);
