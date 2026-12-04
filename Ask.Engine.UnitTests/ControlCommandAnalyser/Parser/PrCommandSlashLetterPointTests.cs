@@ -33,6 +33,37 @@ public class PrCommandSlashLetterPointTests : IDisposable
       : new[] { "1.1.2", "1.1.11" }, points);
   }
 
+  [Theory(DisplayName = "Точки РМ: латинская H и кириллическая Н считаются одинаковыми в идентификаторах")]
+  [InlineData("*хн1,хн2*", "хh1", "хh2")]
+  [InlineData("*ХН1,ХН2*", "ХH1", "ХH2")]
+  public void ParsePoints_WithCyrillicH_FindsRmPointsWithLatinH(
+    string expression,
+    string firstRmPoint,
+    string secondRmPoint)
+  {
+    var rm = new RmCommandModel
+    {
+      PointsMap = new Dictionary<string, string>
+      {
+        [firstRmPoint] = "1.6.4",
+        [secondRmPoint] = "1.6.5"
+      }
+    };
+
+    var (scheme, errors) = PointParser.ParsePoints(
+      expression,
+      new PrCommandModel(),
+      rm);
+
+    Assert.Empty(errors);
+    Assert.NotNull(scheme);
+    Assert.Equal(new[] { "1.6.4", "1.6.5" },
+      scheme!.GroupModels.SelectMany(group => group.ChainModels)
+        .SelectMany(chain => chain.PointModels)
+        .Select(point => point.ToString())
+        .ToArray());
+  }
+
   [Fact(DisplayName = "Парсер ключей: ключ С не удаляет контактную букву из точек ПР")]
   public void ParseKeys_WithKeyCAndSlashLetterPoints_KeepsContactLetterC()
   {
