@@ -10,6 +10,7 @@ using Ask.Engine.ControlCommandAnalyser.Attributes;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline;
 using static Ask.LogLib.LoggerUtility;
 using static System.Net.Mime.MediaTypeNames;
@@ -59,14 +60,21 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pe
 
       string firstPart = parts[0].Trim();
       string secondPart = parts.Length > 1 ? "*" + parts[1].Trim() : "";
+      var explicitResistance = CommonParameterParser.ResistanceParser
+        .ParseResistanceRangeWithRDetails(remainder)
+        .SourceFragment;
 
-      if (model.AlgorithmKey.Contains(AlgorithmKey.ЗС.GetDescription()))
+      if (!string.IsNullOrWhiteSpace(explicitResistance))
       {
-        prModel.SourceLines = new List<string>{ firstPart, " Ом>80", secondPart };
+        prModel.SourceLines = new List<string> { firstPart, string.Empty, secondPart };
+      }
+      else if (model.AlgorithmKey.Contains(AlgorithmKey.ЗС.GetDescription()))
+      {
+        prModel.SourceLines = new List<string>{ firstPart, " Ом>10", secondPart };
       }
       else
       {
-        prModel.SourceLines = new List<string> { firstPart, " Ом<80", secondPart };
+        prModel.SourceLines = new List<string> { firstPart, " Ом<10", secondPart };
       }
       
       var prRemainder = PreprocessSourceLines.GetClearCommandBody(prModel, prModel.SourceLines);
