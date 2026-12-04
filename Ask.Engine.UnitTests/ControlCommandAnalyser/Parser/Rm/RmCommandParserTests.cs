@@ -124,6 +124,16 @@ public class RmCommandParserTests : IDisposable
     Assert.Equal("1.2.76", third);
   }
 
+  [Fact(DisplayName = "РМ: отрицательный шаг после пробела уменьшает координату точки")]
+  public void Parse_WithSeparatedNegativeStep_ExpandsDescendingCoordinate()
+  {
+    var model = ParseLines("30 РМ С7/2-1 (-1) =1.3.59-60");
+
+    AssertErrorCodes(model);
+    Assert.Equal(new[] { "С7/2", "С7/1" }, model.PointsMap.Keys.ToArray());
+    Assert.Equal(new[] { "1.3.59", "1.3.60" }, model.PointsMap.Values.ToArray());
+  }
+
   [Fact(DisplayName = "РМ парсер команд: дублирование точки ОК даёт ошибку")]
   public void Parse_WithDuplicateOkPoint_AddsErrorAndKeepsFirstMapping()
   {

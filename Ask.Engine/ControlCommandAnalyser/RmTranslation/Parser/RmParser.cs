@@ -116,6 +116,12 @@ public sealed class RmParser
           break;
         }
 
+        if (IsSeparatedRangeStep())
+        {
+          SkipWhitespace();
+          continue;
+        }
+
         diagnostics.Add(RmDiagnostic.Error(
           RmDiagnosticCode.ExpectedEquals,
           "Ожидался знак '=' или '=='.",
@@ -220,6 +226,29 @@ public sealed class RmParser
       index++;
 
     return index < tokens.Count ? tokens[index] : tokens[^1];
+  }
+
+  private bool IsSeparatedRangeStep()
+  {
+    var index = position;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    if (index >= tokens.Count
+      || tokens[index].Kind != RmTokenKind.Text
+      || !System.Text.RegularExpressions.Regex.IsMatch(
+        tokens[index].Text,
+        @"^\([+-]?\d+(?:\.\d+)?\)$"))
+    {
+      return false;
+    }
+
+    index++;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    return index < tokens.Count
+      && tokens[index].Kind is RmTokenKind.Equals or RmTokenKind.DoubleEquals;
   }
 
   private void Advance()
