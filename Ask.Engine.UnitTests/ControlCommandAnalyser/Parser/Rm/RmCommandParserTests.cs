@@ -109,6 +109,21 @@ public class RmCommandParserTests : IDisposable
     Assert.Equal(new[] { "1.2.1", "1.2.2", "1.2.3" }, model.PointsMap.Values.ToArray());
   }
 
+  [Fact(DisplayName = "РМ и ПР: кириллическое перечисление контактов в скобках доступно как латинские точки")]
+  public void Parse_WithBracketedCyrillicContacts_ProvidesPointsForPrLookup()
+  {
+    var model = ParseLines("30 РМ s2/[А,В,С]=1.2.74-76");
+
+    AssertErrorCodes(model);
+    Assert.Equal(3, model.PointsMap.Count);
+    Assert.True(model.TryGetAddressByKey("s2/A", out var first));
+    Assert.True(model.TryGetAddressByKey("s2/B", out var second));
+    Assert.True(model.TryGetAddressByKey("s2/C", out var third));
+    Assert.Equal("1.2.74", first);
+    Assert.Equal("1.2.75", second);
+    Assert.Equal("1.2.76", third);
+  }
+
   [Fact(DisplayName = "РМ парсер команд: дублирование точки ОК даёт ошибку")]
   public void Parse_WithDuplicateOkPoint_AddsErrorAndKeepsFirstMapping()
   {
