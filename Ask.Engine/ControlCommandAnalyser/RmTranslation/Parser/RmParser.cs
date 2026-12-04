@@ -116,6 +116,12 @@ public sealed class RmParser
           break;
         }
 
+        if (IsSeparatedRangeStep())
+        {
+          SkipWhitespace();
+          continue;
+        }
+
         diagnostics.Add(RmDiagnostic.Error(
           RmDiagnosticCode.ExpectedEquals,
           "Ожидался знак '=' или '=='.",
@@ -163,8 +169,19 @@ public sealed class RmParser
     var parts = new List<string>();
     var end = startToken.Span.End;
 
-    while (Current.Kind != RmTokenKind.End && Current.Kind != RmTokenKind.Whitespace)
+    while (Current.Kind != RmTokenKind.End)
     {
+      if (Current.Kind == RmTokenKind.Whitespace)
+      {
+        if (IsSeparatedMachineRangeEnd())
+        {
+          SkipWhitespace();
+          continue;
+        }
+
+        break;
+      }
+
       if (Current.Kind is RmTokenKind.Equals or RmTokenKind.DoubleEquals)
       {
         diagnostics.Add(RmDiagnostic.Error(
@@ -220,6 +237,42 @@ public sealed class RmParser
       index++;
 
     return index < tokens.Count ? tokens[index] : tokens[^1];
+  }
+
+  private bool IsSeparatedRangeStep()
+  {
+    var index = position;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    if (index >= tokens.Count
+      || tokens[index].Kind != RmTokenKind.Text
+      || !System.Text.RegularExpressions.Regex.IsMatch(
+        tokens[index].Text,
+        @"^\([+-]?\d+(?:\.\d+)?\)$"))
+    {
+      return false;
+    }
+
+    index++;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    return index < tokens.Count
+      && tokens[index].Kind is RmTokenKind.Equals or RmTokenKind.DoubleEquals;
+  }
+
+  private bool IsSeparatedMachineRangeEnd()
+  {
+    var index = position;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    return index < tokens.Count
+      && tokens[index].Kind == RmTokenKind.Text
+      && System.Text.RegularExpressions.Regex.IsMatch(
+        tokens[index].Text,
+        @"^-(?:\d+\.\d+\.)?\d+(?:\([+-]?\d+\))?$");
   }
 
   private void Advance()
