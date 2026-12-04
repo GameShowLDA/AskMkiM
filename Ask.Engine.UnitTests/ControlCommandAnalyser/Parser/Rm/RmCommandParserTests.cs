@@ -134,6 +134,17 @@ public class RmCommandParserTests : IDisposable
     Assert.Equal(new[] { "1.3.59", "1.3.60" }, model.PointsMap.Values.ToArray());
   }
 
+  [Fact(DisplayName = "РМ: пробел перед концом машинного диапазона не разрывает сопоставление")]
+  public void Parse_WithSeparatedMachineRangeEnd_ExpandsMachineAddresses()
+  {
+    var model = ParseLines("30 РМ Х1/1-45=1.2.1 -45");
+
+    AssertErrorCodes(model);
+    Assert.Equal(45, model.PointsMap.Count);
+    Assert.Equal("1.2.1", model.PointsMap["Х1/1"]);
+    Assert.Equal("1.2.45", model.PointsMap["Х1/45"]);
+  }
+
   [Fact(DisplayName = "РМ парсер команд: дублирование точки ОК даёт ошибку")]
   public void Parse_WithDuplicateOkPoint_AddsErrorAndKeepsFirstMapping()
   {
