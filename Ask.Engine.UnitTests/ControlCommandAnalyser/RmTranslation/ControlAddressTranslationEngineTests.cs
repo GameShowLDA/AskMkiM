@@ -17,6 +17,18 @@ public class ControlAddressTranslationEngineTests
       AssertEntry(result.Entries[i - 1], $"К{i}/1", $"1.{i}.1");
   }
 
+  [Fact(DisplayName = "Движок РМ: перечисление контактов в квадратных скобках разворачивается с общим префиксом")]
+  public void Translate_WithBracketedContactList_ExpandsEachContact()
+  {
+    var result = new ControlAddressTranslationEngine().Translate("s2/[A,B,C]=1.2.74-76");
+
+    AssertSuccess(result);
+    Assert.Equal(new[] { "s2/A", "s2/B", "s2/C" },
+      result.Entries.Select(entry => entry.ObjectAddress.Value).ToArray());
+    Assert.Equal(new[] { "1.2.74", "1.2.75", "1.2.76" },
+      result.Entries.Select(entry => entry.MachineAddress.ToString()).ToArray());
+  }
+
   [Theory(DisplayName = "Движок РМ: одиночные примеры из документации разбираются без ошибок")]
   [InlineData("X1/A1-A30=1.1.1-1.1.30", 30, "X1/A1", "1.1.1", "X1/A30", "1.1.30")]
   [InlineData("X1/B1-B31=1.1.31-1.1.61", 31, "X1/B1", "1.1.31", "X1/B31", "1.1.61")]
