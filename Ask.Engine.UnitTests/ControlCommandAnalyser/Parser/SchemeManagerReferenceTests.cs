@@ -163,6 +163,44 @@ public sealed class SchemeManagerReferenceTests : IDisposable
     Assert.All(current.Errors, issue => Assert.Equal(ErrorCode.Gen_InvalidReference, issue.Code));
   }
 
+  [Theory]
+  [InlineData("*X1*X2*~(X2)*", "*^40*")]
+  [InlineData("*X1*X2* ~ ( X2 ) *", "*^45*^40*")]
+  public void GetScheme_WithReferenceToTargetWithExclusions_RejectsExactReference(string targetSource, string source)
+  {
+    using var scope = CommandsModel.BeginAnalysisScope();
+    var rm = CreateRmCommand();
+    CommandsModel.CommandModels.Add(rm);
+    AddPrTarget(rm, "40", 2, targetSource);
+    AddPrTarget(rm, "45", 3, "*X2*");
+    var current = new SiCommandModel { CommandNumber = "50", StartLineNumber = 4 };
+
+    var scheme = SchemeManager.GetScheme(current, rm, current.StartLineNumber, ref source);
+
+    Assert.Null(scheme);
+    var error = Assert.Single(current.Errors);
+    Assert.Equal(ErrorCode.Gen_InvalidReference, error.Code);
+    Assert.Equal("^40", error.SourceFragment);
+    Assert.Contains("\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f", error.Description, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void GetScheme_WithExclusionsInReferringCommand_FiltersReferencedGroups()
+  {
+    using var scope = CommandsModel.BeginAnalysisScope();
+    var rm = CreateRmCommand();
+    CommandsModel.CommandModels.Add(rm);
+    AddPrTarget(rm, "40", 2, "*X1*X2*");
+    var current = new SiCommandModel { CommandNumber = "50", StartLineNumber = 3 };
+    string source = "*^40*~(X2)*";
+
+    var scheme = SchemeManager.GetScheme(current, rm, current.StartLineNumber, ref source);
+
+    Assert.Empty(current.Errors);
+    Assert.NotNull(scheme);
+    Assert.Equal(new[] { "1.1.1" }, scheme.EnumeratePoints().Select(point => point.ToString()));
+  }
+
   private static void AddPrTarget(RmCommandModel rm, string number, int line, string source)
   {
     var target = new PrCommandModel { CommandNumber = number, StartLineNumber = line };

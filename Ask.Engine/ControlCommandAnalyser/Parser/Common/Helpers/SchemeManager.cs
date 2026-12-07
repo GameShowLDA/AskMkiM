@@ -270,17 +270,24 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       fullPointsSource = body.Substring(firstStar, lastStar - firstStar + 1);
 
-      int deletionStart = body.IndexOf("~(", firstStar, StringComparison.Ordinal);
-      if (deletionStart < 0 || deletionStart > lastStar)
-        return body;
-
-      int deletionEnd = body.IndexOf(')', deletionStart + 2);
-      if (deletionEnd < 0 || deletionEnd > lastStar)
+      if (!TryFindDeletionList(body, firstStar, lastStar, out int deletionStart, out int deletionEnd))
         return body;
 
       deletionExpr = body.Substring(deletionStart + 2, deletionEnd - deletionStart - 2);
 
       return body.Remove(deletionStart, lastStar - deletionStart + 1);
+    }
+
+    private static bool TryFindDeletionList(
+      string body, int firstStar, int lastStar, out int start, out int end)
+    {
+      start = body.IndexOf("~(", firstStar, StringComparison.Ordinal);
+      end = -1;
+      if (start < 0 || start > lastStar)
+        return false;
+
+      end = body.IndexOf(')', start + 2);
+      return end >= 0 && end <= lastStar;
     }
 
     /// <summary>
@@ -436,8 +443,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     List<ErrorItem> errors,
     string sourceReference)
     {
+      var pointsSource = cmd.PointsSourse ?? string.Empty;
+
       // 1. ССИРТ должен быть
-      if (string.IsNullOrWhiteSpace(cmd.PointsSourse)
+      if (string.IsNullOrWhiteSpace(pointsSource)
         && !TryBuildPointsExpression(cmd, out _))
       {
         AddRefError(
@@ -446,7 +455,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       }
 
       // 2. Запрещена вложенная ссылка
-      if (cmd.PointsSourse.Contains("^"))
+      if (pointsSource.Contains("^"))
       {
         AddRefError(errors,
             $"Команда {cmd.CommandNumber} содержит ссылку на ССИРТ (цепочка ссылок запрещена).",
@@ -455,7 +464,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       }
 
       // 3. Запрещён '~'
-      if (cmd.PointsSourse.StartsWith("~"))
+      if (pointsSource.StartsWith("~", StringComparison.Ordinal)
+        || (TryExtractPointsBlock(pointsSource, out int firstStar, out int lastStar)
+          && TryFindDeletionList(pointsSource, firstStar, lastStar, out _, out _)))
       {
         AddRefError(errors,
             $"Команда {cmd.CommandNumber} содержит исключения (~), нельзя использовать в ссылке.",
