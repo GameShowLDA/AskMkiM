@@ -6,6 +6,7 @@
 	<Color name="CommandNumber" foreground="#2F8F4E" fontWeight="bold" />
 	<Color name="Resistance" foreground="#C62828" fontWeight="bold" />
 	<Color name="Voltage" foreground="#C62828" fontWeight="bold" />
+	<Color name="VoltageOptions" foreground="#5B3EA1" fontWeight="bold" />
 	<Color name="Time" foreground="#C62828" fontWeight="bold" />
 	<Color name="Wire" foreground="#C62828" fontWeight="bold" />
 	<Color name="OkParam" foreground="#006FCB" fontWeight="bold" />
@@ -156,6 +157,9 @@
 		<Rule color="Time">\s\d+\s*[мm]?[сsСS]\b</Rule>
 		
 		<!--Напряжение-->
+		<!-- Альтернативные напряжения вместе со скобками, до обычных правил напряжения. -->
+		<Rule color="VoltageOptions">(?i)(?&lt;=\d\s*[мк]?[вv]\s*)\(\s*\d+(?:[.,]\d+)?\s*[мк]?[вv](?:\s*,\s*\d+(?:[.,]\d+)?\s*[мк]?[вv])*\s*\)</Rule>
+
 		<Rule color="Voltage">\s\+?\d+\s*[ВVv]\b</Rule>
 
 		<!-- Универсальное правило -->
