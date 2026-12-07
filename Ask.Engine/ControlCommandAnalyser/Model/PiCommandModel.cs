@@ -38,6 +38,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Model
 
     public double? Voltage { get; set; }
 
+    /// <summary>Варианты испытательного напряжения до выбора оператором.</summary>
+    public PiVoltageOptions? VoltageOptions { get; set; }
+
     /// <summary>
     /// Тип напряжения.
     /// </summary>
@@ -61,4 +64,5 @@ namespace Ask.Engine.ControlCommandAnalyser.Model
 
     public override IPointError PointErrors => new PiErrors();
   }
+  public sealed record PiVoltageOptions(double Primary, double Alternative);
 }
