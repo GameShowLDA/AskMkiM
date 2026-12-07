@@ -6,6 +6,8 @@ using Ask.Core.Shared.ParserContext;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using static Ask.LogLib.LoggerUtility;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
@@ -26,6 +28,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
     /// <returns>Строка без обработанного параметра напряжения.</returns>
     public string Process(PiCommandModel model, string remainder, ParameterContext ctx)
     {
+      int pointsStart = remainder.IndexOf('*');
+      string parameters = pointsStart < 0 ? remainder : remainder[..pointsStart];
+      if (parameters.Contains('(') || parameters.Contains(')'))
+        return ProcessVoltageOptions(model, parameters, pointsStart < 0 ? string.Empty : remainder[pointsStart..], ctx);
+
       var breakdown = ctx.Breakdown!;
       var (voltage, unit, rest) =
           CommonParameterParser.VoltageParser.ParseVoltage(remainder);
@@ -94,6 +101,83 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
         model.VoltageSource = MeasurementSourceValueFormatter.FormatCompact(model.Voltage.Value, unit);
       }
       return rest;
+    }
+
+    private const string OptionVoltage = @"\d+(?:[.,]\d+)?\s*[мк]?В";
+    private static readonly Regex OptionsPattern = new(
+      $@"(?<![^\s,])(?<dc>\+)?(?<primary>{OptionVoltage})\s*\(\s*(?<alternate>{OptionVoltage})(?:\s*,\s*(?<alternate>{OptionVoltage}))*\s*\)(?=$|[\s,])",
+      RegexOptions.IgnoreCase);
+
+    private static string ProcessVoltageOptions(PiCommandModel model, string parameters, string points, ParameterContext ctx)
+    {
+      string command = $"{ctx.CommandNumber} {ctx.Mnemonic}";
+      var match = OptionsPattern.Match(parameters);
+      if (!match.Success)
+      {
+        model.Errors.Add(GeneralErrors.VoltageConflict(ctx.LineNumber, command,
+          "Неверная запись вариантов напряжения ПИ. Укажите альтернативные напряжения в скобках через запятую."));
+        return parameters + points;
+      }
+
+      if (!TryReadVoltage(match.Groups["primary"].Value, out double primaryVoltage))
+        return InvalidVoltage(match.Groups["primary"].Value);
+
+      var alternatives = new List<(double Voltage, string Source)>();
+      foreach (Capture alternative in match.Groups["alternate"].Captures)
+      {
+        if (!TryReadVoltage(alternative.Value, out double voltage))
+          return InvalidVoltage(alternative.Value);
+        alternatives.Add((voltage, alternative.Value));
+      }
+
+      bool dc = match.Groups["dc"].Success;
+      model.VoltageType = dc ? VoltageEnum.Type.DCW : VoltageEnum.Type.ACW;
+      var breakdown = ctx.Breakdown!;
+      var range = dc ? breakdown.DcwManger.VoltageRange : breakdown.AcwManger.VoltageRange;
+
+      Validate(primaryVoltage, match.Groups["primary"].Value);
+      foreach (var alternative in alternatives)
+        Validate(alternative.Voltage, alternative.Source);
+
+      model.VoltageOptions = new PiVoltageOptions(primaryVoltage,
+        alternatives.Select(option => option.Voltage).ToList().AsReadOnly());
+      // Until an operator chooses a value, the existing execution precheck must reject this command.
+      model.Voltage = null;
+      var main = MeasurementSourceValueFormatter.FormatCompact(primaryVoltage, "В");
+      var list = string.Join(", ", alternatives.Select(option =>
+        MeasurementSourceValueFormatter.FormatCompact(option.Voltage, "В")));
+      model.VoltageSource = $"{main}({list})";
+
+      var rest = parameters[(match.Index + match.Length)..].TrimStart();
+      if (rest.StartsWith(','))
+        rest = rest[1..];
+      return (parameters[..match.Index] + rest + points).Trim();
+
+      string InvalidVoltage(string source)
+      {
+        var error = GeneralErrors.VoltageConflict(ctx.LineNumber, command, $"Некорректное напряжение ПИ: {source}.");
+        error.SourceFragment = source;
+        model.Errors.Add(error);
+        return parameters + points;
+      }
+
+      void Validate(double voltage, string source)
+      {
+        if (range.IsAllowed(voltage))
+          return;
+
+        var error = GeneralErrors.VoltageConflict(ctx.LineNumber, command,
+          $"Вариант напряжения ПИ {source} недоступен для установки: диапазон {range.MinVoltage}–{range.MaxVoltage} В, шаг {range.Step} В.");
+        error.SourceFragment = source;
+        model.Errors.Add(error);
+      }
+    }
+
+    private static bool TryReadVoltage(string source, out double voltage)
+    {
+      var value = CommonParameterParser.VoltageParser.ParseVoltage(source).Value;
+      return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out voltage)
+        && double.IsFinite(voltage);
     }
   }
 }
