@@ -26,8 +26,11 @@ public sealed class PiVoltageSelectionTranslationTests
     Assert.Equal(expectedPi, pi);
   }
 
-  [Fact]
-  public void ParsesPiWithVoltageChoiceAndReferencedSchemeWithoutSelectingVoltage()
+  [Theory]
+  [InlineData("438В(372В)", "438В(372В)", "372")]
+  [InlineData("438В(372В,250В,100В)", "438В(372В, 250В, 100В)", "372,250,100")]
+  public void ParsesPiWithVoltageChoiceAndReferencedSchemeWithoutSelectingVoltage(
+    string options, string display, string expectedAlternatives)
   {
     using var device = new GPT79904();
     using var scope = CommandsModel.BeginAnalysisScope();
@@ -43,18 +46,35 @@ public sealed class PiVoltageSelectionTranslationTests
     CommandsModel.CommandModels.Add(pr);
 
     var pi = Assert.IsType<PiCommandModel>(new ParserWithDevice(device).Parse("70", "ПИ", 7,
-      ["70 ПИ R>20МОм,100В,С 438В(372В)  *^40*"]));
+      [$"70 ПИ R>20МОм,100В,С {options}  *^40*"]));
 
     Assert.Empty(pi.Errors);
     Assert.Equal(100d, pi.SiCommand.Voltage);
     Assert.Equal(20d, pi.SiCommand.Resistance);
     Assert.Contains("С", pi.SiCommand.AlgorithmKey);
-    Assert.Equal("438В(372В)", pi.VoltageSource);
-    Assert.Equal(new PiVoltageOptions(438, 372), pi.VoltageOptions);
+    Assert.Equal(display, pi.VoltageSource);
+    Assert.NotNull(pi.VoltageOptions);
+    Assert.Equal(438, pi.VoltageOptions.Primary);
+    Assert.Equal(expectedAlternatives.Split(',').Select(value => double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)),
+      pi.VoltageOptions.Alternatives);
     Assert.Null(pi.Voltage);
     Assert.Equal(2, Assert.Single(Assert.Single(pi.Scheme.GroupModels).ChainModels).PointModels.Count);
     Assert.Same(pi.Scheme, pi.SiCommand.Scheme);
     Assert.Throws<InputValidationException>(() => BreakdownInputValidator.ValidateCommand(device, pi));
+  }
+
+  [Theory]
+  [InlineData("438В(372В, 250В, 100В)", "438В(372В, 250В, 100В)")]
+  [InlineData("438В(372,0В, 0,25кВ)", "438В(372В, 250В)")]
+  public void KeepsAllOptionsInOrderWithoutSelectingVoltage(string parameter, string display)
+  {
+    using var device = new GPT79904();
+    var model = new PiCommandModel { CommandNumber = "70" };
+    var rest = new PiVoltageProcessor().Process(model, parameter + " *^40*", new ParameterContext("70", "ПИ", 7, device));
+    Assert.Empty(model.Errors);
+    Assert.Equal(display, model.VoltageSource);
+    Assert.Null(model.Voltage);
+    Assert.Equal("*^40*", rest);
   }
 
   [Theory]
@@ -63,12 +83,27 @@ public sealed class PiVoltageSelectionTranslationTests
   [InlineData("439В(372В)")]
   [InlineData("438В(372В")]
   [InlineData("438В(+372В)")]
+  [InlineData("438В(372В,,250В)")]
+  [InlineData("438В(372В,250В,)")]
+  [InlineData("438В(372В,250В,801В)")]
+  [InlineData("438В(372В)(250В)")]
   public void RejectsUnsupportedOrMalformedVoltageOptions(string parameter)
   {
     using var device = new GPT79904();
     var model = new PiCommandModel { CommandNumber = "70" };
     new PiVoltageProcessor().Process(model, parameter + " *^40*", new ParameterContext("70", "ПИ", 7, device));
     Assert.NotEmpty(model.Errors);
+    Assert.Null(model.Voltage);
+  }
+
+  [Fact]
+  public void ReportsTheSpecificUnsupportedAlternative()
+  {
+    using var device = new GPT79904();
+    var model = new PiCommandModel { CommandNumber = "70" };
+    new PiVoltageProcessor().Process(model, "438В(372В, 250В, 801В) *^40*",
+      new ParameterContext("70", "ПИ", 7, device));
+    Assert.Equal("801В", Assert.Single(model.Errors).SourceFragment);
     Assert.Null(model.Voltage);
   }
 

@@ -105,7 +105,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
 
     private const string OptionVoltage = @"\d+(?:[.,]\d+)?\s*[мк]?В";
     private static readonly Regex OptionsPattern = new(
-      $@"(?<![^\s,])(?<dc>\+)?(?<primary>{OptionVoltage})\s*\(\s*(?<alternate>{OptionVoltage})\s*\)(?=$|[\s,])",
+      $@"(?<![^\s,])(?<dc>\+)?(?<primary>{OptionVoltage})\s*\(\s*(?<alternate>{OptionVoltage})(?:\s*,\s*(?<alternate>{OptionVoltage}))*\s*\)(?=$|[\s,])",
       RegexOptions.IgnoreCase);
 
     private static string ProcessVoltageOptions(PiCommandModel model, string parameters, string points, ParameterContext ctx)
@@ -115,17 +115,19 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
       if (!match.Success)
       {
         model.Errors.Add(GeneralErrors.VoltageConflict(ctx.LineNumber, command,
-          "Неверная запись вариантов напряжения ПИ. Ожидается напряжение и альтернативное значение в скобках."));
+          "Неверная запись вариантов напряжения ПИ. Укажите альтернативные напряжения в скобках через запятую."));
         return parameters + points;
       }
 
-      var primary = CommonParameterParser.VoltageParser.ParseVoltage(match.Groups["primary"].Value).Value;
-      var alternate = CommonParameterParser.VoltageParser.ParseVoltage(match.Groups["alternate"].Value).Value;
-      if (!double.TryParse(primary, NumberStyles.Float, CultureInfo.InvariantCulture, out double primaryVoltage) ||
-          !double.TryParse(alternate, NumberStyles.Float, CultureInfo.InvariantCulture, out double alternateVoltage))
+      if (!TryReadVoltage(match.Groups["primary"].Value, out double primaryVoltage))
+        return InvalidVoltage(match.Groups["primary"].Value);
+
+      var alternatives = new List<(double Voltage, string Source)>();
+      foreach (Capture alternative in match.Groups["alternate"].Captures)
       {
-        model.Errors.Add(GeneralErrors.VoltageConflict(ctx.LineNumber, command, $"Некорректное напряжение ПИ: {match.Value}."));
-        return parameters + points;
+        if (!TryReadVoltage(alternative.Value, out double voltage))
+          return InvalidVoltage(alternative.Value);
+        alternatives.Add((voltage, alternative.Value));
       }
 
       bool dc = match.Groups["dc"].Success;
@@ -134,19 +136,30 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
       var range = dc ? breakdown.DcwManger.VoltageRange : breakdown.AcwManger.VoltageRange;
 
       Validate(primaryVoltage, match.Groups["primary"].Value);
-      Validate(alternateVoltage, match.Groups["alternate"].Value);
+      foreach (var alternative in alternatives)
+        Validate(alternative.Voltage, alternative.Source);
 
-      model.VoltageOptions = new PiVoltageOptions(primaryVoltage, alternateVoltage);
+      model.VoltageOptions = new PiVoltageOptions(primaryVoltage,
+        alternatives.Select(option => option.Voltage).ToList().AsReadOnly());
       // Until an operator chooses a value, the existing execution precheck must reject this command.
       model.Voltage = null;
       var main = MeasurementSourceValueFormatter.FormatCompact(primaryVoltage, "В");
-      var alternative = MeasurementSourceValueFormatter.FormatCompact(alternateVoltage, "В");
-      model.VoltageSource = $"{main}({alternative})";
+      var list = string.Join(", ", alternatives.Select(option =>
+        MeasurementSourceValueFormatter.FormatCompact(option.Voltage, "В")));
+      model.VoltageSource = $"{main}({list})";
 
       var rest = parameters[(match.Index + match.Length)..].TrimStart();
       if (rest.StartsWith(','))
         rest = rest[1..];
       return (parameters[..match.Index] + rest + points).Trim();
+
+      string InvalidVoltage(string source)
+      {
+        var error = GeneralErrors.VoltageConflict(ctx.LineNumber, command, $"Некорректное напряжение ПИ: {source}.");
+        error.SourceFragment = source;
+        model.Errors.Add(error);
+        return parameters + points;
+      }
 
       void Validate(double voltage, string source)
       {
@@ -158,6 +171,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
         error.SourceFragment = source;
         model.Errors.Add(error);
       }
+    }
+
+    private static bool TryReadVoltage(string source, out double voltage)
+    {
+      var value = CommonParameterParser.VoltageParser.ParseVoltage(source).Value;
+      return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out voltage)
+        && double.IsFinite(voltage);
     }
   }
 }

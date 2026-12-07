@@ -64,5 +64,5 @@ namespace Ask.Engine.ControlCommandAnalyser.Model
 
     public override IPointError PointErrors => new PiErrors();
   }
-  public sealed record PiVoltageOptions(double Primary, double Alternative);
+  public sealed record PiVoltageOptions(double Primary, IReadOnlyList<double> Alternatives);
 }
