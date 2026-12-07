@@ -314,9 +314,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       LogDebug($"Парсинг точек из общего блока: '{pointsBlob}'");
 
-      pointsBlob = ResolveReference(pointsBlob, model, CommandsModel.CommandModels, model.Errors);
+      var resolvedPoints = ResolveReferences(pointsBlob, model, CommandsModel.CommandModels, model.Errors);
+      if (resolvedPoints == null)
+        return null;
 
-      var (scheme, pointErrors) = PointParser.ParsePoints(pointsBlob, model, rmCommandModel);
+      var (scheme, pointErrors) = PointParser.ParsePoints(resolvedPoints, model, rmCommandModel);
 
       CheckPointsErrors(model, numberLine, pointErrors);
 
@@ -334,34 +336,33 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
     private static readonly Regex RefRegex = new(@"\^\d+");
 
-    private static string ResolveReference(
-    string expr,
-    BaseCommandModel current,
-    List<BaseCommandModel> allCommands,
-    List<ErrorItem> errors)
+    private static string? ResolveReferences(
+      string expression,
+      BaseCommandModel current,
+      List<BaseCommandModel> allCommands,
+      List<ErrorItem> errors)
     {
-      if (string.IsNullOrWhiteSpace(expr))
-        return expr;
+      int errorsBefore = errors.Count;
+      // Substitute matches in the original expression only: ^4 must not modify ^40,
+      // and expanded schemes must not be scanned as if they were part of the source.
+      string resolved = RefRegex.Replace(expression, match =>
+      {
+        if (!int.TryParse(match.Value.AsSpan(1), out int refNumber))
+        {
+          AddRefError(errors, $"Некорректный номер команды в ссылке {match.Value}.", match.Value);
+          return match.Value;
+        }
 
-      var match = RefRegex.Match(expr);
-      if (!match.Success)
-        return expr;
+        var referenced = FindReferencedCommand(refNumber, current, allCommands, errors, match.Value);
+        if (referenced == null || !ValidateReferencedCommand(referenced, errors, match.Value))
+          return match.Value;
 
-      int refNumber = int.Parse(match.Value.Substring(1));
+        return TryBuildPointsExpression(referenced, out var resolvedExpression)
+          ? resolvedExpression
+          : referenced.PointsSourse;
+      });
 
-      var referenced = FindReferencedCommand(
-        refNumber, current, allCommands, errors, match.Value);
-      if (referenced == null)
-        return expr;
-
-      if (!ValidateReferencedCommand(referenced, errors, match.Value))
-        return expr;
-
-      var referencedExpr = TryBuildPointsExpression(referenced, out var resolvedExpression)
-        ? resolvedExpression
-        : referenced.PointsSourse;
-
-      return expr.Replace(match.Value, referencedExpr);
+      return errors.Count == errorsBefore ? resolved : null;
     }
 
     private static bool TryBuildPointsExpression(
