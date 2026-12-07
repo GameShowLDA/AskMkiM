@@ -37,6 +37,7 @@ public sealed class PiVoltageSelectionWindowTests
         Assert.Equal(1, list.SelectedIndex);
         list.UpdateLayout();
         var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(1));
+        Assert.Equal("372 В", System.Windows.Automation.AutomationProperties.GetName(row));
         var marker = Assert.IsType<TextBlock>(row.Template.FindName("SelectionMark", row));
         Assert.Equal(Visibility.Visible, marker.Visibility);
         Assert.Null(window.SelectedVoltage);

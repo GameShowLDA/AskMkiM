@@ -16,8 +16,8 @@ public partial class PiVoltageSelectionWindow : Window
     InitializeComponent();
 
     VoltageList.ItemsSource = options.Alternatives
-      .Select(voltage => new VoltageChoice(voltage, "Альтернативное"))
-      .Prepend(new VoltageChoice(options.Primary, "Основное"))
+      .Select(voltage => new VoltageChoice(voltage))
+      .Prepend(new VoltageChoice(options.Primary))
       .ToArray();
   }
 
@@ -82,9 +82,8 @@ public partial class PiVoltageSelectionWindow : Window
     DialogResult = true;
   }
 
-  private sealed record VoltageChoice(double Voltage, string Kind)
+  private sealed record VoltageChoice(double Voltage)
   {
     public string VoltageLabel => $"{Voltage} В";
-    public string Label => $"{VoltageLabel}, {Kind}";
   }
 }
