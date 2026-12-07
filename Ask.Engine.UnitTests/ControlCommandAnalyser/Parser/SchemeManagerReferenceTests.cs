@@ -10,9 +10,12 @@ namespace Ask.Engine.UnitTests.ControlCommandAnalyser.Parser;
 
 public sealed class SchemeManagerReferenceTests : IDisposable
 {
-  [Fact(DisplayName = "СИ: ссылка на команду использует её точки вместе с результатом ключа С")]
-  public void GetScheme_WithCommandReference_UsesReferencedSchemeAfterKeys()
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void GetScheme_WithCommandReference_IgnoresOnlyTargetKeyS(bool currentHasKeyS)
   {
+    using var scope = CommandsModel.BeginAnalysisScope();
     var rm = CreateRmCommand();
     CommandsModel.CommandModels.Add(rm);
 
@@ -25,13 +28,14 @@ public sealed class SchemeManagerReferenceTests : IDisposable
     var referencedRemainder = "*X1*";
     referenced.Scheme = SchemeManager.GetScheme(
       referenced, rm, referenced.StartLineNumber, ref referencedRemainder);
+    Assert.Empty(referenced.Errors);
+    Assert.Equal(new[] { "1.1.1", "1.1.2" },
+      referenced.Scheme.EnumeratePoints().Select(point => point.ToString()));
     CommandsModel.CommandModels.Add(referenced);
 
-    var current = new SiCommandModel
-    {
-      CommandNumber = "50",
-      StartLineNumber = 50
-    };
+    var current = new SiCommandModel { CommandNumber = "50", StartLineNumber = 50 };
+    if (currentHasKeyS)
+      current.AlgorithmKey.Add(С.ToString());
     var remainder = "*^40*";
 
     current.Scheme = SchemeManager.GetScheme(
@@ -39,8 +43,38 @@ public sealed class SchemeManagerReferenceTests : IDisposable
 
     Assert.Empty(current.Errors);
     Assert.NotNull(current.Scheme);
-    Assert.Equal(new[] { "1.1.1", "1.1.2" },
-      current.Scheme.EnumeratePoints().Select(point => point.ToString()).ToArray());
+    Assert.Equal(currentHasKeyS ? new[] { "1.1.1", "1.1.2" } : new[] { "1.1.1" },
+      current.Scheme.EnumeratePoints().Select(point => point.ToString()));
+    Assert.Equal(2, referenced.Scheme.CountPoints());
+  }
+
+  [Fact]
+  public void GetScheme_WithReferenceToKeySOnly_ReportsMissingExplicitPoints()
+  {
+    using var scope = CommandsModel.BeginAnalysisScope();
+    var rm = CreateRmCommand();
+    CommandsModel.CommandModels.Add(rm);
+
+    var referenced = new PrCommandModel
+    {
+      CommandNumber = "40",
+      StartLineNumber = 40,
+      AlgorithmKey = { С.ToString() }
+    };
+    var targetSource = string.Empty;
+    referenced.Scheme = SchemeManager.GetScheme(referenced, rm, 40, ref targetSource);
+    Assert.Empty(referenced.Errors);
+    Assert.Equal(2, referenced.Scheme.CountPoints());
+    CommandsModel.CommandModels.Add(referenced);
+
+    var current = new SiCommandModel { CommandNumber = "50", StartLineNumber = 50 };
+    var source = "*^40*";
+    var scheme = SchemeManager.GetScheme(current, rm, 50, ref source);
+
+    Assert.Null(scheme);
+    var error = Assert.Single(current.Errors);
+    Assert.Equal(ErrorCode.Gen_InvalidReference, error.Code);
+    Assert.Equal("^40", error.SourceFragment);
   }
 
   [Fact(DisplayName = "СИ: ссылка на команду без точек даёт ошибку ссылки")]
