@@ -562,6 +562,20 @@ namespace Ask.Engine.ControlCommandAnalyser
       // after blank lines/comments have been removed by the preprocessor.
       foreach (var issue in model.Errors.Cast<IDisplayIssue>().Concat(model.Warnings))
       {
+        if (issue is ErrorItem { Code: ErrorCode.Gen_InvalidReference, SourceFragment.Length: > 0 } referenceError)
+        {
+          // Resolve against the command's comment-free lines, not its flattened points expression.
+          // The selection in the editor still uses the original spelling (for example, "^ 40").
+          var referencePattern = string.Join(@"\s*", referenceError.SourceFragment.Select(ch => Regex.Escape(ch.ToString())))
+            + @"(?!\s*\d)";
+          int referenceLine = lines.FindIndex(line => Regex.IsMatch(line, referencePattern));
+          referenceError.SourceLineNumber = referenceLine >= 0 && referenceLine < sourceLineNumbers.Count
+            ? sourceLineNumbers[referenceLine]
+            : startLine;
+          referenceError.Command = $"{number} {mnemonic}";
+          continue;
+        }
+
         int index = issue.SourceLineNumber - startLine;
         if (index >= 0 && index < sourceLineNumbers.Count)
         {

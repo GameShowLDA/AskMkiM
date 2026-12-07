@@ -185,6 +185,10 @@ namespace UI.Controls
       var leftEditor = GetLeftBox().GetTextEditor();
       leftEditor.GoToIssue(item);
 
+      // A bad command reference belongs to the source; it may be absent from the formatted output.
+      if (item is ErrorItem { Code: ErrorCode.Gen_InvalidReference })
+        return;
+
       var rightEditor = GetRightBox().GetTextEditor();
       rightEditor.GoToIssue(item, useFormattedLineNumber: true);
     }
