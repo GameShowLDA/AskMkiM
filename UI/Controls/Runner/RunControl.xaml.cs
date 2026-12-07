@@ -9,6 +9,7 @@ using Ask.Core.Shared.Metadata.Enums.FileEnums;
 using Ask.Core.Shared.Metadata.Static;
 using Ask.Core.Shared.Metadata.View.EditorHost;
 using Ask.Engine.ControlCommandExecutor.Execution;
+using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.UI.Controls.ErrorList;
 using Ask.UI.Controls.ProtocolNew;
 using Ask.UI.Services.Notifications;
@@ -475,7 +476,14 @@ namespace UI.Controls.Runner
       {
         StartDelegate = StartTest,
         CheckType = CheckType.ControlProgram,
+        ControlProgramSource = SourceEditor?.Text,
       };
+
+      if (models[0] is OkCommandModel okCommand)
+      {
+        settings.ControlObjectCode = okCommand.ObjectCode;
+        settings.ControlObjectName = okCommand.ObjectName;
+      }
 
       ProtocolUI.SetSettings(settings);
       this.FileName = ProtocolUI.Header;
@@ -696,15 +704,14 @@ namespace UI.Controls.Runner
 
     private void RightEditor_SaveToDiskRequestedAsync(object? sender, EventArgs e)
     {
-      var rightEditor = sender as TranslatorEditor;
-      var translatedText = rightEditor?.GetTextEditor()?.TextEditorModel.SourceLines;
-      var sourceFilePath = rightEditor?.GetTextEditor()?.TextEditorModel?.FilePath;
+      var translatedText = SourceEditor?.Text;
+      var sourceFilePath = SourceEditor?.TextEditorModel?.FilePath;
       if (string.IsNullOrWhiteSpace(sourceFilePath))
       {
         sourceFilePath = OpkFilePath;
       }
 
-      _translatedFileSaveService.SaveToDisk(this, translatedText ?? new List<string>(), sourceFilePath);
+      _translatedFileSaveService.SaveToDisk(this, translatedText ?? string.Empty, sourceFilePath);
     }
 
     private bool CanSaveTranslatedFileToDisk()

@@ -63,6 +63,20 @@ public sealed class AddressExpansionService
     if (expression.Length == 0)
       return Array.Empty<string>();
 
+    var bracketStart = expression.IndexOf('[');
+    if (bracketStart >= 0)
+    {
+      var bracketEnd = expression.IndexOf(']', bracketStart + 1);
+      if (bracketEnd > bracketStart)
+      {
+        var prefix = expression[..bracketStart];
+        var suffix = expression[(bracketEnd + 1)..];
+        return SplitTopLevel(expression[(bracketStart + 1)..bracketEnd], ',')
+          .SelectMany(item => ExpandSingleObjectExpression($"{prefix}{item}{suffix}", span, diagnostics))
+          .ToArray();
+      }
+    }
+
     var slash = expression.LastIndexOf('/');
     if (slash > 0 && FindTopLevelRangeSeparator(expression[..slash]) >= 0)
     {
@@ -301,15 +315,20 @@ public sealed class AddressExpansionService
 
   private static int FindTopLevelRangeSeparator(string text)
   {
-    var depth = 0;
+    var parenthesisDepth = 0;
+    var bracketDepth = 0;
     for (var i = 0; i < text.Length; i++)
     {
       var current = text[i];
       if (current == '(')
-        depth++;
+        parenthesisDepth++;
       else if (current == ')')
-        depth = Math.Max(0, depth - 1);
-      else if (current == '-' && depth == 0 && i > 0 && i + 1 < text.Length)
+        parenthesisDepth = Math.Max(0, parenthesisDepth - 1);
+      else if (current == '[')
+        bracketDepth++;
+      else if (current == ']')
+        bracketDepth = Math.Max(0, bracketDepth - 1);
+      else if (current == '-' && parenthesisDepth == 0 && bracketDepth == 0 && i > 0 && i + 1 < text.Length)
         return i;
     }
 
@@ -372,17 +391,22 @@ public sealed class AddressExpansionService
   private static IReadOnlyList<string> SplitTopLevel(string text, char separator)
   {
     var result = new List<string>();
-    var depth = 0;
+    var parenthesisDepth = 0;
+    var bracketDepth = 0;
     var start = 0;
 
     for (var i = 0; i < text.Length; i++)
     {
       var current = text[i];
       if (current == '(')
-        depth++;
+        parenthesisDepth++;
       else if (current == ')')
-        depth = Math.Max(0, depth - 1);
-      else if (current == separator && depth == 0)
+        parenthesisDepth = Math.Max(0, parenthesisDepth - 1);
+      else if (current == '[')
+        bracketDepth++;
+      else if (current == ']')
+        bracketDepth = Math.Max(0, bracketDepth - 1);
+      else if (current == separator && parenthesisDepth == 0 && bracketDepth == 0)
       {
         var item = text[start..i].Trim();
         if (item.Length > 0)

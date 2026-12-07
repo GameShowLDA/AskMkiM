@@ -109,12 +109,17 @@ namespace UI.Controls.Calendar
       NotifyHeaderChanged();
     }
 
-    private void GoToToday()
+    public void ShowDate(DateTime date)
     {
-      _selectedDate = DateTime.Today;
+      _selectedDate = date.Date;
       _displayMonth = new DateTime(_selectedDate.Year, _selectedDate.Month, 1);
       BuildCalendar();
       NotifyHeaderChanged();
+    }
+
+    private void GoToToday()
+    {
+      ShowDate(DateTime.Today);
       SelectedDateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -125,10 +130,7 @@ namespace UI.Controls.Calendar
         return;
       }
 
-      _selectedDate = day.Date.Date;
-      _displayMonth = new DateTime(day.Date.Year, day.Date.Month, 1);
-      BuildCalendar();
-      NotifyHeaderChanged();
+      ShowDate(day.Date);
       SelectedDateChanged?.Invoke(this, EventArgs.Empty);
     }
 

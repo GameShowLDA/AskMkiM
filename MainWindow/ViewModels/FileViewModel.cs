@@ -75,6 +75,10 @@ namespace MainWindowProgram.ViewModels
     [RelayCommand]
     private void CreateNewFile() => _fileService.CreateNewFileAsync();
 
+    /// <summary>Открывает поиск и просмотр архивов протоколов.</summary>
+    [RelayCommand]
+    private void ViewProtocols() => _fileService.OpenRunProtocolsBrowser();
+
     /// <summary>Команда конвертации OPK в PK.</summary>
     [RelayCommand]
     private void ConvertOpkToPk() => _fileService.ConvertOpkToPk();

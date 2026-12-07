@@ -99,14 +99,12 @@ internal sealed class ProtocolCompletionService
   }
 
   /// <summary>
-  /// Сохраняет оба представления протокола и показывает панель управления сохранёнными файлами.
+  /// Сохраняет архив текущего запуска.
   /// </summary>
   /// <param name="settings">Настройки завершённого действия.</param>
   /// <param name="protocol">Компонент отображения и хранения протокола.</param>
-  public async Task SaveAndExposeAsync(ActionSettings settings, ProtocolUI protocol)
+  public async Task SaveRunArchiveAsync(ActionSettings settings, ProtocolUI protocol, ExecutionCompletionStatus completionStatus)
   {
-    await protocol.SaveProtocolAsync(protocol.Header);
-    await protocol.SaveInspectionProtocolAsync(protocol.Header, settings.CheckType);
-    protocol.ShowProtocolManager();
+    await protocol.SaveRunArchiveAsync(protocol.Header, settings, completionStatus);
   }
 }
