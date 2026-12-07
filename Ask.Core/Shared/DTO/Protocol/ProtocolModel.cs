@@ -181,10 +181,13 @@ namespace Ask.Core.Shared.DTO.Protocol
 
     private static string GetConclusionText(ProtocolModel protocolModel)
     {
+      var result = protocolModel.HasErrors ? $"Изделие {protocolModel.Designation} Зав.N {protocolModel.Number}\r\n" 
+        + "            не соответствует требованиям КД" 
+        : $"Изделие {protocolModel.Designation} Зав.N {protocolModel.Number}\r\n" +
+            "            соответствует требованиям КД"; 
       return protocolModel.CompletionStatus == ExecutionCompletionStatus.Interrupted
           ? "Выполнение протокола прервано"
-          : $"Изделие {protocolModel.Designation} Зав.N {protocolModel.Number}\r\n" +
-            "            соответствует требованиям КД";
+          : result;
     }
 
     public static string GetProtocolWithErrorsText(ProtocolModel protocolModel)
@@ -198,6 +201,7 @@ namespace Ask.Core.Shared.DTO.Protocol
 
       string before = ErrorsTemplate.Substring(0, markerIndex + marker.Length);
       string after = ErrorsTemplate.Substring(markerIndex + marker.Length);
+      string timeText = protocolModel.ExecutionTime.ToString(@"hh\:mm\:ss\:ff");
 
       var conclusionText = GetConclusionText(protocolModel);
 
@@ -216,6 +220,9 @@ namespace Ask.Core.Shared.DTO.Protocol
           .Replace("$ИСПОЛНИТЕЛЬ", protocolModel.Executor)
           .Replace("$ПРЕДСТАВИТЕЛЬ", protocolModel.Agent)
           .Replace("$ЗАКАЗЧИК", protocolModel.Customer)
+          .Replace("$НАЧАЛО", protocolModel.StartTime.ToString("HH:mm:ss:ff"))
+          .Replace("$КОНЕЦ", protocolModel.EndTime.ToString("HH:mm:ss:ff"))
+          .Replace("$ВРЕМЯ", timeText)
           .Replace("$ЗАКЛЮЧЕНИЕ", conclusionText);
       
       if (string.IsNullOrEmpty(messagesText))
