@@ -28,6 +28,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     {
       string bodyNoWs = Regex.Replace(remainder ?? string.Empty, @"\s+", "");
       string parseBody = ExtractDeletionList(bodyNoWs, out var deletionExpr, out var fullPointsSource);
+      string keyS = AlgorithmKey.С.ToString();
+      model.PointsExpressionBeforeKeyS = model.AlgorithmKey.Contains(keyS)
+        || (model is PiCommandModel pi && pi.SiCommand?.AlgorithmKey.Contains(keyS) == true)
+        ? string.Empty
+        : null;
+
       var scheme = new SchemeModel(new List<GroupModel>());
       if (model is PiCommandModel == false && model is PrCommandModel == false && model is SiCommandModel == false)
       {
@@ -338,6 +344,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       LogInformation(
           $"Схема распознана: цепей={scheme.GroupModels?.Count ?? 0}, частей={scheme.CountParts()}, точек={scheme.CountPoints()}");
 
+      // Capture the parsed groups before key C mutates the scheme in place.
+      if (model.PointsExpressionBeforeKeyS != null)
+        model.PointsExpressionBeforeKeyS = TryBuildPointsExpression(scheme, out var expression)
+          ? expression
+          : pointsBlob;
+
       return scheme;
     }
 
@@ -364,7 +376,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
         if (referenced == null || !ValidateReferencedCommand(referenced, errors, match.Value))
           return match.Value;
 
-        return TryBuildPointsExpression(referenced, out var resolvedExpression)
+        if (referenced.PointsExpressionBeforeKeyS is { } pointsBeforeKeyS)
+          return pointsBeforeKeyS;
+
+        return TryBuildPointsExpression((referenced as IHasScheme)?.Scheme, out var resolvedExpression)
           ? resolvedExpression
           : referenced.PointsSourse;
       });
@@ -373,18 +388,17 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     }
 
     private static bool TryBuildPointsExpression(
-      BaseCommandModel command,
+      SchemeModel? scheme,
       out string expression)
     {
       expression = string.Empty;
-      if (command is not IHasScheme { Scheme: not null } hasScheme
-        || hasScheme.Scheme.IsEmpty())
+      if (scheme == null || scheme.IsEmpty())
       {
         return false;
       }
 
       var groups = new List<string>();
-      foreach (var group in hasScheme.Scheme.GroupModels)
+      foreach (var group in scheme.GroupModels)
       {
         var chains = new List<string>();
         foreach (var chain in group.ChainModels)
@@ -446,8 +460,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       var pointsSource = cmd.PointsSourse ?? string.Empty;
 
       // 1. ССИРТ должен быть
-      if (string.IsNullOrWhiteSpace(pointsSource)
-        && !TryBuildPointsExpression(cmd, out _))
+      if (cmd.PointsExpressionBeforeKeyS is { Length: 0 }
+        || (string.IsNullOrWhiteSpace(pointsSource)
+          && !TryBuildPointsExpression((cmd as IHasScheme)?.Scheme, out _)))
       {
         AddRefError(
           errors, $"Команда {cmd.CommandNumber} не содержит ССИРТ.", sourceReference);
