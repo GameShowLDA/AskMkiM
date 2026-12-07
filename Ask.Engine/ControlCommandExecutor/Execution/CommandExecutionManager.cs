@@ -74,6 +74,7 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
     /// используемый для вывода сообщений и уведомлений.
     /// </summary>
     private readonly IUserInteractionService _console;
+    private readonly Func<PiCommandModel, CancellationToken, Task<double?>>? _selectPiVoltageAsync;
 
     /// <summary>
     /// Адаптер текстового редактора,
@@ -186,9 +187,11 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
      IUserInteractionService console,
      ITextEditorAdapter textEditor,
      List<BaseCommandModel> controlProgram,
-     string? opkFilePath, string? sourceArchiveName = null)
+     string? opkFilePath, string? sourceArchiveName = null,
+     Func<PiCommandModel, CancellationToken, Task<double?>>? selectPiVoltageAsync = null)
     {
       _console = console;
+      _selectPiVoltageAsync = selectPiVoltageAsync;
       _textEditor = textEditor;
       _opkFilePath = opkFilePath;
       _protocolModel.SourceArchiveName = sourceArchiveName;
@@ -391,6 +394,9 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         //}
         catch (Exception ex)
         {
+          if (ex is OperationCanceledException)
+            _protocolModel.CompletionStatus = ExecutionCompletionStatus.Interrupted;
+
           FlushAttemptErrors();
           if (ex is not Ask.Core.Services.Errors.Device.DeviceNoResponseException)
             await _console.CompleteCommandAsync(true);
@@ -401,6 +407,39 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         index++;
       }
     }
+
+    internal async Task<double> ResolvePiVoltageAsync(PiCommandModel command)
+    {
+      var token = _console.GetCancellationToken();
+      token.ThrowIfCancellationRequested();
+
+      if (command.VoltageOptions is not { } options)
+        return command.Voltage ?? throw PiVoltageSelectionUnavailable();
+
+      var select = _selectPiVoltageAsync ?? throw PiVoltageSelectionUnavailable();
+      double? selected = await select(command, token);
+      token.ThrowIfCancellationRequested();
+
+      if (selected is not double voltage)
+        throw new OperationCanceledException(
+          $"Команда {command.CommandNumber} {command.Mnemonic}: выбор напряжения отменён.", token);
+
+      if (!double.IsFinite(voltage) ||
+          (voltage != options.Primary && !options.Alternatives.Contains(voltage)))
+        throw new InputValidationException(new ErrorItem
+        {
+          Code = ErrorCode.Metrology_Validation_InvalidVoltage,
+          Description = $"Команда {command.CommandNumber} {command.Mnemonic}: выбранного напряжения нет в списке."
+        });
+
+      return voltage;
+    }
+
+    private static InputValidationException PiVoltageSelectionUnavailable() => new(new ErrorItem
+    {
+      Code = ErrorCode.Metrology_Validation_InvalidVoltage,
+      Description = "Не удалось получить выбранное напряжение ПИ."
+    });
 
     private async Task ValidateInputsAsync()
     {
@@ -442,6 +481,8 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
           try
           {
             BreakdownInputValidator.ValidateCommand(tester, command);
+            if (command is PiCommandModel { VoltageOptions: not null } && _selectPiVoltageAsync == null)
+              throw PiVoltageSelectionUnavailable();
           }
           catch (InputValidationException ex)
           {

@@ -60,7 +60,7 @@ public sealed class PiVoltageSelectionTranslationTests
     Assert.Null(pi.Voltage);
     Assert.Equal(2, Assert.Single(Assert.Single(pi.Scheme.GroupModels).ChainModels).PointModels.Count);
     Assert.Same(pi.Scheme, pi.SiCommand.Scheme);
-    Assert.Throws<InputValidationException>(() => BreakdownInputValidator.ValidateCommand(device, pi));
+    BreakdownInputValidator.ValidateCommand(device, pi);
   }
 
   [Theory]
