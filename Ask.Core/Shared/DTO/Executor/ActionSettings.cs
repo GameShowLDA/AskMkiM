@@ -71,6 +71,18 @@ namespace Ask.Core.Shared.DTO.Executor
     /// </summary>
     public TimeOnly StartTime { get; set; }
 
+    /// <summary>Дата и время фактического начала выполнения.</summary>
+    public DateTime StartedAt { get; set; }
+
+    /// <summary>Текст исходной программы контроля, использованной при запуске.</summary>
+    public string? ControlProgramSource { get; set; }
+
+    /// <summary>Обозначение объекта контроля из команды ОК.</summary>
+    public string? ControlObjectCode { get; set; }
+
+    /// <summary>Наименование объекта контроля из команды ОК.</summary>
+    public string? ControlObjectName { get; set; }
+
     /// <summary>
     /// Время, затраченное на выполнение теста.
     /// </summary>

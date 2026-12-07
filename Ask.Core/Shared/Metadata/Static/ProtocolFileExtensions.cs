@@ -20,6 +20,9 @@ public static class ProtocolFileExtensions
   /// </summary>
   public const string Report = ".askreport";
 
+  /// <summary>Зашифрованный архив одного запуска.</summary>
+  public const string RunArchive = ".askrun";
+
   /// <summary>
   /// Устаревшее расширение протокола выполнения.
   /// </summary>
