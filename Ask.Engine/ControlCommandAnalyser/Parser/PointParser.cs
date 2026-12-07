@@ -10,6 +10,7 @@ using Ask.DataBase.Engine.Static.Devices;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Chains;
 using Newtonsoft.Json.Linq;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser
@@ -155,7 +156,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       if (next.Contains('#') || next.Contains(','))
         return false;
 
-      var expanded = ExpandRangeToken(tokens[0] + next, errors);
+      var expanded = ExpandRangeToken(tokens[0] + next, errors, model);
       if (expanded.Count == 0)
         return false;
 
@@ -508,7 +509,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     {
       var result = new List<string>();
 
+      var sourceToken = token;
       token = NormalizeRangeToken(token);
+      // A step belongs to the scheme's range, not to a bus or an exclusion list.
+      if (model != null && (token.Contains('(') || token.Contains(')')))
+        return ExpandSteppedRange(token, sourceToken, errors, model);
 
       if (TryExpandCompactSuffixRange(token, out var compactExpanded))
       {
@@ -538,6 +543,85 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         return result;
 
       return GenerateRangeValues(prefix, start, end);
+    }
+
+    private const int MaxSteppedRangePoints = 100_000;
+    private static readonly Regex StepPattern = new(@"^([^()]+)\(([+-]?[0-9]+(?:\.[0-9]+)?)\)$");
+    private static readonly Regex DecimalPointPattern = new(@"^(.*?)([0-9]+)\.([0-9]+)$");
+
+    private static List<string> ExpandSteppedRange(
+      string token, string sourceToken, List<ErrorItem> errors, BaseCommandModel model)
+    {
+      var match = StepPattern.Match(token);
+      if (!match.Success || !TrySplitRange(match.Groups[1].Value, out var left, out var right))
+        return Invalid("Неверная запись шага диапазона");
+
+      var stepText = match.Groups[2].Value;
+      int precision = stepText.Contains('.') ? stepText.Length - stepText.IndexOf('.') - 1 : 0;
+      if (precision > 18 ||
+          !long.TryParse(stepText.Replace(".", ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long step) ||
+          step == 0 || step == long.MinValue)
+        return Invalid("Недопустимый шаг диапазона");
+
+      string prefix;
+      long start, end;
+      bool completed = false;
+      if (precision == 0)
+      {
+        if (!TryParseRangeBounds(sourceToken, left, right, errors, out prefix, out int first, out int last, out completed))
+          return new List<string>();
+        start = first;
+        end = last;
+      }
+      else
+      {
+        // Work in fixed-point units so formatting keeps the exact precision of the addresses.
+        if (!TryParseDecimalPoint(left, precision, out prefix, out start) ||
+            !TryParseDecimalPoint(right, precision, out string rightPrefix, out end) ||
+            !AreRangePrefixesCompatible(prefix, rightPrefix))
+          return Invalid("Границы дробного диапазона должны иметь совместимые префиксы и ту же точность, что и шаг");
+      }
+
+      long distance = end - start;
+      if (distance != 0 && Math.Sign(distance) != Math.Sign(step))
+        return Invalid("Знак шага не соответствует направлению диапазона");
+      if (distance % step != 0)
+        return Invalid("Шаг не приводит к конечной точке диапазона");
+
+      long intervals = distance / step;
+      if (intervals >= MaxSteppedRangePoints)
+        return Invalid("Слишком много точек в диапазоне");
+
+      if (completed)
+        AddCompletedRangeWarning(model, sourceToken);
+
+      var values = new List<string>((int)intervals + 1);
+      string format = $"D{precision + 1}";
+      for (long i = 0; i <= intervals; i++)
+      {
+        var number = (start + i * step).ToString(format, CultureInfo.InvariantCulture);
+        if (precision != 0)
+          number = number.Insert(number.Length - precision, ".");
+        values.Add(prefix + number);
+      }
+
+      return values;
+
+      List<string> Invalid(string message)
+      {
+        AddRangeError(errors, $"{message}: {sourceToken}.", sourceToken);
+        return new List<string>();
+      }
+    }
+
+    private static bool TryParseDecimalPoint(string token, int precision, out string prefix, out long number)
+    {
+      var match = DecimalPointPattern.Match(token);
+      prefix = match.Groups[1].Value;
+      number = 0;
+      return match.Success && match.Groups[3].Length == precision &&
+        long.TryParse(match.Groups[2].Value + match.Groups[3].Value,
+          NumberStyles.None, CultureInfo.InvariantCulture, out number);
     }
 
     /// <summary>
@@ -768,10 +852,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         }
 
         var tailMatch = Regex.Match(tail, @"^(.*?)(\d+)$");
-        if (tailMatch.Success)
+        if (tailMatch.Success && int.TryParse(tailMatch.Groups[2].Value, out number))
         {
           prefix = basePrefix + tailMatch.Groups[1].Value;
-          number = int.Parse(tailMatch.Groups[2].Value);
           return true;
         }
 
@@ -779,10 +862,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       }
 
       var match = Regex.Match(token, @"^(.*?)(\d+)$");
-      if (match.Success)
+      if (match.Success && int.TryParse(match.Groups[2].Value, out number))
       {
         prefix = match.Groups[1].Value;
-        number = int.Parse(match.Groups[2].Value);
         return true;
       }
 
