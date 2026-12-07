@@ -16,8 +16,8 @@ public partial class PiVoltageSelectionWindow : Window
     InitializeComponent();
 
     VoltageList.ItemsSource = options.Alternatives
-      .Select(voltage => new VoltageChoice(voltage, $"{voltage} В · альтернативное"))
-      .Prepend(new VoltageChoice(options.Primary, $"{options.Primary} В · основное"))
+      .Select(voltage => new VoltageChoice(voltage, "Альтернативное"))
+      .Prepend(new VoltageChoice(options.Primary, "Основное"))
       .ToArray();
   }
 
@@ -46,7 +46,12 @@ public partial class PiVoltageSelectionWindow : Window
         break;
       case Key.Enter:
         if (!e.IsRepeat)
-          ConfirmSelection();
+        {
+          if (CloseButton.IsKeyboardFocusWithin)
+            DialogResult = false;
+          else
+            ConfirmSelection();
+        }
         break;
       case Key.Escape:
         DialogResult = false;
@@ -57,6 +62,14 @@ public partial class PiVoltageSelectionWindow : Window
 
     e.Handled = true;
   }
+
+  private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+  {
+    if (e.ButtonState == MouseButtonState.Pressed)
+      DragMove();
+  }
+
+  private void CloseButton_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
   private void ConfirmButton_Click(object sender, RoutedEventArgs e) => ConfirmSelection();
 
@@ -69,5 +82,9 @@ public partial class PiVoltageSelectionWindow : Window
     DialogResult = true;
   }
 
-  private sealed record VoltageChoice(double Voltage, string Label);
+  private sealed record VoltageChoice(double Voltage, string Kind)
+  {
+    public string VoltageLabel => $"{Voltage} В";
+    public string Label => $"{VoltageLabel}, {Kind}";
+  }
 }

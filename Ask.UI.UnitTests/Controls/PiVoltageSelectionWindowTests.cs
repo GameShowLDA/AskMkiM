@@ -35,6 +35,10 @@ public sealed class PiVoltageSelectionWindowTests
         Assert.Equal(2, list.SelectedIndex);
         Press(window, Key.Up);
         Assert.Equal(1, list.SelectedIndex);
+        list.UpdateLayout();
+        var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(1));
+        var marker = Assert.IsType<TextBlock>(row.Template.FindName("SelectionMark", row));
+        Assert.Equal(Visibility.Visible, marker.Visibility);
         Assert.Null(window.SelectedVoltage);
 
         if (confirmWithMouseButton)
@@ -58,6 +62,23 @@ public sealed class PiVoltageSelectionWindowTests
         Press(window, Key.Up);
         Assert.Equal(0, list.SelectedIndex);
         Press(window, Key.Escape);
+      });
+      Assert.False(result);
+      Assert.Null(window.SelectedVoltage);
+    });
+  }
+
+  [Fact]
+  public void CloseButtonDoesNotConfirmHighlightedVoltage()
+  {
+    OnSta(() =>
+    {
+      var window = CreateWindow();
+      var result = RunDialog(window, (_, _) =>
+      {
+        Press(window, Key.Down);
+        var close = Assert.IsType<Button>(window.FindName("CloseButton"));
+        close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, close));
       });
       Assert.False(result);
       Assert.Null(window.SelectedVoltage);
