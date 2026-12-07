@@ -41,6 +41,28 @@ public sealed class PiVoltageHighlightingTests
         Assert.NotEqual("VoltageOptions", colors[i]);
   }
 
+  [Theory]
+  [InlineData("Dark", "PK")]
+  [InlineData("Light", "PK")]
+  [InlineData("Dark", "OPKW")]
+  [InlineData("Light", "OPKW")]
+  public void HighlightsReferencesLikeCommandNumbersWithoutColoringDelimiters(string theme, string type)
+  {
+    const string line = "70 \u041f\u0418 *^40*^45*X1:1*";
+    var colors = Colors(Load(theme, type), line);
+    Assert.Equal("CommandNumber", colors[0]);
+
+    foreach (string reference in new[] { "^40", "^45" })
+    {
+      int start = line.IndexOf(reference, StringComparison.Ordinal);
+      Assert.All(colors.Skip(start).Take(reference.Length), color => Assert.Equal(colors[0], color));
+      Assert.Null(colors[start - 1]);
+      Assert.Null(colors[start + reference.Length]);
+    }
+
+    Assert.NotEqual("CommandNumber", colors[line.IndexOf("X1", StringComparison.Ordinal) + 1]);
+  }
+
   private static IHighlightingDefinition Load(string theme, string type)
   {
     var assembly = typeof(TextEditorUI).Assembly;

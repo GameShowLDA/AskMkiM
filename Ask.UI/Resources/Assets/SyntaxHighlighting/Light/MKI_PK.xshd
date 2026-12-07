@@ -14,6 +14,7 @@
 	<RuleSet ignoreCase="false">
 
 		<Rule color="CommandNumber">^\s*\d+(?=\s+[\p{L}_]+(?:\s|$))</Rule>
+		<Rule color="CommandNumber">\^\d+</Rule>
 
 		<!--Мнемоника-->
 		<Rule color="Mnemonic">\bСИ\b</Rule>
