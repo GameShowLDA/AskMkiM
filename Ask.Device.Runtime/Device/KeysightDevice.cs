@@ -23,6 +23,9 @@ namespace Ask.Device.Runtime.Device
     public int NumberChassis { get; set; }
 
     /// <inheritdoc />
+    public SupportedBusPairs SupportedBusPairs { get; set; } = SupportedBusPairs.All;
+
+    /// <inheritdoc />
     public ICapacitanceMeasurement CapacitanceManager { get; set; }
 
     /// <inheritdoc />
@@ -90,7 +93,6 @@ namespace Ask.Device.Runtime.Device
     /// </summary>
     public DiodeMeasurementProfile DiodeCommands { get; set; }
 
-
     /// <summary>
     /// Устройство Keysight 3466, предназначенное для измерения различных электрических параметров.
     /// Работает через сетевое подключение (TCP/IP).
@@ -144,7 +146,6 @@ namespace Ask.Device.Runtime.Device
       ContinuityCommands = new ContinuityMeasurementProfile();
       DiodeCommands = new DiodeMeasurementProfile();
 
-
       MaxContinuityResistance = 100000;
       AcwPpuDividerCoefficientPercent = 100d;
       DcwPpuDividerCoefficientPercent = 100d;
@@ -160,6 +161,7 @@ namespace Ask.Device.Runtime.Device
       {
         Id = Id,
         NumberChassis = NumberChassis,
+        SupportedBusPairs = SupportedBusPairs,
         Name = Name ?? string.Empty,
         Description = Description ?? string.Empty,
         Number = Number,

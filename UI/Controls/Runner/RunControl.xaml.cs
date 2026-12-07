@@ -9,6 +9,7 @@ using Ask.Core.Shared.Metadata.Enums.FileEnums;
 using Ask.Core.Shared.Metadata.Static;
 using Ask.Core.Shared.Metadata.View.EditorHost;
 using Ask.Engine.ControlCommandExecutor.Execution;
+using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.UI.Controls.ErrorList;
 using Ask.UI.Controls.ProtocolNew;
 using Ask.UI.Services.Notifications;
@@ -475,7 +476,14 @@ namespace UI.Controls.Runner
       {
         StartDelegate = StartTest,
         CheckType = CheckType.ControlProgram,
+        ControlProgramSource = SourceEditor?.Text,
       };
+
+      if (models[0] is OkCommandModel okCommand)
+      {
+        settings.ControlObjectCode = okCommand.ObjectCode;
+        settings.ControlObjectName = okCommand.ObjectName;
+      }
 
       ProtocolUI.SetSettings(settings);
       this.FileName = ProtocolUI.Header;

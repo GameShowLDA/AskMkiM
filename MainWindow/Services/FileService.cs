@@ -25,6 +25,8 @@ using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using UI.Components;
 using Ask.UI.Features.FileComparison.Views;
+using Ask.UI.Features.ProtocolNew.Archive;
+using UI.Controls.ProtocolArchive;
 using UI.Controls.TextEditorControl;
 using static Ask.Core.Services.EventCore.Events.ExecutionEvents;
 using static Ask.LogLib.LoggerUtility;
@@ -99,7 +101,6 @@ namespace MainWindowProgram.Services
         ArchiveDirectoryService.ResolveReviewArchivesRootPath);
       _apkwToApkExporter = new ApkwToApkLegacyExportService();
 
-
       EventAggregator.Unsubscribe<FileInteractionEvents.ViewProtocol>(e => ViewProtocol(e.Protocol));
       EventAggregator.Subscribe<FileInteractionEvents.ViewProtocol>(e => ViewProtocol(e.Protocol));
       EventAggregator.Subscribe<FileInteractionEvents.ExportProtocolPdf>(e =>
@@ -113,7 +114,6 @@ namespace MainWindowProgram.Services
       EventAggregator.Subscribe<ExecutionEvents.ExecutionInterrupted>(OnExecutionInterrupted);
 
     }
-
 
     private void OnGetProtocolInfo(ProtocolModel protocolModel)
     {
@@ -132,9 +132,6 @@ namespace MainWindowProgram.Services
       _executionInterrupted = true;
     }
 
-
-
-
     /// <summary>
     /// Открывает диалог выбора файлов и загружает их в редактор.
     /// </summary>
@@ -148,7 +145,7 @@ namespace MainWindowProgram.Services
       {
         OpenFileDialog openFileDialog = new OpenFileDialog
         {
-          Filter = "Supported files (*.pk;*.pkw;*.opk;*.opkw;*.asktrace;*.askresult;*.askreport;*.lst;*.lstw;*.rtlst;*.acs;*.txt)|*.pk;*.pkw;*.opk;*.opkw;*.asktrace;*.askresult;*.askreport;*.lst;*.lstw;*.rtlst;*.acs;*.txt|PK/PKW files (*.pk;*.pkw)|*.pk;*.pkw|OPK/OPKW files (*.opk;*.opkw)|*.opk;*.opkw|Protocol files (*.asktrace;*.askresult;*.askreport)|*.asktrace;*.askresult;*.askreport|Legacy protocol files (*.lst;*.lstw;*.rtlst)|*.lst;*.lstw;*.rtlst|ACS files (*.acs)|*.acs|Text files (*.txt)|*.txt|All files (*.*)|*.*",
+          Filter = "Supported files (*.pk;*.pkw;*.opk;*.opkw;*.asktrace;*.askresult;*.askreport;*.askrun;*.lst;*.lstw;*.rtlst;*.acs;*.txt)|*.pk;*.pkw;*.opk;*.opkw;*.asktrace;*.askresult;*.askreport;*.askrun;*.lst;*.lstw;*.rtlst;*.acs;*.txt|PK/PKW files (*.pk;*.pkw)|*.pk;*.pkw|OPK/OPKW files (*.opk;*.opkw)|*.opk;*.opkw|Protocol files (*.asktrace;*.askresult;*.askreport;*.askrun)|*.asktrace;*.askresult;*.askreport;*.askrun|Legacy protocol files (*.lst;*.lstw;*.rtlst)|*.lst;*.lstw;*.rtlst|ACS files (*.acs)|*.acs|Text files (*.txt)|*.txt|All files (*.*)|*.*",
           Title = "Выберите файл",
           Multiselect = true,
           InitialDirectory = LastDirectoryService.GetLastDirectory()
@@ -212,6 +209,12 @@ namespace MainWindowProgram.Services
     private async Task OpenFileWithLegacyConversion(string filePath, string? sourceArchiveName = null)
     {
       string extension = Path.GetExtension(filePath);
+      if (string.Equals(extension, ProtocolFileExtensions.RunArchive, StringComparison.OrdinalIgnoreCase))
+      {
+        await OpenRunArchive(filePath);
+        return;
+      }
+
       if (ProtocolFileExtensions.IsSummary(extension))
       {
         await OpenLinkedResultProtocol(filePath);
@@ -231,6 +234,73 @@ namespace MainWindowProgram.Services
       }
 
       _multiWindow.EditorDocumentService.OpenFile(filePath, sourceArchiveName);
+    }
+
+    public void OpenRunProtocolsBrowser()
+    {
+      var browser = new RunProtocolsBrowserControl();
+      browser.OpenArchiveRequested += path => _ = OpenRunArchive(path);
+      _multiWindow.WorkspaceService.AddControl("Протоколы проверок", browser, TypeWindow.Files, "RunProtocolsBrowser");
+    }
+
+    private async Task OpenRunArchive(string archivePath)
+    {
+      var owner = Application.Current?.MainWindow;
+      var previousEffect = owner?.Effect;
+      ProgressWindow? progressWindow = null;
+      try
+      {
+        progressWindow = new ProgressWindow
+        {
+          Owner = owner,
+          WindowStartupLocation = owner == null
+            ? WindowStartupLocation.CenterScreen
+            : WindowStartupLocation.CenterOwner,
+        };
+        progressWindow.Configure(
+          "Открытие архива запуска",
+          "Расшифровка и загрузка данных",
+          $"Открываем файл: {Path.GetFileName(archivePath)}");
+        if (owner != null) owner.Effect = new BlurEffect { Radius = 8 };
+        progressWindow.Show();
+        await WaitForProgressWindowAsync(progressWindow);
+
+        string fullPath = Path.GetFullPath(archivePath);
+        var archive = await Task.Run(() => ExecutionProtocolHistoryService.ReadRunArchive(fullPath));
+        bool debugEnabled = DebugAccessConfig.IsDebugEnabled;
+        var messages = await Task.Run(() =>
+        {
+          if (ExecutionProtocolDiagnosticFormatter.TryRestoreMessages(archive.ExecutionProtocolText, debugEnabled, out var restored))
+            return restored;
+          return ExecutionProtocolDiagnosticFormatter.RestoreLegacyMessages(archive.ExecutionProtocolText, debugEnabled);
+        });
+
+        var viewer = new RunArchiveViewerControl(archive, messages);
+        viewer.ExportPdfRequested += text =>
+          new UI.Services.ProtocolManager.PdfProtocolGenerator().ExportProtocolToPdf(
+            Path.GetFileName(fullPath), text);
+        _multiWindow.WorkspaceService.AddControl(
+          Path.GetFileName(fullPath),
+          viewer,
+          TypeWindow.Files,
+          fullPath);
+        LastDirectoryService.RememberFile(fullPath);
+        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+      }
+      catch (Exception ex)
+      {
+        LogException($"Ошибка открытия архива запуска {archivePath}", ex);
+        Message.MessageBoxCustom.Show(
+          $"Не удалось открыть архив запуска: {ex.Message}",
+          "Открытие архива запуска",
+          MessageBoxButton.OK,
+          MessageBoxImage.Error);
+      }
+      finally
+      {
+        progressWindow?.Close();
+        if (owner != null) owner.Effect = previousEffect;
+      }
     }
 
     private async Task OpenLinkedResultProtocol(string resultProtocolPath)
@@ -657,8 +727,6 @@ namespace MainWindowProgram.Services
       _mainWindow.Close();
     }
 
-
-
     /// <summary>
     /// Открывает единый контрол выбора уже открытых файлов для сравнения.
     /// </summary>
@@ -1019,10 +1087,6 @@ namespace MainWindowProgram.Services
       }
     }
     internal void OpenFolder() => _multiWindow.EditorDocumentService.OpenFolder();
-
-
-
-
 
     /// <summary>
     /// Запускает выполнение программы контроля через внешнюю старую программу АСК-МКИ.

@@ -10,7 +10,6 @@ using Ask.Device.Runtime.Function.ModuleVoltageCurrentSource.SelfCheck;
 
 using System.ComponentModel.DataAnnotations.Schema;
 
-
 namespace Ask.Device.Runtime.Device
 {
   /// <summary>
@@ -43,6 +42,9 @@ namespace Ask.Device.Runtime.Device
     /// </summary>
     public int NumberChassis { get; set; }
 
+    /// <inheritdoc />
+    public SupportedBusPairs SupportedBusPairs { get; set; } = SupportedBusPairs.All;
+
     /// <summary>
     /// Менеджер управления шинами модуля.
     /// </summary>
@@ -72,6 +74,7 @@ namespace Ask.Device.Runtime.Device
       {
         Id = Id,
         NumberChassis = NumberChassis,
+        SupportedBusPairs = SupportedBusPairs,
         Name = Name ?? string.Empty,
         Description = Description ?? string.Empty,
         Number = Number,

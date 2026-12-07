@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using MainWindowProgram.Services;
 
 namespace MainWindowProgram.ViewModels
@@ -47,8 +47,6 @@ namespace MainWindowProgram.ViewModels
     [RelayCommand]
     private void ExitApplication() => _fileService.ExitApplicationAsync();
 
-
-
     /// <summary>Открывает панель поиска.</summary>
     [RelayCommand]
     private void SearchFile() => _fileService.ShowSearchPanel();
@@ -76,6 +74,10 @@ namespace MainWindowProgram.ViewModels
     /// <summary>Команда создания нового файла.</summary>
     [RelayCommand]
     private void CreateNewFile() => _fileService.CreateNewFileAsync();
+
+    /// <summary>Открывает поиск и просмотр архивов протоколов.</summary>
+    [RelayCommand]
+    private void ViewProtocols() => _fileService.OpenRunProtocolsBrowser();
 
     /// <summary>Команда конвертации OPK в PK.</summary>
     [RelayCommand]
