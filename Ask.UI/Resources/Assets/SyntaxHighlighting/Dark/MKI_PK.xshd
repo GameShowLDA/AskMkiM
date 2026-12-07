@@ -6,7 +6,7 @@
 	<Color name="CommandNumber" foreground="#00BFFF" />
 	<Color name="Resistance" foreground="#FFD700" />
 	<Color name="Voltage" foreground="#FFD700" />
-	<Color name="VoltageOptions" foreground="#C4B5FD" />
+	<Color name="VoltageOptions" foreground="#BDA54A" />
 	<Color name="Time" foreground="#FFD700" />
 	<Color name="Wire" foreground="#F44336"/>
 	<Color name="OkParam" foreground="#FFB300" />
