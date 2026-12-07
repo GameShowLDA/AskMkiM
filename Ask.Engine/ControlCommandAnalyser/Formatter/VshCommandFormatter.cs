@@ -17,6 +17,24 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter
         yield return line;
       }
 
+      if (vsh.RackBlockConnections.Count > 0)
+      {
+        yield return "\tПодключение блоков к стойкам коммутации:";
+        foreach (var rack in vsh.RackBlockConnections.OrderBy(item => item.Key))
+        {
+          yield return $"\t\tА{rack.Key},В{rack.Key}: {string.Join(", ", rack.Value)}";
+        }
+      }
+
+      if (vsh.BlockConnectionSchemes.Count > 0)
+      {
+        yield return "\tСхема подключения блоков:";
+        for (int i = 0; i < vsh.BlockConnectionSchemes.Count; i++)
+        {
+          yield return $"\t\t{i + 1}. {string.Join(", ", vsh.BlockConnectionSchemes[i])}";
+        }
+      }
+
       foreach (var line in FormatComments(vsh))
       {
         yield return line;
