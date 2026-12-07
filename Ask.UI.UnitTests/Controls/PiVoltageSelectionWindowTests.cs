@@ -4,6 +4,7 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Ask.UI.UnitTests.Controls;
@@ -84,6 +85,55 @@ public sealed class PiVoltageSelectionWindowTests
       Assert.False(result);
       Assert.Null(window.SelectedVoltage);
     });
+  }
+
+  [Theory]
+  [InlineData("light", true)]
+  [InlineData("dark", false)]
+  public void ThemeKeepsTheShellAndVoltageRowsReadable(string theme, bool light) => OnSta(() =>
+  {
+    var window = CreateWindow();
+    window.Resources.MergedDictionaries.Add(new ResourceDictionary
+    {
+      Source = new Uri($"/UI;component/Resources/Theme/{theme}.custom.xaml", UriKind.Relative),
+    });
+
+    RunDialog(window, (list, confirm) =>
+    {
+      list.UpdateLayout();
+      var shell = Assert.IsType<Border>(window.FindName("DialogCard"));
+      var header = Assert.IsType<Border>(window.FindName("TitleBar"));
+      var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+
+      double shellLuminance = Luminance(shell.Background);
+      double rowLuminance = Luminance(row.Background);
+      Assert.Equal(light, shellLuminance > 0.5);
+      Assert.Equal(light, rowLuminance > 0.5);
+      Assert.True(Contrast(header.Background, window.Foreground) >= 4.5);
+      Assert.True(Contrast(shell.Background, window.Foreground) >= 4.5);
+      Assert.True(Contrast(row.Background, row.Foreground) >= 4.5);
+      Assert.True(confirm.FontSize >= 16);
+      Press(window, Key.Down);
+      Assert.True(Contrast(row.Background, row.Foreground) >= 4.5);
+    });
+  });
+
+  private static double Contrast(Brush first, Brush second)
+  {
+    double a = Luminance(first);
+    double b = Luminance(second);
+    return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+  }
+
+  private static double Luminance(Brush brush)
+  {
+    var color = Assert.IsType<SolidColorBrush>(brush).Color;
+    static double Linear(byte channel)
+    {
+      double value = channel / 255d;
+      return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
   }
 
   private static PiVoltageSelectionWindow CreateWindow() => new(new PiVoltageOptions(438, new[] { 372d, 250d }))
