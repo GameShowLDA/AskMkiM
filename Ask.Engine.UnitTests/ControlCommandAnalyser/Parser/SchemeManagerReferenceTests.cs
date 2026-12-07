@@ -121,6 +121,56 @@ public sealed class SchemeManagerReferenceTests : IDisposable
       si.Scheme.EnumeratePoints().Select(point => point.ToString()));
   }
 
+  [Theory]
+  [InlineData("*^4*^40*", "1.1.1,1.1.2")]
+  [InlineData("*^40*X3*^4*", "1.1.2,1.1.3,1.1.1")]
+  [InlineData("* ^4 * ^ 40 * X3 *", "1.1.1,1.1.2,1.1.3")]
+  public void GetScheme_WithMultipleReferences_CombinesGroupsInSourceOrder(string source, string expected)
+  {
+    using var scope = CommandsModel.BeginAnalysisScope();
+    var rm = CreateRmCommand();
+    CommandsModel.CommandModels.Add(rm);
+    rm.PointsMap.Add("X3", "1.1.3");
+    AddPrTarget(rm, "4", 2, "*X1*");
+    AddPrTarget(rm, "40", 3, "*X2*");
+    var current = new SiCommandModel { CommandNumber = "50", StartLineNumber = 4 };
+
+    var scheme = SchemeManager.GetScheme(current, rm, current.StartLineNumber, ref source);
+
+    Assert.Empty(current.Errors);
+    Assert.NotNull(scheme);
+    Assert.Equal(expected.Split(','), scheme.EnumeratePoints().Select(point => point.ToString()));
+    Assert.Equal(expected.Split(',').Length, scheme.GroupModels.Count);
+    Assert.All(scheme.GroupModels, group => Assert.Single(Assert.Single(group.ChainModels).PointModels));
+  }
+
+  [Theory]
+  [InlineData("*^40*^45*^60*", "^45,^60")]
+  [InlineData("*^45*^40*", "^45")]
+  [InlineData("*^40*^99999999999999999999*", "^99999999999999999999")]
+  public void GetScheme_WithInvalidReferences_ReportsTheirTokensWithoutPartialScheme(string source, string expected)
+  {
+    using var scope = CommandsModel.BeginAnalysisScope();
+    var rm = CreateRmCommand();
+    CommandsModel.CommandModels.Add(rm);
+    AddPrTarget(rm, "40", 2, "*X1*");
+    var current = new SiCommandModel { CommandNumber = "50", StartLineNumber = 3 };
+
+    var scheme = SchemeManager.GetScheme(current, rm, current.StartLineNumber, ref source);
+
+    Assert.Null(scheme);
+    Assert.Equal(expected.Split(','), current.Errors.Select(issue => issue.SourceFragment));
+    Assert.All(current.Errors, issue => Assert.Equal(ErrorCode.Gen_InvalidReference, issue.Code));
+  }
+
+  private static void AddPrTarget(RmCommandModel rm, string number, int line, string source)
+  {
+    var target = new PrCommandModel { CommandNumber = number, StartLineNumber = line };
+    target.Scheme = SchemeManager.GetScheme(target, rm, line, ref source);
+    Assert.Empty(target.Errors);
+    CommandsModel.CommandModels.Add(target);
+  }
+
   public void Dispose() => CommandsModel.Clear();
 
   private static RmCommandModel CreateRmCommand() => new()
