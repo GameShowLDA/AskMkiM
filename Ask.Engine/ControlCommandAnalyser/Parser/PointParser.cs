@@ -246,24 +246,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       {
         if (tok.Contains("-*"))
         {
+          ValidateExpandedRangeNotation(tok, errors);
+
           var expanded = ExpandRangeToken(tok, errors, model);
 
           if (expanded.Count == 0)
             continue;
-
-          if (rawTokens.Count == 1)
-          {
-            foreach (var point in expanded)
-            {
-              var (pointErrors, pointGroup) = CreateSinglePointGroup(point, model, rm);
-              if (pointErrors.Count > 0)
-                errors.AddRange(pointErrors);
-              else
-                result.Add(pointGroup);
-            }
-
-            continue;
-          }
 
           currentChain.Add(expanded.First());
           ValidateSinglePoint(model, currentChain, part, errors);
@@ -468,6 +456,33 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       }
 
       return (connected, disconnected);
+    }
+
+    private static void ValidateExpandedRangeNotation(string token, List<ErrorItem> errors)
+    {
+      var normalized = NormalizeRangeToken(token);
+
+      if (!TrySplitRange(normalized, out var left, out var right))
+        return;
+
+      if (!TrySplitPrefixAndNumber(left, out var leftPrefix, out _))
+        return;
+
+      if (!TrySplitPrefixAndNumber(right, out var rightPrefix, out _))
+        return;
+
+      if (!string.IsNullOrEmpty(leftPrefix) &&
+          string.Equals(leftPrefix, rightPrefix, StringComparison.OrdinalIgnoreCase))
+      {
+        errors.Add(new ErrorItem
+        {
+          Description =
+            $"Недопустимая запись диапазона: {token}. " +
+            $"Используйте сокращённую форму: {left}-*{right.Replace(rightPrefix, "")}",
+          Code = ErrorCode.Gen_InvalidRange,
+          SourceFragment = token
+        });
+      }
     }
 
     private static List<string> ExpandDeletionTokens(string expr, List<ErrorItem> errors)
