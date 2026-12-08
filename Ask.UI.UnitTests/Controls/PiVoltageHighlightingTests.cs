@@ -69,12 +69,15 @@ public sealed class PiVoltageHighlightingTests
   [InlineData("Mnemonic", "#FF4EC9B0")]
   [InlineData("CommandNumber", "#FF569CD6")]
   [InlineData("Resistance", "#FFDCDCAA")]
+  [InlineData("VshParameter", "#FFDCDCAA")]
   [InlineData("Voltage", "#FFDCDCAA")]
   [InlineData("Time", "#FFDCDCAA")]
   [InlineData("VoltageOptions", "#FFB7B58C")]
-  [InlineData("OkParam", "#FFCE9178")]
+  [InlineData("OkParam", "#FF9CDCFE")]
   [InlineData("ChainPoint", "#FF9CDCFE")]
+  [InlineData("RmObjectAddress", "#FF9CDCFE")]
   [InlineData("ChainDelimiter", "#FFFFD702")]
+  [InlineData("CommandText", "#FFD69D85")]
   public void DarkSourceProgramUsesChosenPalette(string token, string expected)
   {
     var color = Load("Dark", "PK").GetNamedColor(token);
@@ -109,9 +112,9 @@ public sealed class PiVoltageHighlightingTests
   [InlineData("10 ОК ТЕСТ * Описание")]
   [InlineData("20 СП Изделие * Особое")]
   [InlineData("70 ЦУ Текст *X2/1*")]
-  public void DarkSourceLeavesOrdinaryTextAndRmUnchanged(string line)
+  public void DarkSourceDoesNotApplyRmAddressColorOutsideRm(string line)
   {
-    Assert.DoesNotContain("ChainPoint", Colors(Load("Dark", "PK"), line));
+    Assert.DoesNotContain("RmObjectAddress", Colors(Load("Dark", "PK"), line));
   }
 
   [Fact]
@@ -125,41 +128,36 @@ public sealed class PiVoltageHighlightingTests
   }
 
   [Theory]
-  [InlineData("30 \u0420\u041c \u041a1/1-100=1.6.101-200", "1.6.101-200")]
-  [InlineData("30 \u0420\u041c X1=1.1.62", "1.1.62")]
-  [InlineData("30 \u0420\u041c X1/1-30=1.1.1-1.1.30", "1.1.1-1.1.30")]
-  [InlineData("30 \u0420\u041c 301-310==XS1:1-10=1.6.2-20(2)", "1.6.2-20(2)")]
-  [InlineData("30 \u0420\u041c X1:1-150==\u0421\u04231.X2:1-100,\u0421\u04231.X3:1-50==1.1.1-100,1.2.1-50", "1.1.1-100,1.2.1-50")]
-  [InlineData("30 \u0420\u041c K6/1-2 = 1.6.[25, 31]", "1.6.[25, 31]")]
-  [InlineData("30 \u0420\u041c X1=1.[1-11(2)].1-100", "1.[1-11(2)].1-100")]
-  [InlineData("30 \u0420\u041c X1=[1,2].[4,5].1-5", "[1,2].[4,5].1-5")]
-  public void DarkSourceColorsOnlyMachineExpressionInRm(string line, string expression)
+  [InlineData("30 \u0420\u041c \u041a1/1-100=1.6.101-200", "\u041a1/1-100")]
+  [InlineData("30 \u0420\u041c X1 = 1.1.62", "X1")]
+  [InlineData("30 \u0420\u041c X1:1-3,X2:1-3=1.1.1-6", "X1:1-3,X2:1-3")]
+  [InlineData("30 \u0420\u041c X1/[1, 3]=1.1.[1, 3]", "X1/[1, 3]")]
+  public void DarkSourceColorsOnlyObjectExpressionInRm(string line, string expression)
   {
     var colors = Colors(Load("Dark", "PK"), line);
     int start = line.IndexOf(expression, StringComparison.Ordinal);
-    Assert.All(colors.Skip(start).Take(expression.Length), color => Assert.Equal("ChainPoint", color));
-    Assert.DoesNotContain("ChainPoint", colors.Take(start));
+    Assert.All(colors.Skip(start).Take(expression.Length), color => Assert.Equal("RmObjectAddress", color));
+    Assert.DoesNotContain("RmObjectAddress", colors.Skip(start + expression.Length));
     Assert.Equal("CommandNumber", colors[0]);
     Assert.Equal("Mnemonic", colors[3]);
   }
 
   [Fact]
-  public void DarkSourceHighlightsRmContinuationsAndStopsAtTheNextCommand()
+  public void DarkSourceHighlightsRmAliasesAndContinuationsButNotMachineAddressesOrPartKeys()
   {
-    var document = new TextDocument("30 \u0420\u041c X1=1.4.1 X2=1.4.2\n   X3 =\n      1.4.3\n   *\u0427=1 X4=1.4.4*\n40 \u0426\u0423 \u041f\u0440\u0438\u043c\u0435\u0440 X1=1.4.1");
-    using var highlighter = new DocumentHighlighter(document, Load("Dark", "PK"));
-    for (int line = 1; line <= 4; line++)
+    var doc = new TextDocument("30 \u0420\u041c X1=1.4.1 X2=1.4.2\n   X3 =\n      1.4.3\n   *\u0427=1 X4==XS4=1.4.4*\n40 \u0426\u0423 X1=1.4.1");
+    using var highlighter = new DocumentHighlighter(doc, Load("Dark", "PK"));
+    for (int line = 1; line <= 5; line++)
     {
-      var sections = highlighter.HighlightLine(line).Sections.Where(section => section.Color.Name == "ChainPoint");
+      var sections = highlighter.HighlightLine(line).Sections.Where(section => section.Color.Name == "RmObjectAddress");
       Assert.Equal(line switch
       {
-        1 => new[] { "1.4.1", "1.4.2" },
-        3 => new[] { "1.4.3" },
-        4 => new[] { "1.4.4" },
+        1 => new[] { "X1", "X2" },
+        2 => new[] { "X3" },
+        4 => new[] { "X4", "XS4" },
         _ => Array.Empty<string>()
-      }, sections.Select(section => document.GetText(section.Offset, section.Length)));
+      }, sections.Select(section => doc.GetText(section.Offset, section.Length)));
     }
-    Assert.DoesNotContain(highlighter.HighlightLine(5).Sections, section => section.Color.Name == "ChainPoint");
   }
 
   [Theory]
@@ -179,6 +177,124 @@ public sealed class PiVoltageHighlightingTests
   public void DarkSourceDoesNotHighlightInitialEhtResistanceInInstructionText()
   {
     Assert.DoesNotContain("Resistance", Colors(Load("Dark", "PK"), "70 \u0426\u0423 \u041d\u043e\u043c\u0438\u043d\u0430\u043b 0.15\u041e\u043c"));
+  }
+
+  [Theory]
+  [InlineData("70 \u0426\u0423 \u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c *X1* \u0438 ^40?", "\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c *X1* \u0438 ^40?")]
+  [InlineData("70 \u0426\u0423 \u0414 \u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442", "\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442")]
+  public void DarkSourceColorsCuMessageButNotItsHeader(string line, string message)
+  {
+    var colors = Colors(Load("Dark", "PK"), line);
+    int start = line.IndexOf(message, StringComparison.Ordinal);
+    Assert.All(colors.Skip(start), color => Assert.Equal("CommandText", color));
+    Assert.Equal("CommandNumber", colors[0]);
+    Assert.Equal("Mnemonic", colors[3]);
+    if (line.Contains("\u0426\u0423 \u0414", StringComparison.Ordinal))
+      Assert.Equal("Mnemonic", colors[6]);
+  }
+
+  [Fact]
+  public void DarkSourceCuMessageKeepsCommentsAndEndsBeforeTheNextCommand()
+  {
+    var doc = new TextDocument("70 \u0426\u0423 \u041f\u0435\u0440\u0432\u043e\u0435 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435\n100 \u041e\u043c \u0432 \u0442\u0435\u043a\u0441\u0442\u0435 { \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439 }\n80 \u041f\u0420 \u041e\u043c<10 *X1/1,X1/2*");
+    using var highlighter = new DocumentHighlighter(doc, Load("Dark", "PK"));
+    var second = highlighter.HighlightLine(2).Sections;
+    Assert.Contains(second, s => s.Color.Name == "CommandText");
+    Assert.Contains(second, s => s.Color.Name == "Comment");
+    var third = highlighter.HighlightLine(3).Sections;
+    Assert.DoesNotContain(third, s => s.Color.Name == "CommandText");
+    Assert.Contains(third, s => s.Color.Name == "ChainDelimiter");
+  }
+
+  [Theory]
+  [InlineData("31 \u0412\u0428 2\u0428", "2\u0428")]
+  [InlineData("31 \u0412\u0428 *4\u0428:2*", "4\u0428:2")]
+  [InlineData("31 \u0412\u0428 \u0414 *\u041a\u0428:1 (\u04101,\u04121: 1, 2 \u04102,\u04122:3 *2,3*)* { \u041a\u0428 }", "\u041a\u0428:1 (\u04101,\u04121: 1, 2 \u04102,\u04122:3 *2,3*)")]
+  public void DarkSourceUsesRangeColorForVshParameters(string line, string parameters)
+  {
+    var colors = Colors(Load("Dark", "PK"), line);
+    int start = line.IndexOf(parameters, StringComparison.Ordinal);
+    Assert.Equal("CommandNumber", colors[0]);
+    Assert.Equal("Mnemonic", colors[3]);
+    for (int i = start; i < start + parameters.Length; i++)
+      Assert.Equal(line[i] == '*' ? "ChainDelimiter" : "VshParameter", colors[i]);
+    if (line.Contains(" \u0414 ", StringComparison.Ordinal))
+      Assert.Equal("Mnemonic", colors[6]);
+    if (line.Contains('{'))
+      Assert.All(colors.Skip(line.IndexOf('{')), color => Assert.Equal("Comment", color));
+  }
+
+  [Fact]
+  public void DarkSourceVshParametersContinueOnNextLineAndStopBeforeNextCommand()
+  {
+    var doc = new TextDocument("31 \u0412\u0428 *\u041a\u0428:1 (\u04101,\u04121:1\n    \u04102,\u04122:2)*\n40 \u0426\u0423 2\u0428");
+    using var highlighter = new DocumentHighlighter(doc, Load("Dark", "PK"));
+    Assert.Contains(highlighter.HighlightLine(2).Sections, section => section.Color.Name == "VshParameter");
+    var third = highlighter.HighlightLine(3).Sections;
+    Assert.DoesNotContain(third, section => section.Color.Name == "VshParameter");
+    Assert.Contains(third, section => section.Color.Name == "CommandText");
+  }
+
+  [Fact]
+  public void DarkSourceSpUsesCuTextColorAcrossLinesButKeepsComments()
+  {
+    var doc = new TextDocument("20 \u0421\u041f \u0414 test\n  CT6700.108.000 { test }\n30 \u0420\u041c X1=1.1.1");
+    using var highlighter = new DocumentHighlighter(doc, Load("Dark", "PK"));
+    Assert.Contains(highlighter.HighlightLine(1).Sections, s => s.Color.Name == "CommandText" && doc.GetText(s.Offset, s.Length).Contains("\u0414 test"));
+    var second = highlighter.HighlightLine(2).Sections;
+    Assert.Contains(second, s => s.Color.Name == "CommandText");
+    Assert.Contains(second, s => s.Color.Name == "Comment");
+    Assert.DoesNotContain(highlighter.HighlightLine(3).Sections, s => s.Color.Name == "CommandText");
+  }
+
+  [Theory]
+  [InlineData("  \u041a\u0414=CT6737.000.000\u0420\u042d", "\u041a\u0414=")]
+  [InlineData("  \u041a\u0414 CT6737.000.000\u0420\u042d", "\u041a\u0414")]
+  [InlineData("  \u0418\u041a = test", "\u0418\u041a =")]
+  [InlineData("  \u041e\u041f\u041a=test", "\u041e\u041f\u041a=")]
+  [InlineData("  \u0426\u0415\u0425=12", "\u0426\u0415\u0425=")]
+  [InlineData("  \u0417\u0410\u041a\u0410\u0417=12", "\u0417\u0410\u041a\u0410\u0417=")]
+  [InlineData("  \u041f\u0440\u0438\u043c\u0435\u0447\u0430\u043d\u0438\u0435=test", "\u041f\u0440\u0438\u043c\u0435\u0447\u0430\u043d\u0438\u0435=")]
+  public void DarkSourceColorsOkFieldNameSeparatelyFromEqualsAndValue(string line, string token)
+  {
+    var colors = Colors(Load("Dark", "PK"), line);
+    int start = line.IndexOf(token, StringComparison.Ordinal);
+    for (int i = start; i < start + token.Length; i++)
+    {
+      if (line[i] == '=')
+        Assert.Equal("ChainDelimiter", colors[i]);
+      else if (!char.IsWhiteSpace(line[i]))
+        Assert.Equal("OkParam", colors[i]);
+    }
+    Assert.DoesNotContain("OkParam", colors.Skip(start + token.Length));
+  }
+
+  [Theory]
+  [InlineData("30 \u0420\u041c X1==XS1=1.1.1")]
+  [InlineData("80 \u041f\u0420 R=3.3 \u043a\u041e\u043c *X2/1,X1/21*")]
+  [InlineData("40 \u0426\u0423 X=1")]
+  public void DarkSourceUsesDelimiterColorForEquals(string line)
+  {
+    var colors = Colors(Load("Dark", "PK"), line);
+    for (int i = 0; i < line.Length; i++)
+      if (line[i] == '=')
+        Assert.Equal("ChainDelimiter", colors[i]);
+  }
+
+  [Fact]
+  public void DarkSourceHighlightsOkDescriptionsOnHeaderAndFieldLines()
+  {
+    var doc = new TextDocument("10 \u041e\u041a CT6737.000.000 * \u0422\u0415\u0421\u0422\n    \u041a\u0414=CT6737.000.000\u0420\u042d * \u0438\u0437\u043c.00 { = }\n30 \u0420\u041c X1=1.1.1");
+    using var highlighter = new DocumentHighlighter(doc, Load("Dark", "PK"));
+    for (int i = 1; i <= 2; i++)
+    {
+      var sections = highlighter.HighlightLine(i).Sections;
+      Assert.Contains(sections, x => x.Color.Name == "CommandText" && doc.GetText(x.Offset, x.Length).TrimStart('*').Trim() == (i == 1 ? "\u0422\u0415\u0421\u0422" : "\u0438\u0437\u043c.00"));
+      Assert.DoesNotContain(sections, x => doc.GetText(x.Offset, x.Length).Contains("CT6737"));
+      Assert.Contains(sections, x => x.Color.Name == "ChainDelimiter" && doc.GetText(x.Offset, x.Length) == "*");
+    }
+    Assert.Contains(highlighter.HighlightLine(2).Sections, x => x.Color.Name == "Comment");
+    Assert.DoesNotContain(highlighter.HighlightLine(3).Sections, x => x.Color.Name == "CommandText");
   }
 
   private static IHighlightingDefinition Load(string theme, string type)
