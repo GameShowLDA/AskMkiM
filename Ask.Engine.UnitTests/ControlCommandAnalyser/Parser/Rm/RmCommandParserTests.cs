@@ -20,6 +20,18 @@ public class RmCommandParserTests : IDisposable
     LegacyCompatibilityMapper.SetCompatibilityPointsMap(new());
   }
 
+  [Fact]
+  public void Parse_WithMachinePointEnumeration_KeepsTheContactPairs()
+  {
+    var model = ParseLines(
+      "30 РМ X1/1=1.6.1",
+      "    K6/1-2 =1.6.[25,31] // comment");
+
+    AssertErrorCodes(model);
+    Assert.Equal("1.6.25", model.PointsMap["K6/1"]);
+    Assert.Equal("1.6.31", model.PointsMap["K6/2"]);
+  }
+
   [Fact(DisplayName = "РМ парсер команд: простая точка ОК сопоставляется с точкой АСК")]
   public void Parse_WithFlatExpression_FillsPointsMap()
   {

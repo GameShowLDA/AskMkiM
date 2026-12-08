@@ -168,11 +168,19 @@ public sealed class RmParser
     var startToken = Current;
     var parts = new List<string>();
     var end = startToken.Span.End;
+    var bracketDepth = 0;
 
     while (Current.Kind != RmTokenKind.End)
     {
       if (Current.Kind == RmTokenKind.Whitespace)
       {
+        if (bracketDepth > 0 && IsInlineMachineEnumerationWhitespace())
+        {
+          parts.Add(Current.Text);
+          Advance();
+          continue;
+        }
+
         if (IsSeparatedMachineRangeEnd())
         {
           SkipWhitespace();
@@ -197,6 +205,11 @@ public sealed class RmParser
         continue;
       }
 
+      foreach (var character in Current.Text)
+      {
+        if (character == '[') bracketDepth++;
+        else if (character == ']') bracketDepth = Math.Max(0, bracketDepth - 1);
+      }
       parts.Add(Current.Text);
       end = Current.Span.End;
       Advance();
@@ -213,6 +226,22 @@ public sealed class RmParser
     }
 
     return new AddressExpressionSyntax(value, TextSpan.FromBounds(startToken.Span.Start, end, startToken.Span.Line, startToken.Span.Column));
+  }
+
+  private bool IsInlineMachineEnumerationWhitespace()
+  {
+    if (Current.Text.Contains('\n') || Current.Text.Contains('\r'))
+      return false;
+
+    var next = position + 1;
+    if (next >= tokens.Count || tokens[next].Kind != RmTokenKind.Text)
+      return false;
+
+    // Do not absorb the next mapping when the closing bracket is missing.
+    next++;
+    while (next < tokens.Count && tokens[next].Kind == RmTokenKind.Whitespace)
+      next++;
+    return next >= tokens.Count || tokens[next].Kind is not (RmTokenKind.Equals or RmTokenKind.DoubleEquals);
   }
 
   private AddressMappingSyntax? RecoverToNextEntry()

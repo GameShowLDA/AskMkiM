@@ -37,21 +37,84 @@ public sealed class AddressExpansionService
 
     foreach (var item in SplitTopLevel(expression.Text, ','))
     {
-      if (!TryParseMachineAddressRange(
-              item,
-              expression.Span,
-              diagnostics,
-              out var range))
+      if (!IsValidMachineEnumeration(item))
       {
+        diagnostics.Add(RmDiagnostic.Error(
+          RmDiagnosticCode.InvalidMachineAddress,
+          $"Некорректный формат машинного адреса: {item}.",
+          expression.Span));
         continue;
       }
 
-      addresses.AddRange(range.Expand());
+      foreach (var address in ExpandMachineEnumeration(item, expression.Span, diagnostics))
+      {
+        if (TryParseMachineAddressRange(address, expression.Span, diagnostics, out var range))
+          addresses.AddRange(range.Expand());
+      }
     }
 
     return new Result<IReadOnlyList<MachineAddress>>(
         addresses,
         diagnostics);
+  }
+
+  private static bool IsValidMachineEnumeration(string text)
+  {
+    int open = -1;
+    for (int i = 0; i < text.Length; i++)
+    {
+      if (text[i] == '[')
+      {
+        if (open >= 0) return false;
+        open = i;
+      }
+      else if (text[i] == ']')
+      {
+        if (open < 0 || text[(open + 1)..i].Split(',').Any(string.IsNullOrWhiteSpace))
+          return false;
+        open = -1;
+      }
+    }
+
+    return open < 0;
+  }
+
+  private static IEnumerable<string> ExpandMachineEnumeration(
+    string text, TextSpan span, List<RmDiagnostic> diagnostics)
+  {
+    int open = text.IndexOf('[');
+    if (open < 0)
+    {
+      yield return text;
+      yield break;
+    }
+
+    int close = text.IndexOf(']', open + 1);
+    var prefix = text[..open];
+    var suffix = text[(close + 1)..];
+    foreach (var item in SplitTopLevel(text[(open + 1)..close], ','))
+    {
+      // A range in a rack/block coordinate is expanded before the shared
+      // suffix is attached: 1.[1-3(2)].1-2 -> 1.1.1-2, 1.3.1-2.
+      if (suffix.StartsWith('.') && FindTopLevelRangeSeparator(item) >= 0 && !item.Contains('.'))
+      {
+        if (!TryParseMachineAddressRange("1.1." + item, span, diagnostics, out var coordinateRange))
+          continue;
+
+        foreach (var coordinate in coordinateRange.Expand())
+        {
+          foreach (var expanded in ExpandMachineEnumeration(
+            prefix + coordinate.Point.ToString(CultureInfo.InvariantCulture) + suffix, span, diagnostics))
+          {
+            yield return expanded;
+          }
+        }
+        continue;
+      }
+
+      foreach (var expanded in ExpandMachineEnumeration(prefix + item + suffix, span, diagnostics))
+        yield return expanded;
+    }
   }
 
   private static IReadOnlyList<string> ExpandSingleObjectExpression(

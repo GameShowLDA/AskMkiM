@@ -13,12 +13,12 @@ public sealed class RmDiagnosticLocationTests
   [InlineData("\n")]
   public void UnderliningUsesTheFullAddressOnTheActualSourceLine(string newline)
   {
-    const string invalid = "1.6.[25,31]";
+    const string invalid = "1.6.[25,bad]";
     string source = string.Join(newline,
       "30 \u0420\u041c X102/1-32 =1.1.1-32",
-      "     X1/1=1.6.1 // 1.6.[25,31]",
+      "     X1/1=1.6.1 // 1.6.[25,bad]",
       "",
-      "     { 1.6.[25,31] }",
+      "     { 1.6.[25,bad] }",
       "  \t  K6/1-2   =" + invalid + " // comment",
       "      K7/1-2   =1.6.32-33");
 
@@ -34,7 +34,7 @@ public sealed class RmDiagnosticLocationTests
   [Fact]
   public void RepeatedInvalidAddressesInDifferentPartsAreUnderlinedSeparately()
   {
-    const string invalid = "1.6.[25,31]";
+    const string invalid = "1.6.[25,bad]";
     const string first = "  * \u0427=1 K6/1-2=" + invalid;
     const string second = "    \u0427=2 /* spacer */ K7/1-2=" + invalid;
     string source = string.Join("\n", "30 \u0420\u041c", first, "*", second, "*");
@@ -50,7 +50,7 @@ public sealed class RmDiagnosticLocationTests
   [Fact]
   public void RepeatedInvalidAddressesOnOneLineDoNotCollapseOntoTheFirstOccurrence()
   {
-    const string invalid = "1.6.[25,31]";
+    const string invalid = "1.6.[25,bad]";
     const string source = "30 \u0420\u041c K6/1-2=" + invalid + " \"spacer\" K7/1-2=" + invalid;
 
     var (errors, diagnostics) = Analyze(source);
@@ -62,7 +62,7 @@ public sealed class RmDiagnosticLocationTests
   [Fact]
   public void LiveAnalysisKeepsTheAddressErrorSeparateFromTheAutoVshWarning()
   {
-    const string invalid = "1.6.[25,31]";
+    const string invalid = "1.6.[25,bad]";
     const string source = "30 \u0420\u041c X1/1=1.6.1\r\n K6/1-2=" + invalid;
     var manager = CreateManager();
 

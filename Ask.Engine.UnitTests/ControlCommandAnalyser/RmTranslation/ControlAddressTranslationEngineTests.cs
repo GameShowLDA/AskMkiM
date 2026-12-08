@@ -6,6 +6,47 @@ namespace Ask.Engine.UnitTests.ControlCommandAnalyser.RmTranslation;
 
 public class ControlAddressTranslationEngineTests
 {
+  [Theory]
+  [InlineData("K6/1-2=1.6.[25,31]", "1.6.25,1.6.31")]
+  [InlineData("K6/1-2=1.6.[25, 31]", "1.6.25,1.6.31")]
+  [InlineData("K6/1-4=1.6.[31,25-29(2)]", "1.6.31,1.6.25,1.6.27,1.6.29")]
+  [InlineData("K6/1-4=1.[1,3].[5,10]", "1.1.5,1.1.10,1.3.5,1.3.10")]
+  [InlineData("K6/1-4=1.[1-3(2)].1-2", "1.1.1,1.1.2,1.3.1,1.3.2")]
+  [InlineData("K6/1-3=1.6.[25,31],1.7.10", "1.6.25,1.6.31,1.7.10")]
+  public void Translate_WithMachineEnumeration_ExpandsInWrittenOrder(string source, string expected)
+  {
+    var result = new ControlAddressTranslationEngine().Translate(source);
+
+    Assert.Empty(result.Diagnostics);
+    Assert.Equal(expected.Split(','), result.Entries.Select(entry => entry.MachineAddress.ToString()));
+    Assert.Equal(Enumerable.Range(1, expected.Split(',').Length).Select(number => $"K6/{number}"),
+      result.Entries.Select(entry => entry.ObjectAddress.Value));
+  }
+
+  [Theory]
+  [InlineData("1.6.[]")]
+  [InlineData("1.6.[25,,31]")]
+  [InlineData("1.6.[2 5,31]")]
+  [InlineData("1.6.[25,[31]]")]
+  [InlineData("1.6.[25,31")]
+  [InlineData("1.6.[25,bad]")]
+  public void Translate_WithMalformedMachineEnumeration_ReportsAnErrorWithoutMapping(string address)
+  {
+    var result = new ControlAddressTranslationEngine().Translate($"K6/1-2={address}");
+
+    Assert.Empty(result.Entries);
+    Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == RmDiagnosticCode.InvalidMachineAddress);
+  }
+
+  [Fact]
+  public void Translate_WithMismatchedMachineEnumeration_DoesNotMapWrongContacts()
+  {
+    var result = new ControlAddressTranslationEngine().Translate("K6/1-3=1.6.[25,31]");
+
+    Assert.Empty(result.Entries);
+    Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == RmDiagnosticCode.RangeLengthMismatch);
+  }
+
   [Fact]
   public void Translate_WithConnectorRange_MapsContactsAcrossBlocks()
   {
