@@ -13,7 +13,13 @@ namespace Ask.UI.Shared.TextEditor
   /// </summary>
   public class BracesCommentColorizer : DocumentColorizingTransformer
   {
-    private readonly SolidColorBrush _commentBrush = new(Color.FromRgb(87, 166, 74)); // зелёный
+    private readonly SolidColorBrush _commentBrush;
+
+    public BracesCommentColorizer(Color? commentColor = null)
+    {
+      _commentBrush = new SolidColorBrush(commentColor ?? Color.FromRgb(87, 166, 74));
+      _commentBrush.Freeze();
+    }
     private string _cachedText;
     private List<(int start, int end)> _commentRanges = new();
 

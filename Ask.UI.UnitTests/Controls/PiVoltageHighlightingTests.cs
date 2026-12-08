@@ -56,7 +56,7 @@ public sealed class PiVoltageHighlightingTests
     {
       int start = line.IndexOf(reference, StringComparison.Ordinal);
       Assert.All(colors.Skip(start).Take(reference.Length), color => Assert.Equal(colors[0], color));
-      string? delimiter = theme == "Dark" && type == "PK" ? "ChainDelimiter" : null;
+      string? delimiter = type == "PK" ? "ChainDelimiter" : null;
       Assert.Equal(delimiter, colors[start - 1]);
       Assert.Equal(delimiter, colors[start + reference.Length]);
     }
@@ -295,6 +295,42 @@ public sealed class PiVoltageHighlightingTests
     }
     Assert.Contains(highlighter.HighlightLine(2).Sections, x => x.Color.Name == "Comment");
     Assert.DoesNotContain(highlighter.HighlightLine(3).Sections, x => x.Color.Name == "CommandText");
+  }
+
+  [Theory]
+  [InlineData("Comment", "#FF008000")]
+  [InlineData("Mnemonic", "#FF2B91AF")]
+  [InlineData("CommandNumber", "#FF0013FF")]
+  [InlineData("Time", "#FF74531F")]
+  [InlineData("Resistance", "#FF74531F")]
+  [InlineData("Voltage", "#FF74531F")]
+  [InlineData("VshParameter", "#FF74531F")]
+  [InlineData("VoltageOptions", "#FF886E4C")]
+  [InlineData("ChainPoint", "#FF1F377F")]
+  [InlineData("ChainDelimiter", "#FF1F377F")]
+  [InlineData("RmObjectAddress", "#FF1F377F")]
+  [InlineData("OkParam", "#FF1F377F")]
+  [InlineData("CommandText", "#FF841111")]
+  public void LightSourceProgramUsesChosenPalette(string token, string expected)
+  {
+    var color = Load("Light", "PK").GetNamedColor(token);
+    Assert.NotNull(color?.Foreground);
+    Assert.Equal(expected, color!.Foreground.GetColor(null)?.ToString());
+  }
+
+  [Theory]
+  [InlineData("31 \u0412\u0428 2\u0428", "2\u0428", "VshParameter")]
+  [InlineData("30 \u0420\u041c X1=1.1.1", "X1", "RmObjectAddress")]
+  [InlineData("80 \u042d\u0422 0.01<\u041e\u043c<0.15, 0.15\u041e\u043c *X1/1,X2/1*", "X1/1", "ChainPoint")]
+  [InlineData("80 \u042d\u0422 0.01<\u041e\u043c<0.15, 0.15\u041e\u043c *X1/1,X2/1*", "0.15\u041e\u043c", "Resistance")]
+  [InlineData("10 \u041e\u041a CT.000 * Example", "Example", "CommandText")]
+  [InlineData("20 \u0421\u041f Example", "Example", "CommandText")]
+  [InlineData("40 \u0426\u0423 Example", "Example", "CommandText")]
+  public void LightSourceUsesSameTokenRulesAsDark(string line, string token, string expected)
+  {
+    var colors = Colors(Load("Light", "PK"), line);
+    int start = line.IndexOf(token, StringComparison.Ordinal);
+    Assert.All(colors.Skip(start).Take(token.Length), color => Assert.Equal(expected, color));
   }
 
   private static IHighlightingDefinition Load(string theme, string type)
