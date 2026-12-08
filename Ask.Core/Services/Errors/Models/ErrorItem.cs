@@ -38,6 +38,9 @@
     /// </summary>
     public string? SourceFragment { get; set; }
 
+    /// <summary>Zero-based selection on SourceLineNumber in the original source, not formatted text.</summary>
+    public IssueSelectionHint? SourceSelection { get; set; }
+
     /// <summary>
     /// Отладочная информация.
     /// </summary>

@@ -29,6 +29,20 @@ namespace Ask.Core.Services.Errors.Models
       "Обнаружена недопустимая последовательность -"
     };
 
+    public static bool TryResolveSourceSelection(IDisplayIssue issue, int lineLength, out IssueSelectionHint hint)
+    {
+      if (issue is ErrorItem { SourceSelection: { } selection } &&
+          selection.StartIndex >= 0 && selection.Length > 0 &&
+          selection.StartIndex <= lineLength - selection.Length)
+      {
+        hint = selection;
+        return true;
+      }
+
+      hint = default;
+      return false;
+    }
+
     public static bool TryResolve(IDisplayIssue issue, string lineText, out IssueSelectionHint hint)
     {
       foreach (var candidate in GetCandidates(issue))

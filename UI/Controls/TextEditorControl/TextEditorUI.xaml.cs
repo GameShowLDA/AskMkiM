@@ -409,7 +409,9 @@ namespace UI.Controls.TextEditorControl
 
       textEditor.ScrollToLine(lineNumber);
       ApplyIssueSelectionBrush(issue);
-      if (IssueSelectionHintResolver.TryResolve(issue, lineText, out var hint))
+      if ((!(useFormattedLineNumber && issue.FormattedLineNumber > 0) &&
+          IssueSelectionHintResolver.TryResolveSourceSelection(issue, line.Length, out var hint)) ||
+          IssueSelectionHintResolver.TryResolve(issue, lineText, out hint))
         textEditor.Select(line.Offset + hint.StartIndex, hint.Length);
       else
         textEditor.Select(line.Offset, line.Length);
