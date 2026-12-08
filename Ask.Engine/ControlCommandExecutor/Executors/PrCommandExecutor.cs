@@ -7,6 +7,7 @@ using Ask.Core.Shared.DTO.Protocol;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces.Multimeter;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
+using Ask.Core.Shared.Metadata.Static;
 using Ask.Engine.ControlCommandAnalyser;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
@@ -119,6 +120,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           continuityManager = false;
         }
 
+        (lowValue, hightValue) = GetConnectedAcceptanceLimits(command, lowValue, hightValue);
         methodExecutionContext.LowerLimit = lowValue;
         methodExecutionContext.HigherLimit = hightValue != null ? hightValue : -1;
 
@@ -179,6 +181,16 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
 
       protocolModel.AddResult(nameCommand, executionResult);
     }
+    internal static (double Lower, double Upper) GetConnectedAcceptanceLimits(
+      PrCommandModel command, double lower, double upper)
+    {
+      if (command.NominalResistanceOhms is not double nominal)
+        return (lower, upper);
+
+      var (_, _, error) = MeasurementErrorDefaults.CalculateToleranceRange(MeasurementTypeCommand.PR, nominal);
+      return (lower - error, upper + error);
+    }
+
     private async Task SettingMeter(IMultimeter meter, IUserInteractionService userMessageService)
     {
       string name = meter.Name;
