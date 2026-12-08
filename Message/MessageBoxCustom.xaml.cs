@@ -1,4 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -23,6 +26,61 @@ namespace Message
         }
       };
     }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+      base.OnSourceInitialized(e);
+      var workArea = GetWorkArea();
+      MaxWidth = Math.Min(1280, workArea.Width * 0.94);
+      MaxHeight = workArea.Height * 0.9;
+      MinWidth = Math.Min(MinWidth, MaxWidth);
+      Width = Math.Min(Width, MaxWidth);
+
+      // Box-drawing glyphs convey structure; reflow would change that structure.
+      if (!MessageText.Text.Any(character => character is >= '\u2500' and <= '\u257F'))
+        return;
+
+      MessageText.FontFamily = new FontFamily("Consolas");
+      MessageText.TextWrapping = TextWrapping.NoWrap;
+      MessageScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+      MessageText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+      // The extra width covers the icon, margins and vertical scrollbar.
+      Width = Math.Clamp(MessageText.DesiredSize.Width + 200, Width, MaxWidth);
+    }
+
+    private Size GetWorkArea()
+    {
+      var relativeWindow = Owner ?? this;
+      nint handle = new WindowInteropHelper(relativeWindow).Handle;
+      nint monitor = MonitorFromWindow(handle, 2); // MONITOR_DEFAULTTONEAREST
+      var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+      if (monitor != 0 && GetMonitorInfo(monitor, ref info))
+      {
+        var dpi = VisualTreeHelper.GetDpi(relativeWindow);
+        return new Size((info.WorkRight - info.WorkLeft) / dpi.DpiScaleX,
+                        (info.WorkBottom - info.WorkTop) / dpi.DpiScaleY);
+      }
+
+      var fallback = SystemParameters.WorkArea;
+      return new Size(fallback.Width, fallback.Height);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+      public int Size;
+      public int MonitorLeft, MonitorTop, MonitorRight, MonitorBottom;
+      public int WorkLeft, WorkTop, WorkRight, WorkBottom;
+      public uint Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern nint MonitorFromWindow(nint window, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
 
     private void MessageBox_Loaded(MessageBoxButton messageBoxButton, MessageBoxImage image)
     {
@@ -147,6 +205,11 @@ namespace Message
            window.Header.FontSize = titleFontSize.Value;
          }
          window.MessageText.Text = text;
+         if (_mainWindow is { IsVisible: true })
+         {
+           window.Owner = _mainWindow;
+           window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+         }
 
          try
          {
@@ -197,18 +260,39 @@ namespace Message
     {
       switch (e.Key)
       {
-        case Key.Enter:
-          if (OkButton.IsVisible) OkButton_PreviewMouseDown(null, null);
+        case Key.Enter when OkButton.IsVisible:
+          OkButton_PreviewMouseDown(null, null);
           break;
-        case Key.Escape:
-          if (CancelButton.IsVisible) CancelButton_PreviewMouseDown(null, null);
+        case Key.Escape when CancelButton.IsVisible:
+          CancelButton_PreviewMouseDown(null, null);
           break;
-        case Key.Y:
-          if (YesButton.IsVisible) YesButton_PreviewMouseDown(null, null);
+        case Key.Y when YesButton.IsVisible:
+          YesButton_PreviewMouseDown(null, null);
           break;
-        case Key.N:
-          if (NoButton.IsVisible) NoButton_PreviewMouseDown(null, null);
+        case Key.N when NoButton.IsVisible:
+          NoButton_PreviewMouseDown(null, null);
           break;
+        case Key.Up when MessageScroll.ScrollableHeight > 0:
+          MessageScroll.LineUp();
+          break;
+        case Key.Down when MessageScroll.ScrollableHeight > 0:
+          MessageScroll.LineDown();
+          break;
+        case Key.PageUp when MessageScroll.ScrollableHeight > 0:
+          MessageScroll.PageUp();
+          break;
+        case Key.PageDown when MessageScroll.ScrollableHeight > 0:
+          MessageScroll.PageDown();
+          break;
+        case Key.Left when MessageScroll.ScrollableWidth > 0:
+          MessageScroll.LineLeft();
+          break;
+        case Key.Right when MessageScroll.ScrollableWidth > 0:
+          MessageScroll.LineRight();
+          break;
+        default:
+          base.OnPreviewKeyDown(e);
+          return;
       }
 
       e.Handled = true;

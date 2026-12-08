@@ -40,6 +40,72 @@ public sealed class MessageBoxThemeTests
     Assert.Equal(ToColor(accentColor), Assert.IsType<SolidColorBrush>(question.CircleColor).Color);
   });
 
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void DiagramKeepsColumnsAndScrollsWithoutMovingActions(bool veryWide) => RunInSta(() =>
+  {
+    var window = new MessageBoxCustom(MessageBoxButton.YesNoCancel, MessageBoxImage.Question)
+    {
+      ShowActivated = false
+    };
+    var message = Assert.IsType<TextBlock>(window.FindName("MessageText"));
+    string line = "\u2502  " + new string('\u2500', veryWide ? 240 : 62) + "  \u2502";
+    message.Text = string.Join(Environment.NewLine, Enumerable.Repeat(line, 140));
+    try
+    {
+      ((Window)window).Show();
+      window.UpdateLayout();
+      var scroll = Assert.IsType<ScrollViewer>(window.FindName("MessageScroll"));
+      var actions = Assert.IsType<Border>(window.FindName("ActionsPanel"));
+
+      Assert.Equal("Consolas", message.FontFamily.Source);
+      Assert.Equal(TextWrapping.NoWrap, message.TextWrapping);
+      Assert.True(window.ActualWidth > Math.Min(560, window.MaxWidth) - 1);
+      Assert.True(window.ActualHeight <= window.MaxHeight + 1);
+      Assert.True(scroll.ScrollableHeight > 0);
+      Assert.Equal(ScrollBarVisibility.Auto, scroll.HorizontalScrollBarVisibility);
+      if (veryWide)
+        Assert.True(scroll.ScrollableWidth > 0);
+
+      Point actionsBefore = actions.TranslatePoint(new Point(), window);
+      Assert.InRange(actionsBefore.Y + actions.ActualHeight, 0, window.ActualHeight);
+      Assert.True(Assert.IsType<Button>(window.FindName("YesButton")).IsVisible);
+      scroll.ScrollToBottom();
+      window.UpdateLayout();
+      Assert.True(scroll.VerticalOffset > 0);
+      Assert.Equal(actionsBefore, actions.TranslatePoint(new Point(), window));
+    }
+    finally
+    {
+      window.Close();
+    }
+  });
+
+  [Fact]
+  public void ShortTextKeepsNormalWrapping() => RunInSta(() =>
+  {
+    var window = new MessageBoxCustom(MessageBoxButton.OK, MessageBoxImage.None)
+    {
+      ShowActivated = false
+    };
+    var message = Assert.IsType<TextBlock>(window.FindName("MessageText"));
+    message.Text = "Continue?";
+    try
+    {
+      ((Window)window).Show();
+      window.UpdateLayout();
+      var scroll = Assert.IsType<ScrollViewer>(window.FindName("MessageScroll"));
+      Assert.Equal(TextWrapping.Wrap, message.TextWrapping);
+      Assert.Equal(0, scroll.ScrollableHeight);
+      Assert.Equal(0, scroll.ScrollableWidth);
+    }
+    finally
+    {
+      window.Close();
+    }
+  });
+
   private static Color ToColor(string value) =>
     (Color)ColorConverter.ConvertFromString(value);
 
