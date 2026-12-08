@@ -134,7 +134,17 @@ public sealed class AddressExpansionService
       {
         var prefix = expression[..bracketStart];
         var suffix = expression[(bracketEnd + 1)..];
-        return SplitTopLevel(expression[(bracketStart + 1)..bracketEnd], ',')
+        var members = SplitTopLevel(expression[(bracketStart + 1)..bracketEnd], ',');
+        if (members.Any(member => member.Any(char.IsWhiteSpace)))
+        {
+          diagnostics.Add(RmDiagnostic.Error(
+            RmDiagnosticCode.InvalidObjectAddress,
+            $"Некорректный формат адреса объекта контроля: {expression}.",
+            span));
+          return Array.Empty<string>();
+        }
+
+        return members
           .SelectMany(item => ExpandSingleObjectExpression($"{prefix}{item}{suffix}", span, diagnostics))
           .ToArray();
       }

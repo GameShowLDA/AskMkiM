@@ -6,6 +6,8 @@ using Ask.Engine.ControlCommandAnalyser.Formatter;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Parser;
 using Ask.Engine.ControlCommandAnalyser.Parser.Rm;
+using Ask.Engine.ControlCommandAnalyser.Model.Pr;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandAnalyser.RmTranslation.Translation;
 
 namespace Ask.Engine.UnitTests.ControlCommandAnalyser.Parser.Rm;
@@ -30,6 +32,34 @@ public class RmCommandParserTests : IDisposable
     AssertErrorCodes(model);
     Assert.Equal("1.6.25", model.PointsMap["K6/1"]);
     Assert.Equal("1.6.31", model.PointsMap["K6/2"]);
+  }
+
+  [Fact]
+  public void Parse_WithScreenshotBracketLists_ResolvesPointsWithoutRewritingSource()
+  {
+    const string spacedLine = "      s1/[K,L  ] =1.1.87-88";
+    var model = ParseLines(
+      "30 \u0420\u041c s1/[A,B,C] =1.1.78-80",
+      "      s1/[D,E,F] =1.1.81-83",
+      "      s1/[G,H,J] =1.1.84-86",
+      spacedLine);
+
+    AssertErrorCodes(model);
+    Assert.Equal(11, model.PointsMap.Count);
+    Assert.True(model.TryGetAddressByKey("s1/K", out var first));
+    Assert.True(model.TryGetAddressByKey("s1/L", out var last));
+    Assert.Equal("1.1.87", first);
+    Assert.Equal("1.1.88", last);
+    Assert.Contains("s1/[K,L  ]", model.PointsSourse);
+
+    var (scheme, errors) = PointParser.ParsePoints(
+      "*s1/A,s1/B*s1/C,s1/D*s1/E,s1/F*s1/G,s1/H*s1/J,s1/K*s1/K,s1/L*",
+      new PrCommandModel(), model);
+    Assert.Empty(errors);
+    Assert.NotNull(scheme);
+    var chains = scheme.GroupModels.SelectMany(group => group.ChainModels).ToArray();
+    Assert.Equal(6, chains.Length);
+    Assert.Equal(new[] { "1.1.87", "1.1.88" }, chains[^1].PointModels.Select(point => point.ToString()));
   }
 
   [Fact(DisplayName = "РМ парсер команд: простая точка ОК сопоставляется с точкой АСК")]

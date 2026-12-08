@@ -104,12 +104,23 @@ public sealed class RmParser
     var startToken = Current;
     var parts = new List<string>();
     var end = startToken.Span.End;
+    var bracketDepth = 0;
 
     while (Current.Kind is not RmTokenKind.End and not RmTokenKind.Equals and not RmTokenKind.DoubleEquals)
     {
       if (Current.Kind == RmTokenKind.Whitespace)
       {
         var lookahead = PeekNonWhitespace();
+        // Keep the list together. Expansion trims its members without joining identifiers.
+        if (bracketDepth > 0
+          && Current.Text.All(character => character is ' ' or '\t')
+          && lookahead.Kind == RmTokenKind.Text)
+        {
+          parts.Add(Current.Text);
+          Advance();
+          continue;
+        }
+
         if (lookahead.Kind is RmTokenKind.Equals or RmTokenKind.DoubleEquals)
         {
           SkipWhitespace();
@@ -133,6 +144,12 @@ public sealed class RmParser
       {
         Advance();
         continue;
+      }
+
+      foreach (var character in Current.Text)
+      {
+        if (character == '[') bracketDepth++;
+        else if (character == ']') bracketDepth = Math.Max(0, bracketDepth - 1);
       }
 
       parts.Add(Current.Text);

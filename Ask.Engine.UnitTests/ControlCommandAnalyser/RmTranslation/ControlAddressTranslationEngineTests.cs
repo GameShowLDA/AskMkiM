@@ -70,6 +70,39 @@ public class ControlAddressTranslationEngineTests
       result.Entries.Select(entry => entry.MachineAddress.ToString()).ToArray());
   }
 
+  [Theory]
+  [InlineData("s1/[K,L  ] =1.1.87-88")]
+  [InlineData("s1/[ K, L\t] =1.1.87-88")]
+  [InlineData("s1/[K ,\tL]=1.1.[87, 88]")]
+  public void Translate_WithSpacedObjectEnumeration_KeepsContactOrder(string source)
+  {
+    var result = new ControlAddressTranslationEngine().Translate(source);
+    AssertSuccess(result);
+    Assert.Equal(2, result.Entries.Count);
+    AssertEntry(result.Entries[0], "s1/K", "1.1.87");
+    AssertEntry(result.Entries[1], "s1/L", "1.1.88");
+  }
+
+  [Fact]
+  public void Translate_WithSpacedNumericAndSynonymLists_DoesNotAbsorbNextMapping()
+  {
+    var result = new ControlAddressTranslationEngine().Translate(
+      "X1/[1, 2 ] == S1/[ A ,B\t] =1.1.1-2\tX2/1=1.1.3");
+    AssertSuccess(result);
+    Assert.Equal(3, result.Entries.Count);
+    AssertEntry(result.Entries[0], "X1/1", "1.1.1", "S1/A");
+    AssertEntry(result.Entries[1], "X1/2", "1.1.2", "S1/B");
+    AssertEntry(result.Entries[2], "X2/1", "1.1.3");
+  }
+
+  [Fact]
+  public void Translate_WithSpaceInsideContact_DoesNotSilentlyJoinIdentifiers()
+  {
+    var result = new ControlAddressTranslationEngine().Translate("s1/[K L,M]=1.1.87-88");
+    Assert.NotEmpty(result.Diagnostics);
+    Assert.Empty(result.Entries);
+  }
+
   [Theory(DisplayName = "Движок РМ: одиночные примеры из документации разбираются без ошибок")]
   [InlineData("X1/A1-A30=1.1.1-1.1.30", 30, "X1/A1", "1.1.1", "X1/A30", "1.1.30")]
   [InlineData("X1/B1-B31=1.1.31-1.1.61", 31, "X1/B1", "1.1.31", "X1/B31", "1.1.61")]
