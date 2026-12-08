@@ -378,7 +378,8 @@ namespace Ask.Engine.ControlCommandAnalyser
       }
 
       text = NormalizeCommandMnemonics(text);
-      var (lines, comments) = PreprocessText.PreprocessTextAndExtractComments(text);
+      var sourceColumns = new Dictionary<int, List<int>>();
+      var (lines, comments) = PreprocessText.PreprocessTextAndExtractComments(text, sourceColumns: sourceColumns);
       var commands = new List<BaseCommandModel>();
 
       if (CommandsModel.CommandModels.Count > 0)
@@ -404,7 +405,7 @@ namespace Ask.Engine.ControlCommandAnalyser
           // --- закрываем предыдущую команду ---
           if (commandLines.Count > 0 && commandNumber != null && mnemonic != null)
           {
-            var model = ParseSourceCommand(commandNumber, mnemonic, currentStartLine + 1, commandLines, sourceLineNumbers);
+            var model = ParseSourceCommand(commandNumber, mnemonic, currentStartLine + 1, commandLines, sourceLineNumbers, sourceColumns);
             model.StartLineNumber = currentStartLine + 1;
 
             // Комментарии между предыдущей и текущей командой
@@ -515,7 +516,7 @@ namespace Ask.Engine.ControlCommandAnalyser
       if (commandLines.Count > 0 && commandNumber != null && mnemonic != null)
       {
         cancellationToken.ThrowIfCancellationRequested();
-        var model = ParseSourceCommand(commandNumber, mnemonic, currentStartLine + 1, commandLines, sourceLineNumbers);
+        var model = ParseSourceCommand(commandNumber, mnemonic, currentStartLine + 1, commandLines, sourceLineNumbers, sourceColumns);
         model.StartLineNumber = currentStartLine + 1;
 
         if (commands.Any(c => c.CommandNumber == commandNumber))
@@ -536,7 +537,8 @@ namespace Ask.Engine.ControlCommandAnalyser
     }
 
     private BaseCommandModel ParseSourceCommand(string number, string mnemonic, int startLine,
-      List<string> lines, List<int> sourceLineNumbers)
+      List<string> lines, List<int> sourceLineNumbers,
+      Dictionary<int, List<int>>? sourceColumns = null)
     {
       BaseCommandModel model;
       try
@@ -579,7 +581,18 @@ namespace Ask.Engine.ControlCommandAnalyser
         int index = issue.SourceLineNumber - startLine;
         if (index >= 0 && index < sourceLineNumbers.Count)
         {
-          if (issue is ErrorItem error) error.SourceLineNumber = sourceLineNumbers[index];
+          if (issue is ErrorItem error)
+          {
+            error.SourceLineNumber = sourceLineNumbers[index];
+            if (error.SourceSelection is { } span &&
+                sourceColumns?.TryGetValue(error.SourceLineNumber - 1, out var columns) == true)
+            {
+              int lastColumn = span.StartIndex + span.Length - 1;
+              error.SourceSelection = lastColumn < columns.Count
+                ? new IssueSelectionHint(columns[span.StartIndex], columns[lastColumn] - columns[span.StartIndex] + 1)
+                : null;
+            }
+          }
           if (issue is WarningItem warning) warning.SourceLineNumber = sourceLineNumbers[index];
         }
       }
@@ -740,6 +753,10 @@ namespace Ask.Engine.ControlCommandAnalyser
       RecoveredCommandHeader recovery,
       int lineNumber)
     {
+      // The recovered command header was synthesized, so its columns do not
+      // necessarily coincide with the characters of the original header.
+      foreach (var error in model.Errors.Where(error => error.SourceLineNumber == lineNumber))
+        error.SourceSelection = null;
       model.Errors.Insert(0, leadingError);
       if (string.Equals(recovery.SourceMnemonic, recovery.Mnemonic, StringComparison.OrdinalIgnoreCase))
         return;

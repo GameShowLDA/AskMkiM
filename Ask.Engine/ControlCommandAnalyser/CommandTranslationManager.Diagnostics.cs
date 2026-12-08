@@ -249,8 +249,13 @@ public partial class CommandTranslationManager
       {
         int target = issue.SourceLineNumber - 1;
         if (target < first || target >= end) target = first;
-        IssueSelectionHint hint = default;
-        bool found = IssueSelectionHintResolver.TryResolve(issue, lines[target].Code, out hint);
+        if (target == issue.SourceLineNumber - 1 &&
+            IssueSelectionHintResolver.TryResolveSourceSelection(issue, lines[target].Code.Length, out var exact))
+        {
+          mappedIssues.Add((issue, target, exact, true));
+          continue;
+        }
+        bool found = IssueSelectionHintResolver.TryResolve(issue, lines[target].Code, out var hint);
         // Some parsers attach body errors to the command header. Search its body,
         // never another command or a comment containing the same parameter.
         if (!found)
