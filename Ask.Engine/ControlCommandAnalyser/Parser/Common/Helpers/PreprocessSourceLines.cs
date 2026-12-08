@@ -29,7 +29,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
         processedLines : model.SourceLines)
         .Replace("\r", "")
         .Replace("\n", "")
-        .Replace("\t", "");
+        .Replace("\t", " ");
 
       LogDebug($"Нормализованное тело команды (в одну строку): \"{body}\"");
       return body;
