@@ -1,8 +1,11 @@
 using Ask.Core.Services.Config.AppSettings;
 using Ask.Core.Services.Errors.Models;
 using Ask.Core.Shared.DTO.Devices.Measurements;
-using Ask.Engine.ControlCommandAnalyser;
+using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Core.Shared.ParserContext;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline;
 using Ask.Engine.ControlCommandExecutor.BaseStrategies.Data;
 using Ask.Engine.ControlCommandExecutor.Executors;
 using Ask.Engine.UnitTests.Services.Config;
@@ -90,15 +93,24 @@ public class PrResistanceToleranceTests
 
   private static PrCommandModel Translate(string parameter)
   {
-    var src = string.Join(Environment.NewLine,
-      "10 ОК ТЕСТ.1158 * Допуск сопротивления ПР",
-      "20 СП Условный тестовый кабель",
-      "30 РМ X2/1=1.4.1 X1/21=1.4.2",
-      "35 ВШ *2Ш:1*",
-      "70 ЦУ Проверка резистора R1",
-      $"80 ПР {parameter}",
-      "    *X2/1,X1/21* { R1 }",
-      "100 КЦ");
-    return Assert.Single(new CommandTranslationManager().BuildTranslation(src).Models.OfType<PrCommandModel>());
+    const int line = 6;
+    var rm = new RmCommandModel
+    {
+      PointsMap = { ["X2/1"] = "1.4.1", ["X1/21"] = "1.4.2" },
+    };
+    List<string> lines = [$"80 ПР {parameter}", "    *X2/1,X1/21* { R1 }"];
+    var pr = new PrCommandModel
+    {
+      CommandNumber = "80",
+      StartLineNumber = line,
+      SourceLines = lines,
+    };
+
+    // The test controls the mapping and does not need a configured meter or an equipment database.
+    var body = TextRemoveManager.RemoveCommandPrefix(PreprocessSourceLines.GetClearCommandBody(pr, lines));
+    string remainder = PrParameterPipeline.Execute(pr, body, ParameterContext.Create("80", "ПР", line), null!);
+    pr.Scheme = SchemeManager.GetScheme(pr, rm, line, ref remainder);
+    UnparsedParametersManager.HandleUnparsedParameters(pr, line, remainder);
+    return pr;
   }
 }
