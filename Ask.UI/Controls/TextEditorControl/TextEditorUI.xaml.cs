@@ -598,13 +598,17 @@ namespace Ask.UI.Controls.TextEditorControl
       {
         using var reader = new XmlTextReader(stream);
         textEditor.SyntaxHighlighting = HighlightingLoader.Load(reader, HighlightingManager.Instance);
-        if (FileTypeResolver.SupportsOpkFolding(FileType))
+        if (FileTypeResolver.SupportsBraceCommentColorizer(FileType))
         {
-          // Keep comment coloring after the XSHD highlighter, including after theme changes.
+          // Keep nested comment coloring after the highlighter when the theme changes.
           var transformers = textEditor.TextArea.TextView.LineTransformers;
           foreach (var colorizer in transformers.OfType<Ask.UI.Shared.TextEditor.BracesCommentColorizer>().ToList())
             transformers.Remove(colorizer);
-          transformers.Add(new Ask.UI.Shared.TextEditor.BracesCommentColorizer());
+
+          Color? commentColor = FileType is FileType.PK or FileType.PKW
+            ? textEditor.SyntaxHighlighting.GetNamedColor("Comment")?.Foreground?.GetColor(null)
+            : null;
+          transformers.Add(new Ask.UI.Shared.TextEditor.BracesCommentColorizer(commentColor));
         }
         ApplyProtocolRuntimeColors();
         LogDebug($"Подсветка включена: {textEditor.SyntaxHighlighting?.Name}");
