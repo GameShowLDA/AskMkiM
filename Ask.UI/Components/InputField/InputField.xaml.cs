@@ -3,9 +3,11 @@ using Ask.Core.Shared.DTO.Input;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.HotkeysEnums;
+using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.Metadata.Static;
 using Ask.UI.Features.ProtocolNew.Execution;
 using Ask.UI.Features.ProtocolNew.Hotkeys;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -20,11 +22,49 @@ namespace Ask.UI.Components.InputField
   {
     /// <inheritdoc />
     public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
-      values.Length > 0 && Array.TrueForAll(values, value => value is string text && !string.IsNullOrWhiteSpace(text));
+      values.Length > 0 &&
+      Array.TrueForAll(values, value => value is string text && !string.IsNullOrWhiteSpace(text)) &&
+      (parameter is not MeasurementTypeCommand command ||
+        ElectricalRangeHintConverter.IsValid(command, values[^1] as string));
 
 
     /// <inheritdoc />
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture) =>
+      throw new NotSupportedException();
+  }
+
+  /// <summary>
+  /// Преобразует результат проверки введённого значения в локализованную подсказку.
+  /// </summary>
+  public sealed class ElectricalRangeHintConverter : System.Windows.Data.IMultiValueConverter
+  {
+    /// <summary>Проверяет число в том же формате, который использует исполнитель.</summary>
+    internal static bool IsValid(MeasurementTypeCommand command, string? text) =>
+      double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
+      MeasurementErrorDefaults.IsInConfiguredRange(command, value);
+
+    /// <inheritdoc />
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+      if (values.Length != 3 || values[0] is not MeasurementTypeCommand command || values[1] is not string template)
+      {
+        return string.Empty;
+      }
+
+      var ranges = MeasurementErrorDefaults.GetDefaultsFor(command)?.Ranges;
+      if (ranges is null || ranges.Count == 0)
+      {
+        return string.Empty;
+      }
+
+      var displayRanges = string.Join("; ", ranges.Select(range =>
+        $"{range.MinValue:G}–{(range.MaxValue is double max ? max.ToString("G", culture) : "∞")}"));
+      var unit = (values[2] as string)?.Trim().TrimStart(',').Trim();
+      return string.Format(culture, template, displayRanges, unit).TrimEnd();
+    }
+
+    /// <inheritdoc />
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
       throw new NotSupportedException();
   }
 
@@ -75,6 +115,23 @@ namespace Ask.UI.Components.InputField
         input.BindMeasurementInputCompleteness();
       }
     }
+
+    /// <summary>Задаёт необязательную проверку электрического параметра по диапазонам команды.</summary>
+    public static readonly DependencyProperty ElectricalRangeCommandProperty =
+      DependencyProperty.Register(nameof(ElectricalRangeCommand), typeof(MeasurementTypeCommand?), typeof(InputField),
+        new PropertyMetadata(null, OnRequiredMeasurementFieldsChanged));
+
+    /// <summary>Получает или задаёт команду, чьи диапазоны проверяются перед запуском.</summary>
+    public MeasurementTypeCommand? ElectricalRangeCommand
+    {
+      get => (MeasurementTypeCommand?)GetValue(ElectricalRangeCommandProperty);
+      set => SetValue(ElectricalRangeCommandProperty, value);
+    }
+
+    /// <summary>Проверяет текущее значение, не полагаясь на состояние привязки кнопки.</summary>
+    internal bool HasValidElectricalRange() =>
+      ElectricalRangeCommand is not { } command ||
+      ElectricalRangeHintConverter.IsValid(command, ElectricalParameter);
 
     #region Свойства отображения элементов.
 
@@ -283,6 +340,7 @@ namespace Ask.UI.Components.InputField
       {
         Mode = System.Windows.Data.BindingMode.OneWay,
         Converter = new RequiredMeasurementFieldsConverter(),
+        ConverterParameter = ElectricalRangeCommand,
       };
 
       var fields = new (MeasurementInputRequirements Requirement, FrameworkElement Element)[]
@@ -310,6 +368,11 @@ namespace Ask.UI.Components.InputField
         System.Windows.Data.BindingOperations.ClearBinding(this, HasCompleteMeasurementInputProperty);
         SetCurrentValue(HasCompleteMeasurementInputProperty, false);
         return;
+      }
+
+      if (ElectricalRangeCommand.HasValue)
+      {
+        binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = ElectricalTextBox });
       }
 
       SetBinding(HasCompleteMeasurementInputProperty, binding);

@@ -14,6 +14,7 @@
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:ElectricalRangeHintConverter x:Key="ElectricalRangeHint"/>
     </UserControl.Resources>
 
     <Grid>
@@ -241,16 +242,47 @@
                             IsHitTestVisible="False"
                             Visibility="{Binding UseModeParameterCard, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
 
-                    <dataControls:ElectricalInput Grid.Row="1"
-                                                  x:Name="ElectricalTextBox"
-                                                  UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
-                                                  InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Electrical}, Path=Value}"
-                                                  Margin="5"
-                                                  Header="{Binding Source={StaticResource LS_Input_Electrical_Title}, Path=Value}"
-                                                  ExecutionHeader="Электрический параметр"
-                                                  Role="Parameter"
-                                                  Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                                                  Unit="{Binding UnitElectrical, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <StackPanel Grid.Row="1">
+                        <dataControls:ElectricalInput
+                                                      x:Name="ElectricalTextBox"
+                                                      UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                                      InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Electrical}, Path=Value}"
+                                                      Margin="5"
+                                                      Header="{Binding Source={StaticResource LS_Input_Electrical_Title}, Path=Value}"
+                                                      ExecutionHeader="Электрический параметр"
+                                                      Role="Parameter"
+                                                      Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
+                                                      Unit="{Binding UnitElectrical, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                        <Grid HorizontalAlignment="Right" Margin="0,1,6,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.Style>
+                                <Style TargetType="Grid">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=ElectricalRangeHintText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
+                            <icons:TiangleWarningIcon Size="14" VerticalAlignment="Top" Margin="0,1,6,0"
+                                                      IsHitTestVisible="False"/>
+                            <TextBlock x:Name="ElectricalRangeHintText" Grid.Column="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource ElectricalRangeHint}">
+                                        <Binding ElementName="InputRoot" Path="ElectricalRangeCommand"/>
+                                        <Binding Source="{StaticResource LS_Input_ElectricalRange}" Path="Value"/>
+                                        <Binding ElementName="InputRoot" Path="UnitElectrical"/>
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </Grid>
+                    </StackPanel>
 
                     <!--Время выполнения в сек.-->
                     <dataControls:TimeInput Grid.Row="2"

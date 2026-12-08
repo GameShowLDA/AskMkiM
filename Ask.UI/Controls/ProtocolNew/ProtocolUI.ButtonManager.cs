@@ -241,6 +241,12 @@ namespace Ask.UI.Controls.ProtocolNew
         return;
       }
 
+      if (ContentView is Ask.UI.Components.InputField.InputField { ElectricalRangeCommand: not null } input &&
+          (!CanStartWithCurrentInputs || !input.HasValidElectricalRange()))
+      {
+        return;
+      }
+
       StartMeasureResistanceButtonPreviewMouseDown?.Invoke(this, e);
       LogInput("Кнопка «Запустить»: запрос передан подписчикам.");
     }

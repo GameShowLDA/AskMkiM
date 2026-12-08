@@ -6,6 +6,7 @@
              xmlns:local="clr-namespace:Ask.UI.Controls.ExecutorControls.MetrologyControls"
              xmlns:Protocol="clr-namespace:Ask.UI.Controls.ProtocolNew"
              xmlns:Custom="clr-namespace:Ask.UI.Components.InputField"
+             xmlns:commands="clr-namespace:Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;assembly=Ask.Core"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
     <UserControl.Resources>
@@ -15,6 +16,7 @@
     <Protocol:ProtocolUI x:Name="ProtocolUI" IsMetrologyPanel="True" Style="{StaticResource MetrologyProtocolPanelStyle}" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_PR}, Path=Value}">
         <Protocol:ProtocolUI.ContentView>
             <Custom:InputField Style="{StaticResource MetrologyInputFieldStyle}"
+                               ElectricalRangeCommand="{x:Static commands:MeasurementTypeCommand.PR}"
                                RequiredMeasurementFields="FirstPoint, LastPoint, Electrical" UnitElectrical=",Ом"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>

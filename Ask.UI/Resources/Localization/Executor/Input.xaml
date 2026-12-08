@@ -13,6 +13,7 @@
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Bus_Group_AB4" Key="input.bus.group.ab4" />
 
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Electrical_Title" Key="input.electrical.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ElectricalRange" Key="input.electrical.range" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Title" Key="input.modeParameters.title" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Electrical" Key="input.modeParameters.electrical" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Time" Key="input.modeParameters.time" />
