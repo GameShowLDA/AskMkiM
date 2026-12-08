@@ -3,6 +3,7 @@ using Message.Icon;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Ask.UI.UnitTests.Controls;
 
@@ -104,6 +105,39 @@ public sealed class MessageBoxThemeTests
     {
       window.Close();
     }
+  });
+
+  [Fact]
+  public void TallDialogCentersUsingItsFinalSize() => RunInSta(() =>
+  {
+    Rect screen = SystemParameters.WorkArea;
+    var owner = new Window
+    {
+      ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+      Left = screen.Left + 24, Top = screen.Top + 24, Width = 320, Height = 220
+    };
+    owner.Show();
+    try
+    {
+      var dialog = new MessageBoxCustom(MessageBoxButton.YesNoCancel, MessageBoxImage.Question)
+      {
+        Owner = owner, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.CenterOwner
+      };
+      var message = Assert.IsType<TextBlock>(dialog.FindName("MessageText"));
+      message.Text = string.Join(Environment.NewLine, Enumerable.Repeat("\u2502" + new string('\u2500', 80), 140));
+      bool rendered = false;
+      dialog.ContentRendered += (_, _) => rendered = true;
+      try
+      {
+        ((Window)dialog).Show();
+        dialog.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.True(rendered);
+        Assert.InRange(Math.Abs(dialog.Left + dialog.ActualWidth / 2 - (screen.Left + screen.Width / 2)), 0, 2);
+        Assert.InRange(Math.Abs(dialog.Top + dialog.ActualHeight / 2 - (screen.Top + screen.Height / 2)), 0, 2);
+      }
+      finally { dialog.Close(); }
+    }
+    finally { owner.Close(); }
   });
 
   private static Color ToColor(string value) =>

@@ -49,13 +49,25 @@ namespace Message
       Width = Math.Clamp(MessageText.DesiredSize.Width + 200, Width, MaxWidth);
     }
 
+    protected override void OnContentRendered(EventArgs e)
+    {
+      // WPF's startup centering precedes the final SizeToContent layout.
+      nint handle = new WindowInteropHelper(this).Handle;
+      if (TryGetMonitorInfo(Owner ?? this, out var monitor) && GetWindowRect(handle, out var bounds))
+      {
+        int x = monitor.WorkLeft + Math.Max(0, (monitor.WorkRight - monitor.WorkLeft - (bounds.Right - bounds.Left)) / 2);
+        int y = monitor.WorkTop + Math.Max(0, (monitor.WorkBottom - monitor.WorkTop - (bounds.Bottom - bounds.Top)) / 2);
+        const uint noSizeNoZOrderNoActivate = 0x0001 | 0x0004 | 0x0010;
+        SetWindowPos(handle, 0, x, y, 0, 0, noSizeNoZOrderNoActivate);
+      }
+
+      base.OnContentRendered(e);
+    }
+
     private Size GetWorkArea()
     {
       var relativeWindow = Owner ?? this;
-      nint handle = new WindowInteropHelper(relativeWindow).Handle;
-      nint monitor = MonitorFromWindow(handle, 2); // MONITOR_DEFAULTTONEAREST
-      var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-      if (monitor != 0 && GetMonitorInfo(monitor, ref info))
+      if (TryGetMonitorInfo(relativeWindow, out var info))
       {
         var dpi = VisualTreeHelper.GetDpi(relativeWindow);
         return new Size((info.WorkRight - info.WorkLeft) / dpi.DpiScaleX,
@@ -65,6 +77,28 @@ namespace Message
       var fallback = SystemParameters.WorkArea;
       return new Size(fallback.Width, fallback.Height);
     }
+
+    private static bool TryGetMonitorInfo(Window window, out MonitorInfo info)
+    {
+      nint handle = new WindowInteropHelper(window).Handle;
+      nint monitor = MonitorFromWindow(handle, 2); // MONITOR_DEFAULTTONEAREST
+      info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+      return monitor != 0 && GetMonitorInfo(monitor, ref info);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowRect
+    {
+      public int Left, Top, Right, Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(nint window, out WindowRect rect);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MonitorInfo
