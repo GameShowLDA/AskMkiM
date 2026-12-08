@@ -1,20 +1,40 @@
 <?xml version="1.0"?>
 
 <SyntaxDefinition name="MKI" extensions=".pk;.pkw;.opk;.opkw;.acs;" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
-	<Color name="Comment" foreground="#4CAF50" />
-	<Color name="Mnemonic" foreground="#90EE90" />
-	<Color name="CommandNumber" foreground="#00BFFF" />
-	<Color name="Resistance" foreground="#FFD700" />
-	<Color name="Voltage" foreground="#FFD700" />
-	<Color name="VoltageOptions" foreground="#DEBE25" />
-	<Color name="Time" foreground="#FFD700" />
+	<Color name="Comment" foreground="#57A64A" />
+	<Color name="Mnemonic" foreground="#4EC9B0" />
+	<Color name="CommandNumber" foreground="#569CD6" />
+	<Color name="Resistance" foreground="#DCDCAA" />
+	<Color name="Voltage" foreground="#DCDCAA" />
+	<Color name="VoltageOptions" foreground="#B7B58C" />
+	<Color name="Time" foreground="#DCDCAA" />
 	<Color name="Wire" foreground="#F44336"/>
-	<Color name="OkParam" foreground="#FFB300" />
+	<Color name="OkParam" foreground="#CE9178" />
+	<Color name="ChainPoint" foreground="#9CDCFE" />
+	<Color name="ChainDelimiter" foreground="#FFD702" />
 
-	<RuleSet ignoreCase="false">
+	<RuleSet name="RmMachineAddress">
+		<Rule color="ChainPoint">(?=[0-9]+\.|\[[0-9.,()+\- \t]+\]\.)(?:[0-9.,()+\-]+|\[[0-9.,()+\- \t]+\])+(?![\p{L}\p{N}_.(),+\-\[\]])(?![ \t]*=)</Rule>
+	</RuleSet>
 
+	<RuleSet name="PkBase" ignoreCase="false">
 		<Rule color="CommandNumber">^\s*\d+(?=\s+[\p{L}_]+(?:\s|$))</Rule>
 		<Rule color="CommandNumber">\^\d+</Rule>
+
+		<!-- Точки внутри схемы; разделители и номера ссылок сохраняют свои цвета. -->
+		<Span multiline="true">
+			<Begin color="ChainDelimiter">(?&lt;=^\s*(?:\d+\s+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ)\b[^*{\r\n]*?)?)\*(?=\s*[\p{L}\p{N}^~&quot;])</Begin>
+			<End color="ChainDelimiter">\*(?=\s*(?:$|\{|//|/\*))|(?=^\s*\d+\s+[\p{L}_]+\b)</End>
+			<RuleSet>
+				<Span begin="\{" end="\}" multiline="true"/>
+				<Span begin="/\*" end="\*/" multiline="true"/>
+				<Span begin="//" end="$"/>
+				<Span begin="&quot;" end="&quot;" />
+				<Rule color="CommandNumber">\^\d+</Rule>
+				<Rule color="ChainDelimiter">[#*]</Rule>
+				<Rule color="ChainPoint">[\p{L}\p{N}_]+(?:[./:\-][\p{L}\p{N}_]+)*</Rule>
+			</RuleSet>
+		</Span>
 
 		<!--Мнемоника-->
 		<Rule color="Mnemonic">\bСИ\b</Rule>
@@ -180,10 +200,41 @@
 		<!-- Универсальное правило — только с < -->
 		<Rule color="Resistance">(?i)\d+(?:[.,]\d+)?\s?&lt;\s?(Ом|кОм|МОм|ГОм|нф|мкф|пф)</Rule>
 
+
 		<!--Комментарии-->
 		<!-->Span color="Comment" begin="{" end="}" multiline="true"/>
 		<Span color="Comment" begin="//" end="\n" />
 		<Span color="Comment" begin="/\*" end="\*/" multiline="true" /-->
+	</RuleSet>
 
+	<RuleSet ignoreCase="false">
+		<!-- В РМ выделяем машинную часть, а не точки ОК, синонимы или номера частей Ч. -->
+		<Span multiline="true">
+			<Begin color="CommandNumber">(?i)^\s*\d+(?=\s+РМ\b)</Begin>
+			<End>(?=^\s*\d+\s+[\p{L}_]+\b)</End>
+			<RuleSet>
+				<Span begin="\{" end="\}" multiline="true"/>
+				<Span begin="/\*" end="\*/" multiline="true"/>
+				<Span begin="//" end="$"/>
+				<Rule color="Mnemonic">(?i)\bРМ\b</Rule>
+				<Rule color="ChainDelimiter">[#*]</Rule>
+				<Span begin="=[ \t]*$"
+				      end="(?&lt;=^[ \t]*(?:[0-9]+\.|\[[0-9.,()+\- \t]+\]\.)(?:[0-9.,()+\-]+|\[[0-9.,()+\- \t]+\])+)(?=$|[ \t{\*])|(?=^\s*\d+\s+[\p{L}_]+\b)"
+				      multiline="true" ruleSet="RmMachineAddress"/>
+				<Rule color="ChainPoint">(?&lt;==[ \t]*)(?=[0-9]+\.|\[[0-9.,()+\- \t]+\]\.)(?:[0-9.,()+\-]+|\[[0-9.,()+\- \t]+\])+(?![\p{L}\p{N}_.(),+\-\[\]])(?![ \t]*=)</Rule>
+			</RuleSet>
+		</Span>
+
+		<!-- В ЭТ начальное сопротивление имеет цвет основного диапазона. -->
+		<Span multiline="true">
+			<Begin color="CommandNumber">(?i)^\s*\d+(?=\s+ЭТ\b)</Begin>
+			<End>(?=^\s*\d+\s+[\p{L}_]+\b)</End>
+			<RuleSet>
+				<Import ruleSet="PkBase"/>
+				<Rule color="Resistance">(?i)(?&lt;![\p{L}\p{N}_.])\d+(?:[.,]\d+)?[ \t]*(?:[кмг]?Ом)(?![\p{L}\p{N}_])</Rule>
+			</RuleSet>
+		</Span>
+
+		<Import ruleSet="PkBase"/>
 	</RuleSet>
 </SyntaxDefinition>
