@@ -426,6 +426,12 @@ namespace Ask.UI.Components.InputField
         BusSelector.SetCurrentValue(Controls.BusInput.SelectedBusProperty, bus);
     }
 
+    private void BusGroupSegment_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is RadioButton { Tag: SwitchingBusNew busGroup } && !BusGroupSelector.IsExecuting)
+        BusGroupSelector.SetCurrentValue(Controls.BusInput.SelectedBusGroupProperty, busGroup);
+    }
+
     /// <summary>
     /// Активная группа шин (AB1..AB4).
     /// </summary>

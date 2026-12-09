@@ -400,13 +400,31 @@
                                         </MultiDataTrigger.Conditions>
                                         <Setter Property="Visibility" Value="Visible"/>
                                     </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="True"/>
+                                            <Condition Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
                         <Grid MinHeight="44">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="214"/>
+                                <ColumnDefinition>
+                                    <ColumnDefinition.Style>
+                                        <Style TargetType="ColumnDefinition">
+                                            <Setter Property="Width" Value="214"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True">
+                                                    <Setter Property="Width" Value="244"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ColumnDefinition.Style>
+                                </ColumnDefinition>
                             </Grid.ColumnDefinitions>
                             <Grid Margin="5,0">
                                 <Path Width="19" Height="18" Margin="6.5,0,0,0" HorizontalAlignment="Left"
@@ -415,11 +433,22 @@
                                       Stroke="{DynamicResource NotificationInfoIconBrush}"
                                       Data="M 2,5 L 20,5 M 5,5 L 5,14 M 11,5 L 11,14 M 17,5 L 17,14 M 3,14 L 7,14 M 9,14 L 13,14 M 15,14 L 19,14"/>
                                 <TextBlock Margin="42,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
-                                           Text="{Binding Source={StaticResource LS_Input_Bus_Title}, Path=Value}"
                                            FontFamily="{DynamicResource WinstonMedium}" FontSize="14"
-                                           Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                                           Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding Source={StaticResource LS_Input_Bus_Title}, Path=Value}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True">
+                                                    <Setter Property="Text" Value="{Binding Source={StaticResource LS_Input_Bus_Group_Title}, Path=Value}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </Grid>
-                            <Border Grid.Column="1" Padding="2">
+                            <Border Grid.Column="1" Padding="2"
+                                    Visibility="{Binding IsBusVisible, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
                                 <UniformGrid Columns="2" Rows="1" KeyboardNavigation.TabNavigation="Once"
                                              KeyboardNavigation.DirectionalNavigation="Cycle">
                                     <UniformGrid.Style>
@@ -465,6 +494,90 @@
                                 </RadioButton>
                                 </UniformGrid>
                             </Border>
+                            <Border x:Name="BusGroupSegments" Grid.Column="1" Padding="2"
+                                    Visibility="{Binding IsBusGroupVisible, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
+                                <UniformGrid Columns="4" Rows="1"
+                                             KeyboardNavigation.TabNavigation="Once"
+                                             KeyboardNavigation.DirectionalNavigation="Cycle">
+                                    <UniformGrid.Style>
+                                        <Style TargetType="UniformGrid">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsExecuting, ElementName=BusGroupSelector}" Value="True">
+                                                    <Setter Property="IsEnabled" Value="False"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </UniformGrid.Style>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB1}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB1}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB1}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB1" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB2}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB2}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB2}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB2" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB3}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB3}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB3}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB3" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB4}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB4}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB4}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB4" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </UniformGrid>
+                            </Border>
                         </Grid>
                     </Border>
                 </Grid>
@@ -499,8 +612,22 @@
                                    Margin="5"
                                    Header="{Binding Source={StaticResource LS_Input_Bus_Group_Title}, Path=Value}"
                                    ExecutionHeader="Группа шин"
-                                   SelectionMode="BusGroup"
-                                   Visibility="{Binding IsBusGroupVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                                   SelectionMode="BusGroup">
+                <dataControls:BusInput.Style>
+                    <Style TargetType="dataControls:BusInput">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="False"/>
+                                    <Condition Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </dataControls:BusInput.Style>
+            </dataControls:BusInput>
         </Grid>
     </Grid>
 
