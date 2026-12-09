@@ -5,6 +5,7 @@ using Ask.Core.Shared.Metadata.Enums.HotkeysEnums;
 using Ask.UI.Features.ProtocolNew.Controls;
 using Ask.UI.Features.ProtocolNew.Hotkeys;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using static Ask.LogLib.LoggerUtility;
 
@@ -240,6 +241,12 @@ namespace Ask.UI.Controls.ProtocolNew
         return;
       }
 
+      if (ContentView is Ask.UI.Components.InputField.InputField { ElectricalRangeCommand: not null } input &&
+          (!CanStartWithCurrentInputs || !input.HasValidElectricalRange()))
+      {
+        return;
+      }
+
       StartMeasureResistanceButtonPreviewMouseDown?.Invoke(this, e);
       LogInput("Кнопка «Запустить»: запрос передан подписчикам.");
     }
@@ -427,16 +434,41 @@ namespace Ask.UI.Controls.ProtocolNew
     private void SetupEventHandlers()
     {
       SetEventControls();
-      StartButtonElement.PreviewMouseDown += StartMeasureResistanceButton_PreviewMouseDown;
-      StopButtonElement.PreviewMouseDown += ExitButton_PreviewMouseDown;
+      BindExecutionButton(StartButtonTop, StartButton, StartMeasureResistanceButton_PreviewMouseDown);
+      BindExecutionButton(StopButtonTop, StopButton, ExitButton_PreviewMouseDown);
 
-      PauseButtonElement.PreviewMouseDown += StopButton_PreviewMouseDown;
-      ContinueButtonElement.PreviewMouseDown += NextButton_PreviewMouseDown;
+      BindExecutionButton(PauseButtonTop, PauseButton, StopButton_PreviewMouseDown);
+      BindExecutionButton(ContinueButtonTop, ContinueButton, NextButton_PreviewMouseDown);
 
-      StepOverButtonElement.PreviewMouseDown += TopLayer_PreviewMouseDown;
-      StepIntoButtonElement.PreviewMouseDown += BottomLayer_PreviewMouseDown;
+      BindExecutionButton(StepOverTop, StepOver, TopLayer_PreviewMouseDown);
+      BindExecutionButton(StepIntoTop, StepInto, BottomLayer_PreviewMouseDown);
 
-      RepeatButtonElement.PreviewMouseDown += ReturnMeasureResistanceButton_PreviewMouseDown;
+      BindExecutionButton(RepeatButtonTop, RepeatButton, ReturnMeasureResistanceButton_PreviewMouseDown);
+    }
+
+    /// <summary>
+    /// Подключает управление мышью: кнопки панели СИ выполняют действие по Click, остальные сохраняют прежнее поведение.
+    /// </summary>
+    private void BindExecutionButton(Button upperButton, Button sideButton, PreviewMouseDownEventHandler execute)
+    {
+      foreach (var button in new[] { upperButton, sideButton })
+      {
+        button.PreviewMouseDown += (sender, args) =>
+        {
+          if (!UseMetrologyExecutionButtonStyle)
+          {
+            execute(sender, args);
+          }
+        };
+
+        button.Click += (sender, _) =>
+        {
+          if (UseMetrologyExecutionButtonStyle)
+          {
+            execute(sender, CreateMouseArgs());
+          }
+        };
+      }
     }
 
     /// <summary>
@@ -448,10 +480,25 @@ namespace Ask.UI.Controls.ProtocolNew
     }
 
     /// <summary>
+    /// Показывает верхние кнопки метрологии во время активной проверки и возвращает панель ввода после неё.
+    /// </summary>
+    private void UpdateMetrologyPanelForExecution()
+    {
+      Dispatcher.Invoke(() =>
+      {
+        if (IsMetrologyPanel && IsTopMenuVisible != ActionExecutor.IsActive)
+        {
+          SetCurrentValue(IsTopMenuVisibleProperty, ActionExecutor.IsActive);
+        }
+      });
+    }
+
+    /// <summary>
     /// Отображает только кнопку "Старт", скрывая все остальные кнопки.
     /// </summary>
     public void ShowOnlyStartButton()
     {
+      UpdateMetrologyPanelForExecution();
       _buttonController.Apply(ProtocolButtonState.Ready);
     }
 
@@ -461,6 +508,7 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <param name="stepMode">Режим по шагам.</param>
     public void ShowOnlyStopAndFinishButtons()
     {
+      UpdateMetrologyPanelForExecution();
       _buttonController.Apply(ProtocolButtonState.Running, ActionExecutor.StepMode);
     }
 
@@ -470,6 +518,7 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <param name="stepMode">Режим по шагам.</param>
     public void ShowOnlyStopAndFinishButtons(bool stepMode)
     {
+      UpdateMetrologyPanelForExecution();
       _buttonController.Apply(ProtocolButtonState.Running, stepMode);
     }
 
@@ -584,6 +633,12 @@ namespace Ask.UI.Controls.ProtocolNew
         Source = StartButtonElement
       };
 
+      if (UseMetrologyExecutionButtonStyle)
+      {
+        StartMeasureResistanceButton_PreviewMouseDown(StartButtonElement, args);
+        return;
+      }
+
       StartButtonElement.RaiseEvent(args);
     }
 
@@ -594,6 +649,12 @@ namespace Ask.UI.Controls.ProtocolNew
         RoutedEvent = UIElement.PreviewMouseDownEvent,
         Source = StopButtonElement
       };
+
+      if (UseMetrologyExecutionButtonStyle)
+      {
+        ExitButton_PreviewMouseDown(StopButtonElement, args);
+        return;
+      }
 
       StopButtonElement.RaiseEvent(args);
     }
@@ -606,6 +667,12 @@ namespace Ask.UI.Controls.ProtocolNew
         Source = PauseButtonElement
       };
 
+      if (UseMetrologyExecutionButtonStyle)
+      {
+        StopButton_PreviewMouseDown(PauseButtonElement, args);
+        return;
+      }
+
       PauseButtonElement.RaiseEvent(args);
     }
 
@@ -616,6 +683,12 @@ namespace Ask.UI.Controls.ProtocolNew
         RoutedEvent = UIElement.PreviewMouseDownEvent,
         Source = ContinueButtonElement
       };
+
+      if (UseMetrologyExecutionButtonStyle)
+      {
+        NextButton_PreviewMouseDown(ContinueButtonElement, args);
+        return;
+      }
 
       ContinueButtonElement.RaiseEvent(args);
     }

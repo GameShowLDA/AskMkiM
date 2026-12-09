@@ -120,6 +120,30 @@
   <data name="input.placeholder" xml:space="preserve">
     <value>Enter a value...</value>
   </data>
+  <data name="input.modeParameters.title" xml:space="preserve">
+    <value>Mode parameters</value>
+  </data>
+  <data name="input.modeParameters.electrical" xml:space="preserve">
+    <value>Electrical parameter</value>
+  </data>
+  <data name="input.modeParameters.time" xml:space="preserve">
+    <value>Execution time</value>
+  </data>
+  <data name="input.modeParameters.ramp" xml:space="preserve">
+    <value>Ramp time</value>
+  </data>
+  <data name="input.modeParameters.voltage" xml:space="preserve">
+    <value>Voltage</value>
+  </data>
+  <data name="input.measurementPoints.title" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="input.measurementPoints.first" xml:space="preserve">
+    <value>Start point a.b.c</value>
+  </data>
+  <data name="input.measurementPoints.second" xml:space="preserve">
+    <value>End point a.b.c</value>
+  </data>
   <data name="input.first.title" xml:space="preserve">
     <value>Start point a.b.c</value>
   </data>
@@ -313,7 +337,7 @@
     <value>Execution time, sec</value>
   </data>
   <data name="input.time.placeholder" xml:space="preserve">
-    <value>from 1 to 999 sec</value>
+    <value>from 1 to 60 sec</value>
   </data>
   <data name="input.timeramp.title" xml:space="preserve">
     <value>Ramp time, sec</value>
@@ -345,6 +369,30 @@
   <data name="protocol.header.title" xml:space="preserve">
     <value>Your title</value>
   </data>
+  <data name="protocol.metrology.start.blocked" xml:space="preserve">
+    <value>Fill in both points and all mode parameters.</value>
+  </data>
+  <data name="protocol.metrology.button.start" xml:space="preserve">
+    <value>START</value>
+  </data>
+  <data name="protocol.metrology.button.repeat" xml:space="preserve">
+    <value>REPEAT</value>
+  </data>
+  <data name="protocol.metrology.button.pause" xml:space="preserve">
+    <value>PAUSE</value>
+  </data>
+  <data name="protocol.metrology.button.continue" xml:space="preserve">
+    <value>CONTINUE</value>
+  </data>
+  <data name="protocol.metrology.button.stop" xml:space="preserve">
+    <value>END TEST</value>
+  </data>
+  <data name="protocol.metrology.button.stepover" xml:space="preserve">
+    <value>STEP OVER</value>
+  </data>
+  <data name="protocol.metrology.button.stepinto" xml:space="preserve">
+    <value>STEP INTO</value>
+  </data>
   <data name="protocol.button.start" xml:space="preserve">
     <value>START (F5)</value>
   </data>
@@ -354,8 +402,20 @@
   <data name="protocol.button.loop" xml:space="preserve">
     <value>LOOP</value>
   </data>
+  <data name="protocol.mode.banner.working" xml:space="preserve">
+    <value>Live mode · with equipment</value>
+  </data>
+  <data name="protocol.mode.banner.idle" xml:space="preserve">
+    <value>Dry run · no equipment</value>
+  </data>
+  <data name="protocol.mode.working" xml:space="preserve">
+    <value>Live equipment mode</value>
+  </data>
+  <data name="protocol.mode.idle" xml:space="preserve">
+    <value>Dry run (no equipment)</value>
+  </data>
   <data name="protocol.button.stop" xml:space="preserve">
-    <value>STOP (P)</value>
+    <value>Pause (P)</value>
   </data>
   <data name="protocol.button.stepover" xml:space="preserve">
     <value>Step Over (F10)</value>
@@ -364,10 +424,10 @@
     <value>Step Into (F11)</value>
   </data>
   <data name="protocol.button.continue" xml:space="preserve">
-    <value>CONTINUE (P)</value>
+    <value>Continue (P)</value>
   </data>
   <data name="protocol.button.exit" xml:space="preserve">
-    <value>EXIT (Esc)</value>
+    <value>End test (Esc)</value>
   </data>
   <data name="protocol.tooltip.start" xml:space="preserve">
     <value>Run (Enter/F5)</value>
@@ -728,4 +788,42 @@
   <data name="Settings_AutoLock_5" xml:space="preserve"><value>5 minutes</value></data>
   <data name="Settings_AutoLock_10" xml:space="preserve"><value>10 minutes</value></data>
   <data name="menu.help.releaseNotes" xml:space="preserve"><value>What's New</value></data>
+  <data name="input.electrical.range" xml:space="preserve"><value>Allowed range: {0} {1}</value></data>
+  <data name="input.time.range" xml:space="preserve"><value>Allowed range: {0}–{1} s</value></data>
+  <data name="input.timeramp.range" xml:space="preserve"><value>Allowed range: {0}–{1} s</value></data>
+  <data name="input.voltage.integer" xml:space="preserve"><value>Enter a whole voltage in volts</value></data>
+  <data name="input.voltage.range" xml:space="preserve"><value>Allowed: {0}–{1} V, step {2} V</value></data>
+  <data name="input.voltage.range.exceptions" xml:space="preserve"><value>Allowed: {0}–{1} V, step {2} V; also {3} V</value></data>
+  <data name="input.timeramp.placeholder" xml:space="preserve"><value>from 0.1 to 10 sec</value></data>
+  <data name="input.electrical.number" xml:space="preserve"><value>Enter a numeric value</value></data>
+  <data name="input.cross.title" xml:space="preserve"><value>Test parameters</value></data>
+  <data name="input.cross.tested" xml:space="preserve"><value>Module under test</value></data>
+  <data name="input.cross.tester" xml:space="preserve"><value>Test module</value></data>
+  <data name="input.cross.points" xml:space="preserve"><value>Points to test</value></data>
+  <data name="input.cross.module.example" xml:space="preserve"><value>e.g. 1.6</value></data>
+  <data name="input.cross.range.example" xml:space="preserve"><value>e.g. 1,3-7,12</value></data>
+  <data name="input.cross.module.format" xml:space="preserve"><value>Enter two positive numbers separated by a dot: chassis.module, e.g. 1.6.</value></data>
+  <data name="input.cross.range.format" xml:space="preserve"><value>Points 1–350, separated by commas. Use a hyphen for ascending ranges, e.g. 1,3-7,12.</value></data>
+  <data name="input.cross.duplicate" xml:space="preserve"><value>Choose two different modules.</value></data>
+  <data name="input.moduleself.title" xml:space="preserve">
+    <value>Self-test settings</value>
+  </data>
+  <data name="input.moduleself.device" xml:space="preserve">
+    <value>Device</value>
+  </data>
+  <data name="input.moduleself.type" xml:space="preserve">
+    <value>Test type</value>
+  </data>
+  <data name="input.moduleself.device.prompt" xml:space="preserve">
+    <value>Select a device</value>
+  </data>
+  <data name="input.moduleself.type.prompt" xml:space="preserve">
+    <value>Select a test type</value>
+  </data>
+  <data name="input.systemself.scope" xml:space="preserve">
+    <value>Full check</value>
+  </data>
+  <data name="input.systemself.description" xml:space="preserve">
+    <value>No module selection is needed. Results will appear in the report.</value>
+  </data>
 </root>

@@ -1,41 +1,72 @@
 <UserControl x:Class="Ask.UI.Components.DeviceSelectorPanel.DeviceSelectorPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:Ask.UI.Components.DeviceSelectorPanel"
-             mc:Ignorable="d" 
-             xmlns:Custom="clr-namespace:Ask.UI.Components.DeviceSelectorPanel"
-             d:DesignHeight="350" d:DesignWidth="250">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+             xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons">
+    <UserControl.Resources>
+        <Style x:Key="SelectorRow" TargetType="Border">
+            <Setter Property="Margin" Value="5,4"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+        </Style>
+        <Style x:Key="SelectorLabel" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource WinstonMedium}"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+        </Style>
+    </UserControl.Resources>
 
-        <Border Name="SelectedDeviceInfoBlock" Margin="5" Grid.Row="1" Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}" CornerRadius="10">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="40"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <TextBlock TextWrapping="Wrap" TextTrimming="None" Text="Проверяемое устройство" FontSize="20" Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}" Margin="0,5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                <Custom:ChoiceDevice x:Name="RelayData" Grid.Row="1" Height="40" SelectedDisplayText="Выберите модуль"/>
-            </Grid>
-        </Border>
+    <Border Margin="0,5" CornerRadius="10" BorderThickness="1"
+            Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+            BorderBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}">
+        <StackPanel>
+            <Border CornerRadius="9,9,0,0" Padding="12,9,12,9" BorderThickness="4,0,0,0"
+                    Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                    BorderBrush="{DynamicResource NotificationInfoIconBrush}">
+                <StackPanel Orientation="Horizontal">
+                    <icons:SettingsGearIcon Size="22" Margin="0,0,9,0"
+                                            Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                    <TextBlock Style="{StaticResource SelectorLabel}" FontSize="20" Text="{Binding Source={StaticResource LS_Input_ModuleSelf_Title}, Path=Value}"/>
+                </StackPanel>
+            </Border>
 
-        <Border Name="SelfControlPartSelector" Margin="5" Grid.Row="2" Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}" CornerRadius="10">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="40"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <TextBlock TextWrapping="Wrap" TextTrimming="None" Text="Тип проверки" FontSize="20" Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}" Margin="0,5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                <Custom:ChoiceDevice x:Name="PartData" Grid.Row="1" Height="40" SelectedDisplayText="Выберите тип проверку"/>
-            </Grid>
-        </Border>
-        
-    </Grid>
+            <Border x:Name="SelectedDeviceInfoBlock" Style="{StaticResource SelectorRow}">
+                <Grid MinHeight="52">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="244"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Margin="8,0">
+                        <icons:MeasurementConnectionIcon Size="18" Margin="5,0,0,0" HorizontalAlignment="Left"
+                               VerticalAlignment="Center" Foreground="{DynamicResource NotificationInfoIconBrush}"/>
+                        <TextBlock x:Name="RelayDataLabel" Style="{StaticResource SelectorLabel}" Margin="39,0,0,0" Text="{Binding Source={StaticResource LS_Input_ModuleSelf_Device}, Path=Value}"/>
+                    </Grid>
+                    <local:ChoiceDevice x:Name="RelayData" Grid.Column="1" Margin="3"
+                                        SelectorLabel="{Binding Source={StaticResource LS_Input_ModuleSelf_Device}, Path=Value}"
+                                        Placeholder="{Binding Source={StaticResource LS_Input_ModuleSelf_DevicePrompt}, Path=Value}"/>
+                </Grid>
+            </Border>
+
+            <Border x:Name="SelfControlPartSelector" Style="{StaticResource SelectorRow}" Visibility="Collapsed">
+                <Grid MinHeight="52">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="244"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Margin="8,0">
+                        <icons:ChecklistIcon Size="18" Margin="5,0,0,0" HorizontalAlignment="Left"
+                               VerticalAlignment="Center" Foreground="{DynamicResource NotificationInfoIconBrush}"/>
+                        <TextBlock x:Name="PartDataLabel" Style="{StaticResource SelectorLabel}" Margin="39,0,0,0" Text="{Binding Source={StaticResource LS_Input_ModuleSelf_Type}, Path=Value}"/>
+                    </Grid>
+                    <local:ChoiceDevice x:Name="PartData" Grid.Column="1" Margin="3"
+                                        SelectorLabel="{Binding Source={StaticResource LS_Input_ModuleSelf_Type}, Path=Value}"
+                                        Placeholder="{Binding Source={StaticResource LS_Input_ModuleSelf_TypePrompt}, Path=Value}"/>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </Border>
 </UserControl>

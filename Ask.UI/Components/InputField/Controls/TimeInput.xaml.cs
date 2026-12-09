@@ -1,6 +1,6 @@
 using Ask.Core.Services.Errors.Metrology;
 using Ask.Core.Services.Errors.Models;
-using System.Globalization;
+using Ask.Core.Shared.Metadata.Static;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -12,6 +12,42 @@ namespace Ask.UI.Components.InputField.Controls
   /// </summary>
   public partial class TimeInput : UserControl
   {
+    public static readonly DependencyProperty UseParameterRowProperty =
+      DependencyProperty.Register(nameof(UseParameterRow), typeof(bool), typeof(TimeInput), new PropertyMetadata(false));
+
+    public bool UseParameterRow
+    {
+      get => (bool)GetValue(UseParameterRowProperty);
+      set => SetValue(UseParameterRowProperty, value);
+    }
+
+    public static readonly DependencyProperty WarningTextProperty =
+      DependencyProperty.Register(nameof(WarningText), typeof(string), typeof(TimeInput),
+        new PropertyMetadata(string.Empty));
+
+    public string WarningText
+    {
+      get => (string)GetValue(WarningTextProperty);
+      set => SetValue(WarningTextProperty, value);
+    }
+
+    private static readonly DependencyPropertyKey HasLeftValueEditorPropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(HasLeftValueEditor), typeof(bool), typeof(TimeInput),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty HasLeftValueEditorProperty = HasLeftValueEditorPropertyKey.DependencyProperty;
+
+    public bool HasLeftValueEditor => (bool)GetValue(HasLeftValueEditorProperty);
+
+    public static readonly DependencyProperty InlineHeaderProperty =
+      DependencyProperty.Register(nameof(InlineHeader), typeof(string), typeof(TimeInput), new PropertyMetadata(string.Empty));
+
+    public string InlineHeader
+    {
+      get => (string)GetValue(InlineHeaderProperty);
+      set => SetValue(InlineHeaderProperty, value);
+    }
+
     /// <summary>
     /// Свойство зависимости для заголовка поля времени.
     /// </summary>
@@ -181,19 +217,9 @@ namespace Ask.UI.Components.InputField.Controls
     /// <returns>Ошибка формата либо <see langword="null"/>, если значение корректно.</returns>
     public ErrorItem? Validate()
     {
-      var value = Role == TimeInputRole.RampTime
-        ? Text.Replace(',', '.')
-        : Text;
-
       var isValid = Role == TimeInputRole.ExecutionTime
-        ? int.TryParse(value, out var executionTime) &&
-          executionTime is >= 1 and <= 60
-        : double.TryParse(
-            value,
-            NumberStyles.Float,
-            CultureInfo.InvariantCulture,
-            out var rampTime) &&
-          rampTime is >= 0.1 and <= 10;
+        ? MetrologyTimeLimits.TryParseExecution(Text, out _)
+        : MetrologyTimeLimits.TryParseRamp(Text, out _);
 
       if (isValid)
       {
@@ -206,6 +232,9 @@ namespace Ask.UI.Components.InputField.Controls
         ? MetrologyValidationErrors.InvalidExecutionTime().Error
         : MetrologyValidationErrors.InvalidRampTime().Error;
     }
+
+    private void TimeTextBox_IsKeyboardFocusWithinChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+      SetValue(HasLeftValueEditorPropertyKey, e.NewValue is false);
 
     private void SetLocalizationBinding(DependencyProperty property, string resourceKey)
     {

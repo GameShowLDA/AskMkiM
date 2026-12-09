@@ -8,9 +8,13 @@
              xmlns:Protocol="clr-namespace:Ask.UI.Controls.ProtocolNew"
              xmlns:Components="clr-namespace:Ask.UI.Components.InputField"
              d:DesignHeight="450" d:DesignWidth="800">
-    <Protocol:ProtocolUI x:Name="ProtocolSelfCheckControl" Header="Перекрёстный тест">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
+    </UserControl.Resources>
+
+    <Protocol:ProtocolUI x:Name="ProtocolSelfCheckControl" Style="{StaticResource MetrologyProtocolPanelStyle}" Header="Перекрёстный тест">
         <Protocol:ProtocolUI.ContentView>
-            <Components:InputField Margin="0,10" IsModuleInputMode="True"/>
+            <Components:InputField Style="{StaticResource MetrologyInputFieldStyle}" IsModuleInputMode="True"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>
 </UserControl>

@@ -89,6 +89,85 @@ namespace Ask.UI.Controls.ProtocolNew
       set => SetValue(ContentViewProperty, value);
     }
 
+    public static readonly DependencyProperty InputPanelContentMarginProperty =
+      DependencyProperty.Register(nameof(InputPanelContentMargin), typeof(Thickness), typeof(ProtocolUI),
+        new PropertyMetadata(new Thickness(20, 10, 20, 10)));
+
+    public Thickness InputPanelContentMargin
+    {
+      get => (Thickness)GetValue(InputPanelContentMarginProperty);
+      set => SetValue(InputPanelContentMarginProperty, value);
+    }
+
+    /// <summary>
+    /// Идентифицирует свойство отображения табло режима выполнения.
+    /// </summary>
+    public static readonly DependencyProperty ShowExecutionModeBannerProperty =
+      DependencyProperty.Register(nameof(ShowExecutionModeBanner), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Получает или задает значение, показывающее, нужно ли выводить табло режима выполнения внизу панели.
+    /// </summary>
+    public bool ShowExecutionModeBanner
+    {
+      get => (bool)GetValue(ShowExecutionModeBannerProperty);
+      set => SetValue(ShowExecutionModeBannerProperty, value);
+    }
+
+    /// <summary>
+    /// Идентифицирует свойство оформления кнопок выполнения для режима СИ.
+    /// </summary>
+    public static readonly DependencyProperty UseMetrologyExecutionButtonStyleProperty =
+      DependencyProperty.Register(nameof(UseMetrologyExecutionButtonStyle), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Получает или задает значение, определяющее, применять ли оформление кнопок выполнения режима СИ.
+    /// </summary>
+    public bool UseMetrologyExecutionButtonStyle
+    {
+      get => (bool)GetValue(UseMetrologyExecutionButtonStyleProperty);
+      set => SetValue(UseMetrologyExecutionButtonStyleProperty, value);
+    }
+
+    /// <summary>
+    /// Идентифицирует свойство доступности запуска по заполненности формы.
+    /// </summary>
+    public static readonly DependencyProperty CanStartWithCurrentInputsProperty =
+      DependencyProperty.Register(nameof(CanStartWithCurrentInputs), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(true));
+
+    /// <summary>
+    /// Определяет свойство, ограничивающее набор верхних кнопок для метрологических режимов.
+    /// </summary>
+    public static readonly DependencyProperty IsMetrologyPanelProperty =
+      DependencyProperty.Register(nameof(IsMetrologyPanel), typeof(bool), typeof(ProtocolUI), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Показывает, что панель относится к метрологическому режиму.
+    /// </summary>
+    public bool IsMetrologyPanel
+    {
+      get => (bool)GetValue(IsMetrologyPanelProperty);
+      set => SetValue(IsMetrologyPanelProperty, value);
+    }
+
+    /// <summary>
+    /// Получает или задаёт признак заполненности обязательных полей для запуска.
+    /// </summary>
+    public bool CanStartWithCurrentInputs
+    {
+      get => (bool)GetValue(CanStartWithCurrentInputsProperty);
+      set => SetValue(CanStartWithCurrentInputsProperty, value);
+    }
+
+    public static readonly DependencyProperty InputPanelMaxWidthProperty =
+      DependencyProperty.Register(nameof(InputPanelMaxWidth), typeof(double), typeof(ProtocolUI), new PropertyMetadata(400d));
+
+    public double InputPanelMaxWidth
+    {
+      get => (double)GetValue(InputPanelMaxWidthProperty);
+      set => SetValue(InputPanelMaxWidthProperty, value);
+    }
+
     public static readonly DependencyProperty IsTopMenuVisibleProperty =
             DependencyProperty.Register(
                 nameof(IsTopMenuVisible),
@@ -212,8 +291,27 @@ namespace Ask.UI.Controls.ProtocolNew
       ButtonService = this;
     }
 
+    private static readonly DependencyPropertyKey IsIdleExecutionModePropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(IsIdleExecutionMode), typeof(bool), typeof(ProtocolUI),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty IsIdleExecutionModeProperty = IsIdleExecutionModePropertyKey.DependencyProperty;
+
+    public bool IsIdleExecutionMode => (bool)GetValue(IsIdleExecutionModeProperty);
+
+    private void UpdateExecutionMode(object? sender, bool isIdle)
+    {
+      if (Dispatcher.CheckAccess())
+        SetValue(IsIdleExecutionModePropertyKey, isIdle);
+      else
+        Dispatcher.BeginInvoke(new Action(() => SetValue(IsIdleExecutionModePropertyKey, ExecutionConfig.GetIsIdleModeEnabled())));
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+      ExecutionConfig.IdleModeChange -= UpdateExecutionMode;
+      ExecutionConfig.IdleModeChange += UpdateExecutionMode;
+      UpdateExecutionMode(null, ExecutionConfig.GetIsIdleModeEnabled());
       AttachEventSubscriptions();
       UpdateProtocolManagerLayout();
     }
@@ -293,7 +391,7 @@ namespace Ask.UI.Controls.ProtocolNew
     }
 
     /// <inheritdoc />
-    bool IProtocolHotkeyContext.CanStart => StartButtonElement.Visibility == Visibility.Visible;
+    bool IProtocolHotkeyContext.CanStart => CanStartWithCurrentInputs && StartButtonElement.Visibility == Visibility.Visible;
 
     /// <inheritdoc />
     bool IProtocolHotkeyContext.CanPause => PauseButtonElement.Visibility == Visibility.Visible;
@@ -426,13 +524,38 @@ namespace Ask.UI.Controls.ProtocolNew
       return protocolTextBox.GetMessagesSnapshot();
     }
 
+    /// <summary>
+    /// Переключает левую панель и верхнюю панель управления, сохраняя состояние кнопок.
+    /// </summary>
     private void ArrowButton_Click(object sender, RoutedEventArgs e)
     {
-      var vis = ArrowButton.IsArrowUp ? Visibility.Visible : Visibility.Collapsed;
+      if (IsMetrologyPanel)
+      {
+        return;
+      }
 
-      header.Visibility = vis;
-      ContentPanel.Visibility = vis;
-      BigButtonsPanel.Visibility = vis;
+      var showTopMenu = ReferenceEquals(sender, ArrowButton);
+      if (showTopMenu == IsTopMenuVisible)
+      {
+        return;
+      }
+
+      var currentButtons = new[]
+      {
+        StartButtonElement, PauseButtonElement, ContinueButtonElement, StopButtonElement,
+        RepeatButtonElement, StepOverButtonElement, StepIntoButtonElement
+      };
+      var targetButtons = showTopMenu
+        ? new[] { StartButtonTop, PauseButtonTop, ContinueButtonTop, StopButtonTop, RepeatButtonTop, StepOverTop, StepIntoTop }
+        : new[] { StartButton, PauseButton, ContinueButton, StopButton, RepeatButton, StepOver, StepInto };
+
+      for (var index = 0; index < currentButtons.Length; index++)
+      {
+        targetButtons[index].Visibility = currentButtons[index].Visibility;
+      }
+
+      RestoreSidePanelButton.Visibility = showTopMenu ? Visibility.Visible : Visibility.Collapsed;
+      SetCurrentValue(IsTopMenuVisibleProperty, showTopMenu);
     }
 
     private void CommandJumpButtonTop_Click(object sender, RoutedEventArgs e) => RequestCommandJump();
@@ -495,6 +618,7 @@ namespace Ask.UI.Controls.ProtocolNew
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+      ExecutionConfig.IdleModeChange -= UpdateExecutionMode;
       if (!_eventSubscriptionsAttached)
       {
         return;
@@ -513,7 +637,11 @@ namespace Ask.UI.Controls.ProtocolNew
     {
       if (StartButtonElement.Visibility == Visibility.Visible)
       {
-        StartFromHotkey();
+        if (CanStartWithCurrentInputs)
+        {
+          StartFromHotkey();
+        }
+
         return;
       }
 

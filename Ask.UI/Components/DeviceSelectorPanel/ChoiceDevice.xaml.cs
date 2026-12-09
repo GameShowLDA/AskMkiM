@@ -118,7 +118,27 @@ namespace Ask.UI.Components.DeviceSelectorPanel
       }
     }
 
-    private string _selectedDisplayText = "Выберите устройство";
+    public static readonly DependencyProperty PlaceholderProperty =
+      DependencyProperty.Register(nameof(Placeholder), typeof(string), typeof(ChoiceDevice),
+        new PropertyMetadata(string.Empty, (sender, _) => ((ChoiceDevice)sender).UpdateDisplayText()));
+
+    public string Placeholder
+    {
+      get => (string)GetValue(PlaceholderProperty);
+      set => SetValue(PlaceholderProperty, value);
+    }
+
+    public static readonly DependencyProperty SelectorLabelProperty =
+      DependencyProperty.Register(nameof(SelectorLabel), typeof(string), typeof(ChoiceDevice),
+        new PropertyMetadata(string.Empty));
+
+    public string SelectorLabel
+    {
+      get => (string)GetValue(SelectorLabelProperty);
+      set => SetValue(SelectorLabelProperty, value);
+    }
+
+    private string _selectedDisplayText = string.Empty;
 
     /// <summary>
     /// Текст, отображаемый на кнопке до и после выбора.
@@ -136,7 +156,7 @@ namespace Ask.UI.Components.DeviceSelectorPanel
     {
       if (SelectedItem == null || ItemsSource == null || DisplayFields == null)
       {
-        SelectedDisplayText = "Выберите устройство";
+        SelectedDisplayText = Placeholder;
         return;
       }
 

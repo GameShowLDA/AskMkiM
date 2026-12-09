@@ -1,5 +1,5 @@
-﻿using Ask.Core.Shared.DTO.Executor.MeasurementError;
-using Ask.Core.Services.Errors.Metrology;
+﻿using Ask.Core.Services.Errors.Metrology;
+using Ask.Core.Shared.DTO.Executor.MeasurementError;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 
 namespace Ask.Core.Shared.Metadata.Static
@@ -103,6 +103,17 @@ namespace Ask.Core.Shared.Metadata.Static
     {
       return DefaultErrors.FirstOrDefault(e => e.Type == type);
     }
+
+    /// <summary>
+    /// Проверяет, входит ли конечное значение хотя бы в один настроенный диапазон команды.
+    /// </summary>
+    /// <param name="type">Тип метрологической команды.</param>
+    /// <param name="value">Значение в единицах диапазона команды.</param>
+    /// <returns>Признак попадания в диапазон с включёнными границами.</returns>
+    public static bool IsInConfiguredRange(MeasurementTypeCommand type, double value) =>
+      double.IsFinite(value) &&
+      GetDefaultsFor(type)?.Ranges.Any(range => value >= range.MinValue &&
+        (range.MaxValue is null || value <= range.MaxValue.Value)) == true;
 
     /// <summary>
     /// Вычисляет допустимую область значений измерения для заданной команды и измеренного значения.

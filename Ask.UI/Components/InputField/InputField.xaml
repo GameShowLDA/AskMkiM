@@ -1,6 +1,9 @@
 <UserControl x:Class="Ask.UI.Components.InputField.InputField"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons"
+             xmlns:buses="clr-namespace:Ask.Core.Shared.Metadata.Enums.DeviceEnums;assembly=Ask.Core"
+             x:Name="InputRoot"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:Ask.UI.Components.InputField"
@@ -11,7 +14,50 @@
              d:DesignHeight="910" d:DesignWidth="250">
 
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Ask.Support;component/Styles/WindowActionButtons.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+            <local:ElectricalRangeHintConverter x:Key="ElectricalRangeHint"/>
+            <local:ModeParameterRangeHintConverter x:Key="ModeParameterRangeHint"/>
+            <local:CrossTestInputConverter x:Key="CrossTestInput"/>
+
+            <Style x:Key="BusSegmentStyle" TargetType="RadioButton">
+                <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+                <Setter Property="Background" Value="{DynamicResource BackgroundBrushes}"/>
+                <Setter Property="FontFamily" Value="{DynamicResource WinstonMedium}"/>
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="Margin" Value="4,3"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template" Value="{StaticResource WindowActionButtonTemplate}"/>
+            </Style>
+
+            <Style x:Key="BusSelectionCheckStyle" TargetType="Path">
+                <Setter Property="Data" Value="M 1,5 L 4,8 L 10,2"/>
+                <Setter Property="Width" Value="10"/>
+                <Setter Property="Height" Value="9"/>
+                <Setter Property="Stretch" Value="Uniform"/>
+                <Setter Property="StrokeThickness" Value="2"/>
+                <Setter Property="StrokeStartLineCap" Value="Round"/>
+                <Setter Property="StrokeEndLineCap" Value="Round"/>
+                <Setter Property="StrokeLineJoin" Value="Round"/>
+                <Setter Property="Stroke" Value="{DynamicResource NotificationInfoIconBrush}"/>
+                <Setter Property="HorizontalAlignment" Value="Right"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="0,0,12,0"/>
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                        <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid>
@@ -20,60 +66,67 @@
             <RowDefinition Height="Auto"></RowDefinition>
         </Grid.RowDefinitions>
 
-        <Grid x:Name="TestInputGrid" Visibility="Collapsed">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"></RowDefinition>
-                <RowDefinition Height="Auto"></RowDefinition>
-                <RowDefinition Height="Auto"></RowDefinition>
-            </Grid.RowDefinitions>
-
-            <!--Проверяемый модуль-->
-            <dataControls:ModuleInput Grid.Row="0"
-                                      x:Name="TestedNumberBox"
-                                      Margin="5"
-                                      Header="Проверяемый модуль a.b"
-                                      ExecutionHeader="Проверяемый модуль"
-                                      Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"/>
-
-            <!--Проверяющий модуль-->
-            <dataControls:ModuleInput Grid.Row="1"
-                                      x:Name="TesterNumberBox"
-                                      Margin="5"
-                                      Header="Проверяющий модуль a.b"
-                                      ExecutionHeader="Проверяющий модуль"
-                                      Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                                      IsNumberInputEnabled="False"/>
-
-            <!--Диапазон проверки-->
-            <Border  Margin="5" Grid.Row="2" Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}" CornerRadius="10">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition/>
-                        <RowDefinition/>
-                    </Grid.RowDefinitions>
-
-                    <TextBlock Name="headerTestRange" 
-                               FontFamily="{DynamicResource WinstonMedium}"
-                               TextWrapping="Wrap" 
-                               TextTrimming="None" 
-                               Text="Диапазон проверки" 
-                               FontSize="18" 
-                               Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"  
-                               Margin="0,5" 
-                               VerticalAlignment="Center" 
-                               HorizontalAlignment="Center" Padding="5"/>
-                    <inputControls:TextBoxPlaceholder Grid.Row="1" 
-                               FontFamily="{DynamicResource WinstonLight}" 
-                               x:Name="TestRangeBox" 
-                               Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}" 
-                               Height="40" 
-                               AllowRange="True"
-                               Background="{DynamicResource TestsInputBackgroundInputPanelBrush}"/>
-
-                </Grid>
-            </Border>
-
-        </Grid>
+        <Border x:Name="TestInputGrid" Visibility="Collapsed" Margin="0,5"
+                CornerRadius="10" BorderThickness="1"
+                Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+                BorderBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}">
+            <StackPanel>
+                <Border Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                        CornerRadius="9,9,0,0" Padding="16,9,12,9">
+                    <StackPanel Orientation="Horizontal">
+                        <icons:SettingsGearIcon Size="22" Margin="0,0,9,0"
+                                                Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                        <TextBlock Text="{Binding Source={StaticResource LS_Input_Cross_Title}, Path=Value}"
+                                   FontSize="17" VerticalAlignment="Center"
+                                   FontFamily="{DynamicResource WinstonMedium}"
+                                   Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                    </StackPanel>
+                </Border>
+                <dataControls:ModuleInput x:Name="TestedNumberBox" Margin="5,4"
+                                          Header="{Binding Source={StaticResource LS_Input_Cross_Tested}, Path=Value}"
+                                          ExecutionHeader="{Binding Source={StaticResource LS_Input_Cross_Tested}, Path=Value}"
+                                          Placeholder="{Binding Source={StaticResource LS_Input_Cross_ModuleExample}, Path=Value}"
+                                          IsNumberInputEnabled="True">
+                    <dataControls:ModuleInput.WarningText>
+                        <MultiBinding Converter="{StaticResource CrossTestInput}">
+                            <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                            <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                            <Binding ElementName="TesterNumberBox" Path="Text"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_ModuleFormat}" Path="Value"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_Duplicate}" Path="Value"/>
+                        </MultiBinding>
+                    </dataControls:ModuleInput.WarningText>
+                </dataControls:ModuleInput>
+                <dataControls:ModuleInput x:Name="TesterNumberBox" Margin="5,4"
+                                          Header="{Binding Source={StaticResource LS_Input_Cross_Tester}, Path=Value}"
+                                          ExecutionHeader="{Binding Source={StaticResource LS_Input_Cross_Tester}, Path=Value}"
+                                          Placeholder="{Binding Source={StaticResource LS_Input_Cross_ModuleExample}, Path=Value}"
+                                          IsNumberInputEnabled="True">
+                    <dataControls:ModuleInput.WarningText>
+                        <MultiBinding Converter="{StaticResource CrossTestInput}">
+                            <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                            <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                            <Binding ElementName="TestedNumberBox" Path="Text"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_ModuleFormat}" Path="Value"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_Duplicate}" Path="Value"/>
+                        </MultiBinding>
+                    </dataControls:ModuleInput.WarningText>
+                </dataControls:ModuleInput>
+                <dataControls:ModuleInput x:Name="TestRangeBox" Margin="5,4"
+                                          Header="{Binding Source={StaticResource LS_Input_Cross_Points}, Path=Value}"
+                                          ExecutionHeader="{Binding Source={StaticResource LS_Input_Cross_Points}, Path=Value}"
+                                          Placeholder="{Binding Source={StaticResource LS_Input_Cross_RangeExample}, Path=Value}"
+                                          IsNumberInputEnabled="False">
+                    <dataControls:ModuleInput.WarningText>
+                        <MultiBinding Converter="{StaticResource CrossTestInput}">
+                            <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                            <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_RangeFormat}" Path="Value"/>
+                        </MultiBinding>
+                    </dataControls:ModuleInput.WarningText>
+                </dataControls:ModuleInput>
+            </StackPanel>
+        </Border>
 
         <Grid x:Name="TestStepParametersGrid" Grid.Row="1">
             <Grid.RowDefinitions>
@@ -88,69 +141,447 @@
             </Grid.RowDefinitions>
 
 
-            <dataControls:PointInput
-                Header="{Binding Source={StaticResource LS_Input_First_Title}, Path=Value}"
-                ExecutionHeader="Первая точка"
-                Role="First"
-                Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                Margin="5"
-                x:Name="FirstPointTextBox"
-                Text="1.6.1"
-                />
+            <Border Grid.RowSpan="2">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseMeasurementPointCards, ElementName=InputRoot}" Value="True">
+                                <Setter Property="Margin" Value="0,5"/>
+                                <Setter Property="CornerRadius" Value="10"/>
+                                <Setter Property="Background" Value="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition>
+                            <ColumnDefinition.Style>
+                                <Style TargetType="ColumnDefinition">
+                                    <Setter Property="Width" Value="0"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding UseMeasurementPointCards, ElementName=InputRoot}" Value="True">
+                                            <Setter Property="Width" Value="*"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ColumnDefinition.Style>
+                        </ColumnDefinition>
+                    </Grid.ColumnDefinitions>
 
-            <dataControls:PointInput
-                Header="{Binding Source={StaticResource LS_Input_Second_Title}, Path=Value}"
-                ExecutionHeader="Вторая точка"
-                Role="Second"
-                Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                Margin="5"
-                x:Name="LastPointTextBox"
-                Text="1.6.100"
-                Grid.Row="1"
-                />
 
-            <!--Электрический параметр-->
-            <dataControls:ElectricalInput Grid.Row="2"
-                                          x:Name="ElectricalTextBox"
-                                          Margin="5"
-                                          Header="{Binding Source={StaticResource LS_Input_Electrical_Title}, Path=Value}"
-                                          ExecutionHeader="Электрический параметр"
-                                          Role="Parameter"
-                                          Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                                          Unit="{Binding UnitElectrical, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Border Grid.ColumnSpan="2" CornerRadius="9,9,0,0"
+                            Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                            Padding="16,9,12,9"
+                            Visibility="{Binding UseMeasurementPointCards, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:MeasurementTargetIcon Size="19" Margin="0,0,9,0"
+                                   Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                            <TextBlock Text="{Binding Source={StaticResource LS_Input_MeasurementPoints_Title}, Path=Value}"
+                                       FontSize="17" VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource WinstonMedium}"
+                                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                        </StackPanel>
+                    </Border>
 
-            <!--Время выполнения в сек.-->
-            <dataControls:TimeInput Grid.Row="3"
-                                    x:Name="TimeTextBox"
-                                    Margin="5"
-                                    Header="{Binding Source={StaticResource LS_Input_Time_Title}, Path=Value}"
-                                    ExecutionHeader="Время выполнения"
-                                    Role="ExecutionTime"
-                                    Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Time}, Path=Value}"
-                                    Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
-                                    Visibility="{Binding IsTimeVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                    <!-- The accent continues behind the rounded upper corner of the points body. -->
+                    <Border Grid.ColumnSpan="2" Margin="0,0,0,-9" CornerRadius="9,9,0,0"
+                            BorderBrush="{DynamicResource NotificationInfoIconBrush}"
+                            BorderThickness="4,0,0,0" IsHitTestVisible="False"
+                            Visibility="{Binding UseMeasurementPointCards, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
 
-            <!--Время нарастания в сек.-->
-            <dataControls:TimeInput Grid.Row="4"
-                                    x:Name="TimeRampTextBox"
-                                    Margin="5"
-                                    Header="{Binding Source={StaticResource LS_Input_TimeRamp_Title}, Path=Value}"
-                                    ExecutionHeader="Время нарастания"
-                                    Role="RampTime"
-                                    Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Time}, Path=Value}"
-                                    Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
-                                    Visibility="{Binding IsTimeRampVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                    <Border Grid.Row="1" Grid.ColumnSpan="2" CornerRadius="9"
+                            Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+                            IsHitTestVisible="False"
+                            Visibility="{Binding UseMeasurementPointCards, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
 
-            <!--Напряжение в В.-->
-            <dataControls:ElectricalInput Grid.Row="5"
-                                          x:Name="VoltageTextBox"
-                                          Margin="5"
-                                          Header="{Binding Source={StaticResource LS_Input_Voltage_Title}, Path=Value}"
-                                          ExecutionHeader="Напряжение"
-                                          Role="Voltage"
-                                          Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                                          Unit="{Binding Source={StaticResource LS_Unit_Volts}, Path=Value}"
-                                          Visibility="{Binding IsVoltageVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                    <dataControls:PointInput x:Name="FirstPointTextBox" Text="1.6.1" Role="First"
+                                             CardNumber="1"
+                                             Header="{Binding PresentationHeader, RelativeSource={RelativeSource Self}}"
+                                             UseMeasurementCard="{Binding UseMeasurementPointCards, ElementName=InputRoot}"
+                                             Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}">
+                        <dataControls:PointInput.Style>
+                            <Style TargetType="dataControls:PointInput">
+                                <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_First_Title}, Path=Value}"/>
+                                <Setter Property="ExecutionHeader" Value="Первая точка"/>
+                                <Setter Property="Margin" Value="5"/>
+                                <Style.Triggers>
+                                    <Trigger Property="UseMeasurementCard" Value="True">
+                                        <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_First}, Path=Value}"/>
+                                        <Setter Property="ExecutionHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_First}, Path=Value}"/>
+                                        <Setter Property="Grid.Row" Value="1"/>
+                                        <Setter Property="Margin" Value="8,8,5,8"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </dataControls:PointInput.Style>
+                    </dataControls:PointInput>
+                    <dataControls:PointInput x:Name="LastPointTextBox" Text="1.6.100" Role="Second"
+                                             CardNumber="2"
+                                             Header="{Binding PresentationHeader, RelativeSource={RelativeSource Self}}"
+                                             UseMeasurementCard="{Binding UseMeasurementPointCards, ElementName=InputRoot}"
+                                             Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}">
+                        <dataControls:PointInput.Style>
+                            <Style TargetType="dataControls:PointInput">
+                                <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_Second_Title}, Path=Value}"/>
+                                <Setter Property="ExecutionHeader" Value="Вторая точка"/>
+                                <Setter Property="Margin" Value="5"/>
+                                <Setter Property="Grid.Row" Value="1"/>
+                                <Style.Triggers>
+                                    <Trigger Property="UseMeasurementCard" Value="True">
+                                        <Setter Property="PresentationHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_Second}, Path=Value}"/>
+                                        <Setter Property="ExecutionHeader" Value="{Binding Source={StaticResource LS_Input_MeasurementPoints_Second}, Path=Value}"/>
+                                        <Setter Property="Grid.Column" Value="1"/>
+                                        <Setter Property="Margin" Value="5,8,8,8"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </dataControls:PointInput.Style>
+                    </dataControls:PointInput>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="2" Grid.RowSpan="4">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="True">
+                                <Setter Property="Margin" Value="0,5"/>
+                                <Setter Property="CornerRadius" Value="10"/>
+                                <Setter Property="Background" Value="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                            CornerRadius="9,9,0,0" Padding="16,9,12,9"
+                            Visibility="{Binding UseModeParameterCard, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:SettingsGearIcon Size="22" Margin="0,0,9,0"
+                                                    Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                            <TextBlock Text="{Binding Source={StaticResource LS_Input_ModeParameters_Title}, Path=Value}"
+                                       FontSize="17" VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource WinstonMedium}"
+                                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Margin="0,0,0,-9" CornerRadius="9,9,0,0"
+                            BorderBrush="{DynamicResource NotificationInfoIconBrush}"
+                            BorderThickness="4,0,0,0" IsHitTestVisible="False"
+                            Visibility="{Binding UseModeParameterCard, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
+                    <Border Grid.Row="1" Grid.RowSpan="5" CornerRadius="9"
+                            Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+                            IsHitTestVisible="False"
+                            Visibility="{Binding UseModeParameterCard, ElementName=InputRoot, Converter={StaticResource BoolToVis}}"/>
+
+                    <dataControls:ElectricalInput Grid.Row="1"
+                                                  x:Name="ElectricalTextBox"
+                                                  UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                                  InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Electrical}, Path=Value}"
+                                                  Margin="5"
+                                                  Header="{Binding Source={StaticResource LS_Input_Electrical_Title}, Path=Value}"
+                                                  ExecutionHeader="Электрический параметр"
+                                                  Role="Parameter"
+                                                  Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
+                                                  Unit="{Binding UnitElectrical, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                        <dataControls:ElectricalInput.WarningText>
+                            <MultiBinding Converter="{StaticResource ElectricalRangeHint}">
+                                <Binding ElementName="InputRoot" Path="ElectricalRangeCommand"/>
+                                <Binding Source="{StaticResource LS_Input_ElectricalRange}" Path="Value"/>
+                                <Binding ElementName="InputRoot" Path="UnitElectrical"/>
+                                <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                                <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                                <Binding ElementName="InputRoot" Path="ConfiguredVoltageRange"/>
+                                <Binding Source="{StaticResource LS_Input_VoltageRange}" Path="Value"/>
+                                <Binding Source="{StaticResource LS_Input_VoltageRangeExceptions}" Path="Value"/>
+                                <Binding Source="{StaticResource LS_Input_ElectricalNumber}" Path="Value"/>
+                            </MultiBinding>
+                        </dataControls:ElectricalInput.WarningText>
+                    </dataControls:ElectricalInput>
+
+                    <!--Время выполнения в сек.-->
+                    <dataControls:TimeInput Grid.Row="2"
+                                            x:Name="TimeTextBox"
+                                            UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                            InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Time}, Path=Value}"
+                                            Margin="5"
+                                            Header="{Binding Source={StaticResource LS_Input_Time_Title}, Path=Value}"
+                                            ExecutionHeader="Время выполнения"
+                                            Role="ExecutionTime"
+                                            Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Time}, Path=Value}"
+                                            Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
+                                            Visibility="{Binding IsTimeVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                        <dataControls:TimeInput.WarningText>
+                            <MultiBinding Converter="{StaticResource ModeParameterRangeHint}">
+                                <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                                <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                                <Binding Source="{StaticResource LS_Input_ExecutionRange}" Path="Value"/>
+                                <Binding RelativeSource="{RelativeSource Self}" Path="Role"/>
+                            </MultiBinding>
+                        </dataControls:TimeInput.WarningText>
+                    </dataControls:TimeInput>
+
+                    <!--Время нарастания в сек.-->
+                    <dataControls:TimeInput Grid.Row="3"
+                                            x:Name="TimeRampTextBox"
+                                            UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                            InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Ramp}, Path=Value}"
+                                            Margin="5"
+                                            Header="{Binding Source={StaticResource LS_Input_TimeRamp_Title}, Path=Value}"
+                                            ExecutionHeader="Время нарастания"
+                                            Role="RampTime"
+                                            Placeholder="{Binding Source={StaticResource LS_Input_Placeholder_Ramp}, Path=Value}"
+                                            Unit="{Binding Source={StaticResource LS_Unit_Seconds}, Path=Value}"
+                                            Visibility="{Binding IsTimeRampVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                        <dataControls:TimeInput.WarningText>
+                            <MultiBinding Converter="{StaticResource ModeParameterRangeHint}">
+                                <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                                <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                                <Binding Source="{StaticResource LS_Input_RampRange}" Path="Value"/>
+                                <Binding RelativeSource="{RelativeSource Self}" Path="Role"/>
+                            </MultiBinding>
+                        </dataControls:TimeInput.WarningText>
+                    </dataControls:TimeInput>
+
+                    <!--Напряжение в В.-->
+                    <dataControls:ElectricalInput Grid.Row="4"
+                                                  x:Name="VoltageTextBox"
+                                                  UseParameterRow="{Binding UseModeParameterCard, ElementName=InputRoot}"
+                                                  InlineHeader="{Binding Source={StaticResource LS_Input_ModeParameters_Voltage}, Path=Value}"
+                                                  Margin="5"
+                                                  Header="{Binding Source={StaticResource LS_Input_Voltage_Title}, Path=Value}"
+                                                  ExecutionHeader="Напряжение"
+                                                  Role="Voltage"
+                                                  Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
+                                                  Unit="{Binding Source={StaticResource LS_Unit_Volts}, Path=Value}"
+                                                  Visibility="{Binding IsVoltageVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                        <dataControls:ElectricalInput.WarningText>
+                            <MultiBinding Converter="{StaticResource ModeParameterRangeHint}">
+                                <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                                <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                                <Binding Source="{StaticResource LS_Input_VoltageInteger}" Path="Value"/>
+                                <Binding ElementName="InputRoot" Path="ConfiguredVoltageRange"/>
+                                <Binding Source="{StaticResource LS_Input_VoltageRange}" Path="Value"/>
+                                <Binding Source="{StaticResource LS_Input_VoltageRangeExceptions}" Path="Value"/>
+                            </MultiBinding>
+                        </dataControls:ElectricalInput.WarningText>
+                    </dataControls:ElectricalInput>
+
+                    <Border Grid.Row="5" Margin="5" Padding="3,0,0,0" CornerRadius="10" BorderThickness="1"
+                            Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                            BorderBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="True"/>
+                                            <Condition Binding="{Binding IsBusVisible, ElementName=InputRoot}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="True"/>
+                                            <Condition Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid MinHeight="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition>
+                                    <ColumnDefinition.Style>
+                                        <Style TargetType="ColumnDefinition">
+                                            <Setter Property="Width" Value="214"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True">
+                                                    <Setter Property="Width" Value="244"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ColumnDefinition.Style>
+                                </ColumnDefinition>
+                            </Grid.ColumnDefinitions>
+                            <Grid Margin="5,0">
+                                <Path Width="19" Height="18" Margin="6.5,0,0,0" HorizontalAlignment="Left"
+                                      VerticalAlignment="Center" Stretch="Uniform" StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Stroke="{DynamicResource NotificationInfoIconBrush}"
+                                      Data="M 2,5 L 20,5 M 5,5 L 5,14 M 11,5 L 11,14 M 17,5 L 17,14 M 3,14 L 7,14 M 9,14 L 13,14 M 15,14 L 19,14"/>
+                                <TextBlock Margin="42,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           FontFamily="{DynamicResource WinstonMedium}" FontSize="14"
+                                           Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding Source={StaticResource LS_Input_Bus_Title}, Path=Value}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True">
+                                                    <Setter Property="Text" Value="{Binding Source={StaticResource LS_Input_Bus_Group_Title}, Path=Value}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <Border Grid.Column="1" Padding="2"
+                                    Visibility="{Binding IsBusVisible, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
+                                <UniformGrid Columns="2" Rows="1" KeyboardNavigation.TabNavigation="Once"
+                                             KeyboardNavigation.DirectionalNavigation="Cycle">
+                                    <UniformGrid.Style>
+                                        <Style TargetType="UniformGrid">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsExecuting, ElementName=BusSelector}" Value="True">
+                                                    <Setter Property="IsEnabled" Value="False"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </UniformGrid.Style>
+                                <RadioButton Tag="{x:Static buses:BusPoint.A}" Click="BusSegment_Click"
+                                             AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_A}, Path=Value}">
+                                    <RadioButton.Style>
+                                        <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedBus, ElementName=BusSelector}" Value="{x:Static buses:BusPoint.A}">
+                                                    <Setter Property="IsChecked" Value="True"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </RadioButton.Style>
+                                    <Grid>
+                                        <TextBlock Text="A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Path Style="{StaticResource BusSelectionCheckStyle}"/>
+                                    </Grid>
+                                </RadioButton>
+                                <RadioButton Tag="{x:Static buses:BusPoint.B}" Click="BusSegment_Click"
+                                             AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_B}, Path=Value}">
+                                    <RadioButton.Style>
+                                        <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedBus, ElementName=BusSelector}" Value="{x:Static buses:BusPoint.B}">
+                                                    <Setter Property="IsChecked" Value="True"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </RadioButton.Style>
+                                    <Grid>
+                                        <TextBlock Text="B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Path Style="{StaticResource BusSelectionCheckStyle}"/>
+                                    </Grid>
+                                </RadioButton>
+                                </UniformGrid>
+                            </Border>
+                            <Border x:Name="BusGroupSegments" Grid.Column="1" Padding="2"
+                                    Visibility="{Binding IsBusGroupVisible, ElementName=InputRoot, Converter={StaticResource BoolToVis}}">
+                                <UniformGrid Columns="4" Rows="1"
+                                             KeyboardNavigation.TabNavigation="Once"
+                                             KeyboardNavigation.DirectionalNavigation="Cycle">
+                                    <UniformGrid.Style>
+                                        <Style TargetType="UniformGrid">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsExecuting, ElementName=BusGroupSelector}" Value="True">
+                                                    <Setter Property="IsEnabled" Value="False"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </UniformGrid.Style>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB1}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB1}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB1}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB1" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB2}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB2}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB2}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB2" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB3}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB3}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB3}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB3" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Tag="{x:Static buses:SwitchingBusNew.AB4}" Click="BusGroupSegment_Click"
+                                                 AutomationProperties.Name="{Binding Source={StaticResource LS_Input_Bus_Group_AB4}, Path=Value}">
+                                        <RadioButton.Style>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource BusSegmentStyle}">
+                                                <Setter Property="Margin" Value="2,3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedBusGroup, ElementName=BusGroupSelector}" Value="{x:Static buses:SwitchingBusNew.AB4}">
+                                                        <Setter Property="IsChecked" Value="True"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </RadioButton.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <TextBlock Text="AB4" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource BusSelectionCheckStyle}" Margin="5,0,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </UniformGrid>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
 
             <!--Шины для проверки-->
             <dataControls:BusInput Grid.Row="6"
@@ -158,8 +589,22 @@
                                    Margin="5"
                                    Header="{Binding Source={StaticResource LS_Input_Bus_Title}, Path=Value}"
                                    ExecutionHeader="Шина для проверки"
-                                   SelectionMode="Bus"
-                                   Visibility="{Binding IsBusVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                                   SelectionMode="Bus">
+                <dataControls:BusInput.Style>
+                    <Style TargetType="dataControls:BusInput">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="False"/>
+                                    <Condition Binding="{Binding IsBusVisible, ElementName=InputRoot}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </dataControls:BusInput.Style>
+            </dataControls:BusInput>
 
             <!-- Группа шин (AB1..AB4) -->
             <dataControls:BusInput Grid.Row="7"
@@ -167,8 +612,22 @@
                                    Margin="5"
                                    Header="{Binding Source={StaticResource LS_Input_Bus_Group_Title}, Path=Value}"
                                    ExecutionHeader="Группа шин"
-                                   SelectionMode="BusGroup"
-                                   Visibility="{Binding IsBusGroupVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                                   SelectionMode="BusGroup">
+                <dataControls:BusInput.Style>
+                    <Style TargetType="dataControls:BusInput">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding UseModeParameterCard, ElementName=InputRoot}" Value="False"/>
+                                    <Condition Binding="{Binding IsBusGroupVisible, ElementName=InputRoot}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </dataControls:BusInput.Style>
+            </dataControls:BusInput>
         </Grid>
     </Grid>
 

@@ -1,0 +1,33 @@
+<UserControl x:Class="Ask.UI.Shared.Components.Icons.MeasurementParameterIcon"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root" IsHitTestVisible="False">
+    <UserControl.Resources>
+        <StreamGeometry x:Key="ResistanceGlyph">M 6,20 L 9,20 L 9,17 C 2,12 5,4 12,4 C 19,4 22,12 15,17 L 15,20 L 18,20</StreamGeometry>
+        <StreamGeometry x:Key="VoltageGlyph">M 13,2 L 5,13 L 11,13 L 10,22 L 19,10 L 13,10 Z</StreamGeometry>
+        <StreamGeometry x:Key="TimeGlyph">M 12,3 A 9,9 0 1 1 11.99,3 M 12,7 L 12,12 L 16,12</StreamGeometry>
+    </UserControl.Resources>
+    <Viewbox Stretch="Uniform">
+        <Grid Width="24" Height="24">
+            <Path Stroke="{Binding Foreground, ElementName=Root}" StrokeThickness="2.4"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                <Path.Style>
+                    <Style TargetType="Path">
+                        <Setter Property="Data" Value="{StaticResource ResistanceGlyph}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Kind, ElementName=Root}" Value="Voltage">
+                                <Setter Property="Data" Value="{StaticResource VoltageGlyph}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind, ElementName=Root}" Value="ExecutionTime">
+                                <Setter Property="Data" Value="{StaticResource TimeGlyph}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind, ElementName=Root}" Value="RampTime">
+                                <Setter Property="Data" Value="{StaticResource TimeGlyph}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Path.Style>
+            </Path>
+        </Grid>
+    </Viewbox>
+</UserControl>

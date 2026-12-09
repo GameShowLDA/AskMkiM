@@ -11,37 +11,83 @@
              d:DesignWidth="250">
 
     <Border CornerRadius="10">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding UseMeasurementCard, ElementName=Root}" Value="True">
+                        <Setter Property="Padding" Value="8,4,8,8"/>
+                        <Setter Property="Background" Value="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource TestsInteractiveBorderSolidColorBrush}"/>
+                        <Setter Property="BorderThickness" Value="1"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition/>
                 <RowDefinition/>
             </Grid.RowDefinitions>
 
-            <Border Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}"
-                    Padding="5"
-                    CornerRadius="10,10,0,0"
-                    x:Name="HeaderBorder"
-                    >
+            <Border Padding="5" CornerRadius="10,10,0,0" x:Name="HeaderBorder">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource TestsInputBackgroundHeaderPanelBrush}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UseMeasurementCard, ElementName=Root}" Value="True">
+                                <Setter Property="Background" Value="Transparent"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
+                    <Grid.Resources>
+                        <Style x:Key="PointHeaderAlignment" TargetType="TextBlock">
+                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                            <Setter Property="FontSize" Value="18"/>
+                            <Setter Property="Margin" Value="0,5"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding UseMeasurementCard, ElementName=Root}" Value="True">
+                                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                                    <Setter Property="Margin" Value="31,5,0,5"/>
+                                    <Setter Property="FontSize" Value="14"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Resources>
+                    <Border Width="22" Height="22" CornerRadius="11"
+                            HorizontalAlignment="Left" VerticalAlignment="Center"
+                            IsHitTestVisible="False">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Setter Property="Background" Value="{DynamicResource NotificationInfoIconBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UseMeasurementCard, ElementName=Root}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding CardNumber, ElementName=Root}" FontSize="12" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MeasurementPointNumberForegroundBrush}"/>
+                    </Border>
                     <TextBlock x:Name="EditingHeaderTextBlock"
+                               Style="{StaticResource PointHeaderAlignment}"
                                FontFamily="{DynamicResource WinstonMedium}"
                                TextWrapping="Wrap"
                                TextTrimming="None"
                                Text="{Binding Header, ElementName=Root}"
-                               FontSize="18"
                                Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"
-                               Margin="0,5"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center"/>
+                               VerticalAlignment="Center"/>
                     <TextBlock x:Name="ExecutionHeaderTextBlock"
+                               Style="{StaticResource PointHeaderAlignment}"
                                FontFamily="{DynamicResource WinstonMedium}"
                                TextWrapping="Wrap"
                                TextTrimming="None"
-                               FontSize="18"
                                Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"
-                               Margin="0,5"
                                VerticalAlignment="Center"
-                               HorizontalAlignment="Center"
                                Visibility="Collapsed">
                         <Run Text="{Binding ExecutionHeader, ElementName=Root, Mode=OneWay}"/>
                         <Run Text=": "/>
@@ -52,6 +98,7 @@
 
             <inputControls:TextBoxPlaceholder Grid.Row="1"
                                               x:Name="PointTextBox"
+                                              UseRoundedFrame="{Binding UseMeasurementCard, ElementName=Root}"
                                               FontFamily="{DynamicResource WinstonLight}"
                                               Placeholder="{Binding Placeholder, ElementName=Root}"
                                               Text="{Binding Text, ElementName=Root, Mode=TwoWay}"

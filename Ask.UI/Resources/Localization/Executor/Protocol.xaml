@@ -2,8 +2,22 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:LocalizeStrings="clr-namespace:Ask.UI.Infrastructure.Localization">
 
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Mode_Working" Key="protocol.mode.working" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Mode_Idle" Key="protocol.mode.idle" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Banner_Working" Key="protocol.mode.banner.working" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Banner_Idle" Key="protocol.mode.banner.idle" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Header_File"        Key="protocol.header.file" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Header_Title"       Key="protocol.header.title" />
+
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Metrology_StartBlocked" Key="protocol.metrology.start.blocked" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Start" Key="protocol.metrology.button.start" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Repeat" Key="protocol.metrology.button.repeat" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Pause" Key="protocol.metrology.button.pause" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Continue" Key="protocol.metrology.button.continue" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Stop" Key="protocol.metrology.button.stop" />
+
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_StepOver" Key="protocol.metrology.button.stepover" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_StepInto" Key="protocol.metrology.button.stepinto" />
 
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Start"          Key="protocol.button.start" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Repeat"         Key="protocol.button.repeat" />

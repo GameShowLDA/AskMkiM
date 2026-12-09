@@ -138,6 +138,21 @@
                                       Style="{StaticResource VsFilterButtonStyle}"
                                       Content="0 из 0 ошибок"
                                       PreviewMouseDown="ErrorsButton_PreviewMouseDown"/>
+
+                        <Button Content="Перейти к строке"
+                                Margin="8,0,0,0"
+                                ToolTip="Перейти к строке выбранного сообщения (Enter)"
+                                Click="GoToIssueButton_Click">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PaginationBaseButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIssue, ElementName=IssuesTable}" Value="{x:Null}">
+                                            <Setter Property="IsEnabled" Value="False"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </StackPanel>
 
                     <local:IssueTableControl x:Name="IssuesTable"

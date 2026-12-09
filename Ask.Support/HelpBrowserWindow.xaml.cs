@@ -27,7 +27,7 @@ public partial class HelpBrowserWindow : Window
   public HelpBrowserWindow()
   {
     InitializeComponent();
-    ApplyTheme(ThemeSettings.CurrentTheme is ThemeMode.Dark or ThemeMode.DarkCustom);
+    ApplyTheme(ThemeSettings.CurrentTheme == ThemeMode.Dark);
     Loaded += InitializeBrowser;
     EventAggregator.Subscribe<SystemStateEvents.ConsoleAccessChanged>(OnRoleApplied);
     Closed += (_, _) =>

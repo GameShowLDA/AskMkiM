@@ -1,11 +1,16 @@
 using Ask.Core.Services.UI;
+using VoltageRange = Ask.Core.Shared.DTO.Devices.Breakdown.VoltageRange;
+using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
+using Ask.DataBase.Engine.Static.Devices;
 using Ask.Core.Shared.DTO.Input;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.HotkeysEnums;
+using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.Metadata.Static;
 using Ask.UI.Features.ProtocolNew.Execution;
 using Ask.UI.Features.ProtocolNew.Hotkeys;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,11 +19,249 @@ using static Ask.Core.Services.EventCore.Adapters.ExecutionEventAdapter;
 namespace Ask.UI.Components.InputField
 {
   /// <summary>
+  /// Проверяет, что все обязательные поля режима измерения заполнены, не проверяя формат значений.
+  /// </summary>
+  public sealed class RequiredMeasurementFieldsConverter : System.Windows.Data.IMultiValueConverter
+  {
+    /// <inheritdoc />
+    public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+    {
+      if (parameter is not ValueTuple<MeasurementInputRequirements, MeasurementTypeCommand?> options ||
+          values.Length != 7 || options.Item1 == MeasurementInputRequirements.None)
+        return false;
+
+      var (required, command) = options;
+      var range = values[6] as VoltageRange;
+      return !Missing(required, MeasurementInputRequirements.FirstPoint, values[0]) &&
+             !Missing(required, MeasurementInputRequirements.LastPoint, values[1]) &&
+             (!required.HasFlag(MeasurementInputRequirements.Electrical) ||
+               ElectricalRangeHintConverter.IsNumeric(values[2] as string)) &&
+             (command is not { } mode ||
+               (ElectricalRangeHintConverter.IsValid(mode, values[2] as string) &&
+                ModeParameterRangeHintConverter.IsDeviceVoltageValid(mode, range, values[2] as string))) &&
+             (!required.HasFlag(MeasurementInputRequirements.Time) ||
+               MetrologyTimeLimits.TryParseExecution(values[3] as string, out _)) &&
+             (!required.HasFlag(MeasurementInputRequirements.Voltage) ||
+               ModeParameterRangeHintConverter.IsIntegerVoltageValid(range, values[4] as string)) &&
+             (!required.HasFlag(MeasurementInputRequirements.RampTime) ||
+               MetrologyTimeLimits.TryParseRamp(values[5] as string, out _));
+    }
+
+    private static bool Missing(MeasurementInputRequirements required, MeasurementInputRequirements field, object value) =>
+      required.HasFlag(field) && (value is not string text || string.IsNullOrWhiteSpace(text));
+
+
+    /// <inheritdoc />
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture) =>
+      throw new NotSupportedException();
+  }
+
+  /// <summary>
+  /// Преобразует результат проверки введённого значения в локализованную подсказку.
+  /// </summary>
+  public sealed class ElectricalRangeHintConverter : System.Windows.Data.IMultiValueConverter
+  {
+    /// <summary>Проверяет число в том же формате, который использует исполнитель.</summary>
+    internal static bool IsNumeric(string? text) =>
+      double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value);
+
+    internal static bool IsValid(MeasurementTypeCommand command, string? text) =>
+      double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
+      MeasurementErrorDefaults.IsInConfiguredRange(command, value);
+
+    /// <inheritdoc />
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+      if (values.Length < 5 || values[3] is not true || values[1] is not string template)
+        return string.Empty;
+
+      if (values[0] is not MeasurementTypeCommand command)
+        return values.Length > 8 && !IsNumeric(values[4] as string)
+          ? values[8] as string ?? string.Empty
+          : string.Empty;
+
+      if (IsValid(command, values[4] as string))
+      {
+        var range = values.Length > 7 ? values[5] as VoltageRange : null;
+        if (range == null || ModeParameterRangeHintConverter.IsDeviceVoltageValid(command, range, values[4] as string))
+          return string.Empty;
+
+        var voltageTemplate = values[range.Exceptions.Any(range.IsAllowed) ? 7 : 6] as string;
+        return voltageTemplate == null ? string.Empty :
+          ModeParameterRangeHintConverter.FormatVoltageRange(range, voltageTemplate, culture);
+      }
+
+      var ranges = MeasurementErrorDefaults.GetDefaultsFor(command)?.Ranges;
+      if (ranges is null || ranges.Count == 0)
+      {
+        return string.Empty;
+      }
+
+      var displayRanges = string.Join("; ", ranges.Select(range =>
+        range.MaxValue is double max
+          ? $"{range.MinValue.ToString("G", culture)}\u2013{max.ToString("G", culture)}"
+          : $"\u2265 {range.MinValue.ToString("G", culture)}"));
+      var unit = (values[2] as string)?.Trim().TrimStart(',').Trim();
+      return string.Format(culture, template, displayRanges, unit).TrimEnd();
+    }
+
+    /// <inheritdoc />
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+      throw new NotSupportedException();
+  }
+
+  /// <summary>
   /// Логика взаимодействия для InputField.xaml.
   /// </summary>
   public partial class InputField : UserControl, IInputFieldAccessor, IInputHighlightService
   {
+    /// <summary>
+    /// Идентифицирует свойство заполненности обязательных полей режима измерения.
+    /// </summary>
+    public static readonly DependencyProperty HasCompleteMeasurementInputProperty =
+      DependencyProperty.Register(nameof(HasCompleteMeasurementInput), typeof(bool), typeof(InputField), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Получает или задаёт признак того, что обязательные поля режима содержат непустой текст.
+    /// </summary>
+    public bool HasCompleteMeasurementInput
+    {
+      get => (bool)GetValue(HasCompleteMeasurementInputProperty);
+      set => SetValue(HasCompleteMeasurementInputProperty, value);
+    }
+
+    /// <summary>
+    /// Идентифицирует набор обязательных полей текущего режима.
+    /// </summary>
+    public static readonly DependencyProperty RequiredMeasurementFieldsProperty =
+      DependencyProperty.Register(nameof(RequiredMeasurementFields), typeof(MeasurementInputRequirements), typeof(InputField),
+        new PropertyMetadata(MeasurementInputRequirements.None, OnRequiredMeasurementFieldsChanged));
+
+    /// <summary>
+    /// Получает или задаёт набор полей, обязательных для запуска измерения.
+    /// </summary>
+    public MeasurementInputRequirements RequiredMeasurementFields
+    {
+      get => (MeasurementInputRequirements)GetValue(RequiredMeasurementFieldsProperty);
+      set => SetValue(RequiredMeasurementFieldsProperty, value);
+    }
+
+    /// <summary>
+    /// Переподключает проверку при изменении набора обязательных полей.
+    /// </summary>
+    private static void OnRequiredMeasurementFieldsChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+      var input = (InputField)target;
+      if (input.FirstPointTextBox != null)
+      {
+        input.BindMeasurementInputCompleteness();
+        input.RefreshVoltageRange();
+      }
+    }
+
+    /// <summary>Задаёт необязательную проверку электрического параметра по диапазонам команды.</summary>
+    public static readonly DependencyProperty ElectricalRangeCommandProperty =
+      DependencyProperty.Register(nameof(ElectricalRangeCommand), typeof(MeasurementTypeCommand?), typeof(InputField),
+        new PropertyMetadata(null, OnRequiredMeasurementFieldsChanged));
+
+    /// <summary>Получает или задаёт команду, чьи диапазоны проверяются перед запуском.</summary>
+    public MeasurementTypeCommand? ElectricalRangeCommand
+    {
+      get => (MeasurementTypeCommand?)GetValue(ElectricalRangeCommandProperty);
+      set => SetValue(ElectricalRangeCommandProperty, value);
+    }
+
+    /// <summary>Проверяет текущее значение, не полагаясь на состояние привязки кнопки.</summary>
+    internal bool HasValidElectricalRange() =>
+      ElectricalRangeCommand is not { } command ||
+      (ElectricalRangeHintConverter.IsValid(command, ElectricalParameter) &&
+       ModeParameterRangeHintConverter.IsDeviceVoltageValid(command, ConfiguredVoltageRange, ElectricalParameter));
+
+    public static readonly DependencyProperty VoltageRangeCommandProperty =
+      DependencyProperty.Register(nameof(VoltageRangeCommand), typeof(MeasurementTypeCommand?), typeof(InputField),
+        new PropertyMetadata(null, (sender, _) => ((InputField)sender).RefreshVoltageRange()));
+
+    public MeasurementTypeCommand? VoltageRangeCommand
+    {
+      get => (MeasurementTypeCommand?)GetValue(VoltageRangeCommandProperty);
+      set => SetValue(VoltageRangeCommandProperty, value);
+    }
+
+    private static readonly DependencyPropertyKey ConfiguredVoltageRangePropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(ConfiguredVoltageRange), typeof(VoltageRange), typeof(InputField),
+        new PropertyMetadata(null));
+
+    public static readonly DependencyProperty ConfiguredVoltageRangeProperty =
+      ConfiguredVoltageRangePropertyKey.DependencyProperty;
+
+    public VoltageRange? ConfiguredVoltageRange => (VoltageRange?)GetValue(ConfiguredVoltageRangeProperty);
+
+    private static readonly DependencyProperty VoltageRangePointProperty =
+      DependencyProperty.Register("VoltageRangePoint", typeof(string), typeof(InputField),
+        new PropertyMetadata(null, (sender, _) => ((InputField)sender).RefreshVoltageRange()));
+
+    private (int Chassis, MeasurementTypeCommand Command)? _voltageRangeRequest;
+    private int _voltageRangeVersion;
+
+    private async void RefreshVoltageRange()
+    {
+      var command = VoltageRangeCommand ?? ElectricalRangeCommand;
+      (int Chassis, MeasurementTypeCommand Command)? request = null;
+      if (IsLoaded && command is MeasurementTypeCommand.SI or MeasurementTypeCommand.PI_ACW or MeasurementTypeCommand.PI_DCW &&
+          PointModel.ParsePointString(FirstPoint) is { DeviceNumber: > 0 } point)
+        request = (point.DeviceNumber, command.Value);
+
+      if (request == _voltageRangeRequest)
+        return;
+
+      _voltageRangeRequest = request;
+      var version = ++_voltageRangeVersion;
+      SetValue(ConfiguredVoltageRangePropertyKey, null);
+      if (request is not { } target)
+        return;
+
+      try
+      {
+        var testers = await BreakdownTesters.GetDevicesByNumberChassisAsync(target.Chassis);
+        if (version != _voltageRangeVersion)
+          return;
+
+        var tester = testers.FirstOrDefault();
+        var range = target.Command switch
+        {
+          MeasurementTypeCommand.SI => tester?.IrManger.VoltageRange,
+          MeasurementTypeCommand.PI_ACW => tester?.AcwManger.VoltageRange,
+          MeasurementTypeCommand.PI_DCW => tester?.DcwManger.VoltageRange,
+          _ => null,
+        };
+        SetValue(ConfiguredVoltageRangePropertyKey, range?.Clone());
+      }
+      catch (Exception ex)
+      {
+        // A missing configuration must not substitute limits for a different device.
+        System.Diagnostics.Debug.WriteLine(ex);
+      }
+    }
+
     #region Свойства отображения элементов.
+
+    public static readonly DependencyProperty UseModeParameterCardProperty =
+      DependencyProperty.Register(nameof(UseModeParameterCard), typeof(bool), typeof(InputField), new PropertyMetadata(false));
+
+    public bool UseModeParameterCard
+    {
+      get => (bool)GetValue(UseModeParameterCardProperty);
+      set => SetValue(UseModeParameterCardProperty, value);
+    }
+
+    public static readonly DependencyProperty UseMeasurementPointCardsProperty =
+      DependencyProperty.Register(nameof(UseMeasurementPointCards), typeof(bool), typeof(InputField), new PropertyMetadata(false));
+
+    public bool UseMeasurementPointCards
+    {
+      get => (bool)GetValue(UseMeasurementPointCardsProperty);
+      set => SetValue(UseMeasurementPointCardsProperty, value);
+    }
 
     /// <summary>
     /// Свойство зависимости, определяющее, отображается ли поле времени.
@@ -177,6 +420,18 @@ namespace Ask.UI.Components.InputField
     /// </summary>
     public BusPoint ActiveBus => BusSelector.SelectedBus;
 
+    private void BusSegment_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is RadioButton { Tag: BusPoint bus } && !BusSelector.IsExecuting)
+        BusSelector.SetCurrentValue(Controls.BusInput.SelectedBusProperty, bus);
+    }
+
+    private void BusGroupSegment_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is RadioButton { Tag: SwitchingBusNew busGroup } && !BusGroupSelector.IsExecuting)
+        BusGroupSelector.SetCurrentValue(Controls.BusInput.SelectedBusGroupProperty, busGroup);
+    }
+
     /// <summary>
     /// Активная группа шин (AB1..AB4).
     /// </summary>
@@ -190,11 +445,52 @@ namespace Ask.UI.Components.InputField
     public InputField()
     {
       InitializeComponent();
+      BindMeasurementInputCompleteness();
 
-      Loaded += (sender, args) => SubscribeToValidationEvents();
+      SetBinding(VoltageRangePointProperty, new System.Windows.Data.Binding("Text") { Source = FirstPointTextBox });
+      Loaded += (sender, args) =>
+      {
+        SubscribeToValidationEvents();
+        RefreshVoltageRange();
+      };
       Unloaded += InputField_Unloaded;
 
       SetBaseData();
+    }
+
+    /// <summary>
+    /// Отслеживает заполненность обязательных полей после создания элементов формы.
+    /// </summary>
+    private void BindMeasurementInputCompleteness()
+    {
+      if (IsModuleInputMode)
+      {
+        var moduleBinding = new System.Windows.Data.MultiBinding
+        {
+          Mode = System.Windows.Data.BindingMode.OneWay,
+          Converter = new CrossTestInputConverter(),
+        };
+        foreach (var source in new[] { TestedNumberBox, TesterNumberBox, TestRangeBox })
+          moduleBinding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = source });
+        SetBinding(HasCompleteMeasurementInputProperty, moduleBinding);
+        return;
+      }
+
+      var binding = new System.Windows.Data.MultiBinding
+      {
+        Mode = System.Windows.Data.BindingMode.OneWay,
+        Converter = new RequiredMeasurementFieldsConverter(),
+        ConverterParameter = (RequiredMeasurementFields, ElectricalRangeCommand),
+      };
+
+      FrameworkElement[] fields =
+        [FirstPointTextBox, LastPointTextBox, ElectricalTextBox, TimeTextBox, VoltageTextBox, TimeRampTextBox];
+      foreach (var field in fields)
+        binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = field });
+
+      binding.Bindings.Add(new System.Windows.Data.Binding(nameof(ConfiguredVoltageRange)) { Source = this });
+
+      SetBinding(HasCompleteMeasurementInputProperty, binding);
     }
 
     private void SetBaseData()
@@ -271,6 +567,9 @@ namespace Ask.UI.Components.InputField
 
     private void InputField_Unloaded(object sender, RoutedEventArgs e)
     {
+      ++_voltageRangeVersion;
+      _voltageRangeRequest = null;
+      SetValue(ConfiguredVoltageRangePropertyKey, null);
       InputValidationEvents.OnInvalidFirstPoint -= HighlightFirstTextBox;
       InputValidationEvents.OnInvalidSecondPoint -= HighlightSecondTextBox;
       InputValidationEvents.OnInvalidElectricalParameter -= HighlightElectricalTextBox;
@@ -298,6 +597,7 @@ namespace Ask.UI.Components.InputField
       BusGroupSelector.IsExecuting = obj;
       TestedNumberBox.IsExecuting = obj;
       TesterNumberBox.IsExecuting = obj;
+      TestRangeBox.IsExecuting = obj;
     }
 
     /// <summary>
@@ -347,6 +647,8 @@ namespace Ask.UI.Components.InputField
       control.TestStepParametersGrid.Visibility = isModuleInput
           ? Visibility.Collapsed
           : Visibility.Visible;
+
+      control.BindMeasurementInputCompleteness();
     }
 
     /// <summary>
