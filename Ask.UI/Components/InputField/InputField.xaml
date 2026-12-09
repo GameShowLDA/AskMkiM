@@ -22,6 +22,7 @@
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
             <local:ElectricalRangeHintConverter x:Key="ElectricalRangeHint"/>
             <local:ModeParameterRangeHintConverter x:Key="ModeParameterRangeHint"/>
+            <local:CrossTestInputConverter x:Key="CrossTestInput"/>
 
             <Style x:Key="BusSegmentStyle" TargetType="RadioButton">
                 <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
@@ -65,60 +66,67 @@
             <RowDefinition Height="Auto"></RowDefinition>
         </Grid.RowDefinitions>
 
-        <Grid x:Name="TestInputGrid" Visibility="Collapsed">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"></RowDefinition>
-                <RowDefinition Height="Auto"></RowDefinition>
-                <RowDefinition Height="Auto"></RowDefinition>
-            </Grid.RowDefinitions>
-
-            <!--Проверяемый модуль-->
-            <dataControls:ModuleInput Grid.Row="0"
-                                      x:Name="TestedNumberBox"
-                                      Margin="5"
-                                      Header="Проверяемый модуль a.b"
-                                      ExecutionHeader="Проверяемый модуль"
-                                      Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"/>
-
-            <!--Проверяющий модуль-->
-            <dataControls:ModuleInput Grid.Row="1"
-                                      x:Name="TesterNumberBox"
-                                      Margin="5"
-                                      Header="Проверяющий модуль a.b"
-                                      ExecutionHeader="Проверяющий модуль"
-                                      Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}"
-                                      IsNumberInputEnabled="False"/>
-
-            <!--Диапазон проверки-->
-            <Border  Margin="5" Grid.Row="2" Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}" CornerRadius="10">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition/>
-                        <RowDefinition/>
-                    </Grid.RowDefinitions>
-
-                    <TextBlock Name="headerTestRange" 
-                               FontFamily="{DynamicResource WinstonMedium}"
-                               TextWrapping="Wrap" 
-                               TextTrimming="None" 
-                               Text="Диапазон проверки" 
-                               FontSize="18" 
-                               Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"  
-                               Margin="0,5" 
-                               VerticalAlignment="Center" 
-                               HorizontalAlignment="Center" Padding="5"/>
-                    <inputControls:TextBoxPlaceholder Grid.Row="1" 
-                               FontFamily="{DynamicResource WinstonLight}" 
-                               x:Name="TestRangeBox" 
-                               Placeholder="{Binding Source={StaticResource LS_Input_Placeholder}, Path=Value}" 
-                               Height="40" 
-                               AllowRange="True"
-                               Background="{DynamicResource TestsInputBackgroundInputPanelBrush}"/>
-
-                </Grid>
-            </Border>
-
-        </Grid>
+        <Border x:Name="TestInputGrid" Visibility="Collapsed" Margin="0,5"
+                CornerRadius="10" BorderThickness="1"
+                Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+                BorderBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}">
+            <StackPanel>
+                <Border Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                        CornerRadius="9,9,0,0" Padding="16,9,12,9">
+                    <StackPanel Orientation="Horizontal">
+                        <icons:SettingsGearIcon Size="22" Margin="0,0,9,0"
+                                                Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                        <TextBlock Text="{Binding Source={StaticResource LS_Input_Cross_Title}, Path=Value}"
+                                   FontSize="17" VerticalAlignment="Center"
+                                   FontFamily="{DynamicResource WinstonMedium}"
+                                   Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                    </StackPanel>
+                </Border>
+                <dataControls:ModuleInput x:Name="TestedNumberBox" Margin="5,4"
+                                          Header="{Binding Source={StaticResource LS_Input_Cross_Tested}, Path=Value}"
+                                          ExecutionHeader="{Binding Source={StaticResource LS_Input_Cross_Tested}, Path=Value}"
+                                          Placeholder="{Binding Source={StaticResource LS_Input_Cross_ModuleExample}, Path=Value}"
+                                          IsNumberInputEnabled="True">
+                    <dataControls:ModuleInput.WarningText>
+                        <MultiBinding Converter="{StaticResource CrossTestInput}">
+                            <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                            <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                            <Binding ElementName="TesterNumberBox" Path="Text"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_ModuleFormat}" Path="Value"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_Duplicate}" Path="Value"/>
+                        </MultiBinding>
+                    </dataControls:ModuleInput.WarningText>
+                </dataControls:ModuleInput>
+                <dataControls:ModuleInput x:Name="TesterNumberBox" Margin="5,4"
+                                          Header="{Binding Source={StaticResource LS_Input_Cross_Tester}, Path=Value}"
+                                          ExecutionHeader="{Binding Source={StaticResource LS_Input_Cross_Tester}, Path=Value}"
+                                          Placeholder="{Binding Source={StaticResource LS_Input_Cross_ModuleExample}, Path=Value}"
+                                          IsNumberInputEnabled="True">
+                    <dataControls:ModuleInput.WarningText>
+                        <MultiBinding Converter="{StaticResource CrossTestInput}">
+                            <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                            <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                            <Binding ElementName="TestedNumberBox" Path="Text"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_ModuleFormat}" Path="Value"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_Duplicate}" Path="Value"/>
+                        </MultiBinding>
+                    </dataControls:ModuleInput.WarningText>
+                </dataControls:ModuleInput>
+                <dataControls:ModuleInput x:Name="TestRangeBox" Margin="5,4"
+                                          Header="{Binding Source={StaticResource LS_Input_Cross_Points}, Path=Value}"
+                                          ExecutionHeader="{Binding Source={StaticResource LS_Input_Cross_Points}, Path=Value}"
+                                          Placeholder="{Binding Source={StaticResource LS_Input_Cross_RangeExample}, Path=Value}"
+                                          IsNumberInputEnabled="False">
+                    <dataControls:ModuleInput.WarningText>
+                        <MultiBinding Converter="{StaticResource CrossTestInput}">
+                            <Binding RelativeSource="{RelativeSource Self}" Path="HasLeftValueEditor"/>
+                            <Binding RelativeSource="{RelativeSource Self}" Path="Text"/>
+                            <Binding Source="{StaticResource LS_Input_Cross_RangeFormat}" Path="Value"/>
+                        </MultiBinding>
+                    </dataControls:ModuleInput.WarningText>
+                </dataControls:ModuleInput>
+            </StackPanel>
+        </Border>
 
         <Grid x:Name="TestStepParametersGrid" Grid.Row="1">
             <Grid.RowDefinitions>

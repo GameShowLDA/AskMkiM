@@ -796,4 +796,13 @@
   <data name="input.voltage.range.exceptions" xml:space="preserve"><value>Allowed: {0}–{1} V, step {2} V; also {3} V</value></data>
   <data name="input.timeramp.placeholder" xml:space="preserve"><value>from 0.1 to 10 sec</value></data>
   <data name="input.electrical.number" xml:space="preserve"><value>Enter a numeric value</value></data>
+  <data name="input.cross.title" xml:space="preserve"><value>Test parameters</value></data>
+  <data name="input.cross.tested" xml:space="preserve"><value>Module under test</value></data>
+  <data name="input.cross.tester" xml:space="preserve"><value>Test module</value></data>
+  <data name="input.cross.points" xml:space="preserve"><value>Points to test</value></data>
+  <data name="input.cross.module.example" xml:space="preserve"><value>e.g. 1.6</value></data>
+  <data name="input.cross.range.example" xml:space="preserve"><value>e.g. 1,3-7,12</value></data>
+  <data name="input.cross.module.format" xml:space="preserve"><value>Enter two positive numbers separated by a dot: chassis.module, e.g. 1.6.</value></data>
+  <data name="input.cross.range.format" xml:space="preserve"><value>Points 1–350, separated by commas. Use a hyphen for ascending ranges, e.g. 1,3-7,12.</value></data>
+  <data name="input.cross.duplicate" xml:space="preserve"><value>Choose two different modules.</value></data>
 </root>

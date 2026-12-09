@@ -457,6 +457,19 @@ namespace Ask.UI.Components.InputField
     /// </summary>
     private void BindMeasurementInputCompleteness()
     {
+      if (IsModuleInputMode)
+      {
+        var moduleBinding = new System.Windows.Data.MultiBinding
+        {
+          Mode = System.Windows.Data.BindingMode.OneWay,
+          Converter = new CrossTestInputConverter(),
+        };
+        foreach (var source in new[] { TestedNumberBox, TesterNumberBox, TestRangeBox })
+          moduleBinding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = source });
+        SetBinding(HasCompleteMeasurementInputProperty, moduleBinding);
+        return;
+      }
+
       var binding = new System.Windows.Data.MultiBinding
       {
         Mode = System.Windows.Data.BindingMode.OneWay,
@@ -578,6 +591,7 @@ namespace Ask.UI.Components.InputField
       BusGroupSelector.IsExecuting = obj;
       TestedNumberBox.IsExecuting = obj;
       TesterNumberBox.IsExecuting = obj;
+      TestRangeBox.IsExecuting = obj;
     }
 
     /// <summary>
@@ -627,6 +641,8 @@ namespace Ask.UI.Components.InputField
       control.TestStepParametersGrid.Visibility = isModuleInput
           ? Visibility.Collapsed
           : Visibility.Visible;
+
+      control.BindMeasurementInputCompleteness();
     }
 
     /// <summary>

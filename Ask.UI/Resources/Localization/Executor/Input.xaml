@@ -42,4 +42,13 @@
 
     <LocalizeStrings:LocalizedString x:Key="Point_StartingPoint" Key="point.startingPoint" />
     <LocalizeStrings:LocalizedString x:Key="Point_FinalPoint" Key="point.finalPoint" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Title" Key="input.cross.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Tested" Key="input.cross.tested" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Tester" Key="input.cross.tester" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Points" Key="input.cross.points" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_ModuleExample" Key="input.cross.module.example" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_RangeExample" Key="input.cross.range.example" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_ModuleFormat" Key="input.cross.module.format" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_RangeFormat" Key="input.cross.range.format" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Duplicate" Key="input.cross.duplicate" />
 </ResourceDictionary>

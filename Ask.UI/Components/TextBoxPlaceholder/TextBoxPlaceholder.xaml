@@ -4,7 +4,7 @@
              xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression.blend/2008" 
-             mc:Ignorable="d"
+             mc:Ignorable="d" x:Name="PlaceholderRoot"
              xmlns:local="clr-namespace:Ask.UI.Components.TextBoxPlaceholder"
              d:DesignHeight="40" d:DesignWidth="250" MaxWidth="250">
 
@@ -101,20 +101,24 @@
                        Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
             </Border>
 
-            <Border Grid.Column="1" MinWidth="52" CornerRadius="0,9,9,0" IsHitTestVisible="False"
+            <Border x:Name="InlineUnitSlot" Grid.Column="1" MinWidth="52" CornerRadius="0,9,9,0" IsHitTestVisible="False"
                     BorderThickness="1,0,0,0" BorderBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}"
                     Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding UseParameterFrame, RelativeSource={RelativeSource AncestorType=local:TextBoxPlaceholder}}" Value="True">
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding UseParameterFrame, ElementName=PlaceholderRoot}" Value="True"/>
+                                    <Condition Binding="{Binding Unit, ElementName=PlaceholderRoot, Converter={StaticResource InlineUnitConverter}, ConverterParameter=HasUnit}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
                                 <Setter Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
+                            </MultiDataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <TextBlock Text="{Binding Unit, RelativeSource={RelativeSource AncestorType=local:TextBoxPlaceholder}, Converter={StaticResource InlineUnitConverter}}"
+                <TextBlock Text="{Binding Unit, ElementName=PlaceholderRoot, Converter={StaticResource InlineUnitConverter}}"
                            FontSize="16" FontWeight="SemiBold" Padding="6,0"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>

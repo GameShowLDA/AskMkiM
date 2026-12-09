@@ -25,7 +25,13 @@ namespace Ask.UI.Components.TextBoxPlaceholder
   internal sealed class InlineUnitConverter : IValueConverter
   {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-      => value is string unit ? unit.Trim().TrimStart(',').TrimStart() : string.Empty;
+    {
+      var unit = (value as string)?.Trim().TrimStart(',').TrimStart() ?? string.Empty;
+      if (parameter is "HasUnit")
+        return unit.Length != 0;
+
+      return unit;
+    }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
       => Binding.DoNothing;
