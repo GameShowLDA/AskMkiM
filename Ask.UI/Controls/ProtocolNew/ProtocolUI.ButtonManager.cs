@@ -331,18 +331,8 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <summary>
     /// Завершает выполнение по команде горячей клавиши.
     /// </summary>
-    private void ExitFromHotkey()
-    {
-      Application.Current.Dispatcher.Invoke(() =>
-      {
-        if (Ask.UI.Infrastructure.UI.Overlay.Drawer.Runtime.DrawerHostService.Instance.ShouldBlockGlobalInput)
-        {
-          return;
-        }
-
-        ExitButton_PreviewMouseDown(StopButtonElement, CreateMouseArgs());
-      });
-    }
+    private void ExitFromHotkey() =>
+      ExitButton_PreviewMouseDown(StopButtonElement, CreateMouseArgs());
 
     /// <summary>
     /// Повторяет выполнение по команде горячей клавиши.
@@ -455,6 +445,12 @@ namespace Ask.UI.Controls.ProtocolNew
       {
         button.PreviewMouseDown += (sender, args) =>
         {
+          if (ReferenceEquals(button, StopButtonTop) || ReferenceEquals(button, StopButton))
+          {
+            if (args.ChangedButton == MouseButton.Left && args.Timestamp != 0 && ActionExecutor.IsActive && !ActionExecutor.IsStopping)
+              LogInput($"[StopTiming] Stop mouse-down reached UI after {unchecked(Environment.TickCount - args.Timestamp)} ms.");
+          }
+
           if (!UseMetrologyExecutionButtonStyle)
           {
             execute(sender, args);
@@ -482,11 +478,11 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <summary>
     /// Показывает верхние кнопки метрологии во время активной проверки и возвращает панель ввода после неё.
     /// </summary>
-    private void UpdateMetrologyPanelForExecution()
+    private void UpdateInputPanelForExecution()
     {
       Dispatcher.Invoke(() =>
       {
-        if (IsMetrologyPanel && IsTopMenuVisible != ActionExecutor.IsActive)
+        if (AutoHideInputPanelDuringExecution && IsTopMenuVisible != ActionExecutor.IsActive)
         {
           SetCurrentValue(IsTopMenuVisibleProperty, ActionExecutor.IsActive);
         }
@@ -498,7 +494,8 @@ namespace Ask.UI.Controls.ProtocolNew
     /// </summary>
     public void ShowOnlyStartButton()
     {
-      UpdateMetrologyPanelForExecution();
+      StoppingNotice.Visibility = Visibility.Collapsed;
+      UpdateInputPanelForExecution();
       _buttonController.Apply(ProtocolButtonState.Ready);
     }
 
@@ -508,7 +505,7 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <param name="stepMode">Режим по шагам.</param>
     public void ShowOnlyStopAndFinishButtons()
     {
-      UpdateMetrologyPanelForExecution();
+      UpdateInputPanelForExecution();
       _buttonController.Apply(ProtocolButtonState.Running, ActionExecutor.StepMode);
     }
 
@@ -518,7 +515,7 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <param name="stepMode">Режим по шагам.</param>
     public void ShowOnlyStopAndFinishButtons(bool stepMode)
     {
-      UpdateMetrologyPanelForExecution();
+      UpdateInputPanelForExecution();
       _buttonController.Apply(ProtocolButtonState.Running, stepMode);
     }
 

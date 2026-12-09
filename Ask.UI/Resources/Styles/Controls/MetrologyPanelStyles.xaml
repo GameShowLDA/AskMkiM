@@ -8,6 +8,7 @@
         <Setter Property="InputPanelContentMargin" Value="10"/>
         <Setter Property="ShowExecutionModeBanner" Value="True"/>
         <Setter Property="UseMetrologyExecutionButtonStyle" Value="True"/>
+        <Setter Property="AutoHideInputPanelDuringExecution" Value="True"/>
         <Setter Property="CanStartWithCurrentInputs" Value="{Binding Path=ContentView.HasCompleteMeasurementInput, RelativeSource={RelativeSource Self}, FallbackValue=False}"/>
     </Style>
 

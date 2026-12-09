@@ -76,9 +76,10 @@ namespace Ask.Engine.Tests.SelfControl
         {
           case DeviceType.RelaySwitchModule when device is IRelaySwitchModule relay:
             var dbcChassinumbers = relay.NumberChassis;
-            var dbc = (await SwitchingDevices.GetDevicesByNumberChassisAsync(dbcChassinumbers)).FirstOrDefault();
+            var dbc = (await SwitchingDevices.GetDevicesByNumberChassisAsync(dbcChassinumbers, cancellationToken)).FirstOrDefault();
+            cancellationToken.ThrowIfCancellationRequested();
             await relay.SelfTestManager.StartSelfCheck(
-              _messageService.GetCancellationToken(),
+              cancellationToken,
               part,
               settings,
               _messageService,

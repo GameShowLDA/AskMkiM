@@ -159,6 +159,16 @@ namespace Ask.UI.Controls.ProtocolNew
       set => SetValue(CanStartWithCurrentInputsProperty, value);
     }
 
+    public static readonly DependencyProperty AutoHideInputPanelDuringExecutionProperty =
+      DependencyProperty.Register(nameof(AutoHideInputPanelDuringExecution), typeof(bool),
+        typeof(ProtocolUI), new PropertyMetadata(false));
+
+    public bool AutoHideInputPanelDuringExecution
+    {
+      get => (bool)GetValue(AutoHideInputPanelDuringExecutionProperty);
+      set => SetValue(AutoHideInputPanelDuringExecutionProperty, value);
+    }
+
     public static readonly DependencyProperty InputPanelMaxWidthProperty =
       DependencyProperty.Register(nameof(InputPanelMaxWidth), typeof(double), typeof(ProtocolUI), new PropertyMetadata(400d));
 
@@ -385,8 +395,12 @@ namespace Ask.UI.Controls.ProtocolNew
 
     private void OnGlobalKeyDown(object sender, KeyEventArgs e)
     {
-      if (e.Handled || !IsVisible || !IsEnabled || ActionExecutor.IsStopping
+      if (e.Handled || ActionExecutor.IsStopping
         || !Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.CanHandleInput(ActionExecutor)) return;
+
+      // The active run owns Esc even when its controls are hidden or disabled during a transition.
+      if ((!IsVisible || !IsEnabled) && !(e.Key == Key.Escape && ActionExecutor.IsActive)) return;
+
       _hotkeyController.HandleKeyDown(sender, e);
     }
 
@@ -400,10 +414,7 @@ namespace Ask.UI.Controls.ProtocolNew
     bool IProtocolHotkeyContext.CanContinue => ContinueButtonElement.Visibility == Visibility.Visible;
 
     /// <inheritdoc />
-    bool IProtocolHotkeyContext.CanExit =>
-      (StopButtonElement.Visibility == Visibility.Visible
-          || ContinueButtonElement.Visibility == Visibility.Visible
-          || PauseButtonElement.Visibility == Visibility.Visible);
+    bool IProtocolHotkeyContext.CanExit => ActionExecutor.IsActive && !ActionExecutor.IsStopping;
 
     /// <inheritdoc />
     bool IProtocolHotkeyContext.CanRepeat => RepeatButtonElement.Visibility == Visibility.Visible;
@@ -529,7 +540,7 @@ namespace Ask.UI.Controls.ProtocolNew
     /// </summary>
     private void ArrowButton_Click(object sender, RoutedEventArgs e)
     {
-      if (IsMetrologyPanel)
+      if (AutoHideInputPanelDuringExecution)
       {
         return;
       }

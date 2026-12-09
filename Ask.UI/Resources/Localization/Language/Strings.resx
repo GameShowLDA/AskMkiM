@@ -417,6 +417,9 @@
   <data name="protocol.mode.idle" xml:space="preserve">
     <value>Холостой режим (без оборудования)</value>
   </data>
+  <data name="protocol.status.stopping" xml:space="preserve">
+    <value>Останавливаем проверку…</value>
+  </data>
   <data name="protocol.button.stop" xml:space="preserve">
     <value>Пауза (P)</value>
   </data>

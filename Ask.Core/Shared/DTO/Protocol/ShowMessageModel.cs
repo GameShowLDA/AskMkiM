@@ -2,6 +2,7 @@
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Ask.Core.Shared.DTO.Protocol
 {
@@ -243,14 +244,22 @@ namespace Ask.Core.Shared.DTO.Protocol
 
       try
       {
-        if (System.Windows.Application.Current != null)
+        if (Application.Current is { } application)
         {
-          System.Windows.Application.Current.Dispatcher.Invoke(() =>
+          void ApplyThemeColors()
           {
-            HeaderColor = ((SolidColorBrush)Application.Current.Resources["TestsProtocolHeaderForeground"]).Color;
-            MessageColor = ((SolidColorBrush)Application.Current.Resources["TestsProtocolMessageForeground"]).Color;
-            TimeColor = ((SolidColorBrush)Application.Current.Resources["TestsProtocolTimeForeground"]).Color;
-          });
+            if (application.Resources["TestsProtocolHeaderForeground"] is SolidColorBrush header)
+              HeaderColor = header.Color;
+            if (application.Resources["TestsProtocolMessageForeground"] is SolidColorBrush message)
+              MessageColor = message.Color;
+            if (application.Resources["TestsProtocolTimeForeground"] is SolidColorBrush time)
+              TimeColor = time.Color;
+          }
+
+          if (application.Dispatcher.CheckAccess())
+            ApplyThemeColors();
+          else
+            application.Dispatcher.Invoke(ApplyThemeColors, DispatcherPriority.Background);
         }
       }
       catch (Exception)

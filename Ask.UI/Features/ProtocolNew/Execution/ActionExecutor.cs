@@ -309,13 +309,18 @@ namespace Ask.UI.Features.ProtocolNew.Execution
       }
 
       _completionStatus = ExecutionCompletionStatus.Interrupted;
+      var stopStarted = Stopwatch.GetTimestamp();
+      ProtocolSelfCheck.StoppingNotice.Visibility = System.Windows.Visibility.Visible;
       CancellationTokenSource?.Cancel();
       _pauseController.Cancel();
       StepControlManager.DisableStepMode();
       KeyboardManager.TriggerStep();
       _userActionTcs?.TrySetResult(UserAction.Abort);
+      LogInput($"[StopTiming] Cancellation signalled in {Stopwatch.GetElapsedTime(stopStarted).TotalMilliseconds:F1} ms.");
       await _executionFinished!.Task;
+      LogInput($"[StopTiming] Operation acknowledged cancellation after {Stopwatch.GetElapsedTime(stopStarted).TotalMilliseconds:F1} ms.");
       await FinalizeAsync(actionSettings);
+      LogInput($"[StopTiming] Stop completed, including finalization, in {Stopwatch.GetElapsedTime(stopStarted).TotalMilliseconds:F1} ms.");
     }
 
     /// <summary>

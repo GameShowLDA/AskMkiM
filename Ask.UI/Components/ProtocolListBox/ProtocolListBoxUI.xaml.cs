@@ -116,12 +116,18 @@ namespace Ask.UI.Components.ProtocolListBox
         for (int i = 0; i < e.NewItems.Count; i++)
           _visibleIndices[(ProtocolDisplayItem)e.NewItems[i]!] = e.NewStartingIndex + i;
       }
+      else if (!_visibleIndicesDirty && e.Action == NotifyCollectionChangedAction.Remove &&
+               e.OldItems != null && e.OldStartingIndex == DisplayItems.Count)
+      {
+        foreach (ProtocolDisplayItem item in e.OldItems)
+          _visibleIndices.Remove(item);
+      }
       else
       {
         _visibleIndicesDirty = true;
       }
 
-      RequestOverviewUpdate(diagnosticsChanged: true);
+      RequestOverviewUpdate();
     }
 
     private void ProtocolListBoxUI_Loaded(object sender, RoutedEventArgs e)
@@ -568,34 +574,42 @@ namespace Ask.UI.Components.ProtocolListBox
 
     public Task<int> RemoveLastLinesAsync(int count = 1)
     {
-      int removed = 0;
+      if (Dispatcher.CheckAccess())
+        return Task.FromResult(RemoveLastLines(count));
 
-      Application.Current.Dispatcher.Invoke(() =>
+      return Dispatcher.InvokeAsync(() => RemoveLastLines(count), DispatcherPriority.Background).Task;
+    }
+
+    private int RemoveLastLines(int count)
+    {
+      int linesToRemove = Math.Min(count, _historyMessages.Count);
+      if (linesToRemove <= 0)
+        return 0;
+
+      int remaining = _historyMessages.Count - linesToRemove;
+      for (int i = _historyMessages.Count - 1; i >= remaining; i--)
       {
-        int linesToRemove = Math.Min(count, _historyMessages.Count);
-        if (linesToRemove <= 0)
-        {
-          return;
-        }
+        var message = _historyMessages[i];
+        RemoveLastVisibleMessage(message);
+        if (_messageItems.TryGetValue(message, out var item) &&
+            ReferenceEquals(item.Message, message)) _itemGroups.Remove(item);
+        _messageItems.Remove(message);
+        _messageIndices.Remove(message);
+        if (ReferenceEquals(_activeErrorMessage, message)) _activeErrorMessage = null;
+      }
 
-        int removeStartIndex = _historyMessages.Count - linesToRemove;
-        var removedMessages = _historyMessages.GetRange(removeStartIndex, linesToRemove);
-        _historyMessages.RemoveRange(removeStartIndex, linesToRemove);
+      _historyMessages.RemoveRange(remaining, linesToRemove);
+      _lastMessageItem = remaining > 0 &&
+        _messageItems.TryGetValue(_historyMessages[^1], out var tailItem) ? tailItem : null;
 
-        for (int i = removedMessages.Count - 1; i >= 0; i--)
-        {
-          RemoveLastVisibleMessage(removedMessages[i]);
-          if (_messageItems.TryGetValue(removedMessages[i], out var removedItem) &&
-              ReferenceEquals(removedItem.Message, removedMessages[i])) _itemGroups.Remove(removedItem);
-          _messageItems.Remove(removedMessages[i]);
-        }
-        _lastMessageItem = _historyMessages.Count > 0 &&
-          _messageItems.TryGetValue(_historyMessages[^1], out var tailItem) ? tailItem : null;
-        RefreshErrorOverview();
-        removed = linesToRemove;
-      });
-
-      return Task.FromResult(removed);
+      // Tail changes leave all earlier line numbers intact; update only removed markers.
+      while (_overviewDiagnostics.Count > 0 && _overviewDiagnostics[^1].LineNumber > remaining)
+        _overviewDiagnostics.RemoveAt(_overviewDiagnostics.Count - 1);
+      while (_errorOverviewDiagnostics.Count > 0 && _errorOverviewDiagnostics[^1].LineNumber > remaining)
+        _errorOverviewDiagnostics.RemoveAt(_errorOverviewDiagnostics.Count - 1);
+      if (_errorOverviewIndex >= _errorOverviewDiagnostics.Count) _errorOverviewIndex = -1;
+      RequestOverviewUpdate();
+      return linesToRemove;
     }
 
     private void RemoveLastVisibleMessage(ShowMessageModel removedMessage)
@@ -706,7 +720,8 @@ namespace Ask.UI.Components.ProtocolListBox
         {
           RequestScrollToEnd();
         }
-      }, DispatcherPriority.DataBind);
+      // Protocol output must yield to pending keyboard and mouse input.
+      }, DispatcherPriority.Background);
     }
 
     private Task InvokeOnUiAsync(Action action, DispatcherPriority priority = DispatcherPriority.Normal)
