@@ -270,11 +270,11 @@
 
 		<Span multiline="true">
 			<Begin color="CommandNumber">(?i)^\s*\d+(?=\s+(?:ЦУ|СП)(?=\s|$))</Begin>
-			<End>(?i)(?=^\s*\d+\s+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ|ОК|СП|РМ|ЦУ|КЦ|УП|ГИ)(?=\s|$))</End>
+			<End>(?i)(?=^\s*\d+\s+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ|ОК|СП|РМ|ЦУ|КЦ|УП|БП|ГИ)(?=\s|$))</End>
 			<RuleSet>
 				<Span color="CommandText" multiline="true">
 					<Begin color="Mnemonic">(?i)\b(?:ЦУ(?:[ \t]+Д(?=[ \t]|$))?|СП)(?=\s|$)</Begin>
-					<End>(?i)(?=^\s*\d+\s+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ|ОК|СП|РМ|ЦУ|КЦ|УП|ГИ)(?=\s|$))</End>
+					<End>(?i)(?=^\s*\d+\s+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ|ОК|СП|РМ|ЦУ|КЦ|УП|БП|ГИ)(?=\s|$))</End>
 					<RuleSet>
 						<Rule color="ChainDelimiter">=</Rule>
 						<Span color="Comment" begin="\{" end="\}" multiline="true"/>
@@ -282,6 +282,19 @@
 						<Span color="Comment" begin="//" end="$"/>
 					</RuleSet>
 				</Span>
+			</RuleSet>
+		</Span>
+
+		<!-- БП: метка перехода выделяется тем же цветом, что и номер команды. -->
+		<Span multiline="true">
+			<Begin color="CommandNumber">(?i)^[ \t]*\d+(?=[ \t]+БП(?=[ \t]|$))</Begin>
+			<End>(?=^[ \t]*\d+[ \t]+[\p{L}_]+(?=[ \t]|$))</End>
+			<RuleSet>
+				<Span color="Comment" begin="\{" end="\}" multiline="true"/>
+				<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
+				<Span color="Comment" begin="//" end="$"/>
+				<Rule color="Mnemonic">(?i)\bБП(?=[ \t]|$)</Rule>
+				<Rule color="CommandNumber">\b\d+\b</Rule>
 			</RuleSet>
 		</Span>
 

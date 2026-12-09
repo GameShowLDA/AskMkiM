@@ -46,6 +46,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         return;
 
       CheckUpLabels(models);
+      CheckBpLabels(models);
 
       var rmModel = models.OfType<RmCommandModel>().FirstOrDefault();
       Dictionary<string, string> pointsMap = null;
@@ -563,6 +564,24 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
           continue;
         }
 
+      }
+    }
+
+    private static void CheckBpLabels(List<BaseCommandModel> models)
+    {
+      var jumps = models.OfType<BpCommandModel>().Where(jump => jump.Errors.Count == 0).ToList();
+      if (jumps.Count == 0)
+        return;
+
+      var labels = models.Where(model => model is not UnknownCommandModel)
+        .Select(model => model.CommandNumber).ToHashSet(StringComparer.Ordinal);
+      foreach (var jump in jumps)
+      {
+        if (!labels.Contains(jump.TargetLabel))
+        {
+          jump.Errors.Add(BpErrors.LabelNotFound(
+            jump.TargetLabel, jump.StartLineNumber, $"{jump.CommandNumber} {jump.Mnemonic}"));
+        }
       }
     }
   }

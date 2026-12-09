@@ -56,6 +56,7 @@
 		<!-- Номер команды -->
 		<Rule color="CommandNumber">^\s*\d+(?=\s+[\p{L}_]+(?:\s|$))</Rule>
 		<Rule color="CommandNumber">\^\d+</Rule>
+		<Rule color="CommandNumber">(?i)(?&lt;=^[ \t]*\d+[ \t]+БП[ \t]+(?:\d+[ \t]+)*)\d+\b</Rule>
 
 		<!--Мнемоника-->
 		<Rule color="Mnemonic">\bСИ\b</Rule>
@@ -68,6 +69,7 @@
 		<Rule color="Mnemonic">\bПИ\b</Rule>
 		<Rule color="Mnemonic">\bКЦ\b</Rule>
 		<Rule color="Mnemonic">\bУП\b</Rule>
+		<Rule color="Mnemonic">(?i)(?&lt;=^[ \t]*\d+[ \t]+)БП(?=[ \t]|$)</Rule>
 		<Rule color="Mnemonic">\bКС\b</Rule>
 		<Rule color="Mnemonic">\bИЕ\b</Rule>
 		<Rule color="Mnemonic">\bЭТ\b</Rule>
@@ -84,7 +86,7 @@
 		<Span color="Comment" begin="//" end="\n" />
 		<Span color="Comment" begin="/\*" end="\*/" multiline="true" />
 		<Span begin="^\s*Текст сообщения:\s*$"
-		      end="(?=^\s*Комментарии:|^\s*$|^\s*\d+\s+(?:СИ|ОК|СП|РМ|ЦУ|ПР|ПИ|КЦ|УП|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|ВШ|СК|ОС|ВИ)\b)"
+		      end="(?=^\s*Комментарии:|^\s*$|^\s*\d+\s+(?:СИ|ОК|СП|РМ|ЦУ|ПР|ПИ|КЦ|УП|БП|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|ВШ|СК|ОС|ВИ)\b)"
 		      multiline="true">
 			<RuleSet>
 				<Rule color="OkParam">^\t\t.*$</Rule>
