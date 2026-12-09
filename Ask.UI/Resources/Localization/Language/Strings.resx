@@ -340,7 +340,7 @@
     <value>Время выполнения в сек.</value>
   </data>
   <data name="input.time.placeholder" xml:space="preserve">
-    <value>от 1 до 999 сек.</value>
+    <value>от 1 до 60 сек.</value>
   </data>
   <data name="input.timeramp.title" xml:space="preserve">
     <value>Время нарастания в сек.</value>
@@ -792,4 +792,10 @@
   <data name="Settings_AutoLock_10" xml:space="preserve"><value>10 минут</value></data>
   <data name="menu.help.releaseNotes" xml:space="preserve"><value>Что нового</value></data>
   <data name="input.electrical.range" xml:space="preserve"><value>Допустимый диапазон: {0} {1}</value></data>
+  <data name="input.time.range" xml:space="preserve"><value>Допустимый диапазон: {0}–{1} с</value></data>
+  <data name="input.timeramp.range" xml:space="preserve"><value>Допустимый диапазон: {0}–{1} с</value></data>
+  <data name="input.voltage.integer" xml:space="preserve"><value>Введите целое напряжение в вольтах</value></data>
+  <data name="input.voltage.range" xml:space="preserve"><value>Допустимо: {0}–{1} В, шаг {2} В</value></data>
+  <data name="input.voltage.range.exceptions" xml:space="preserve"><value>Допустимо: {0}–{1} В, шаг {2} В; также {3} В</value></data>
+  <data name="input.timeramp.placeholder" xml:space="preserve"><value>от 0,1 до 10 сек.</value></data>
 </root>

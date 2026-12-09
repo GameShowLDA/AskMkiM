@@ -598,8 +598,7 @@ namespace Ask.Engine.Tests.Base
 
       var timeString = inputField.GetTime();
 
-      if (int.TryParse(timeString, out int result) &&
-          result is >= 1 and <= 60)
+      if (MetrologyTimeLimits.TryParseExecution(timeString, out int result))
       {
         return result;
       }
@@ -643,12 +642,7 @@ namespace Ask.Engine.Tests.Base
 
       var timeString = inputField.GetTimeRamp();
 
-      if (double.TryParse(
-            timeString.Replace(',', '.'),
-            NumberStyles.Float,
-            CultureInfo.InvariantCulture,
-            out double result) &&
-          result is >= 0.1 and <= 10)
+      if (MetrologyTimeLimits.TryParseRamp(timeString, out double result))
       {
         return result;
       }

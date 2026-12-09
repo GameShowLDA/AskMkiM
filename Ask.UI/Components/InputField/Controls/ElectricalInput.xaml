@@ -26,8 +26,8 @@
         </Border.Style>
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition/>
-                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <Grid.ColumnDefinitions>
@@ -135,6 +135,7 @@
 
             <inputControls:TextBoxPlaceholder
                                               x:Name="ValueTextBox"
+                                              IsKeyboardFocusWithinChanged="ValueTextBox_IsKeyboardFocusWithinChanged"
                                               FontFamily="{DynamicResource WinstonLight}"
                                               Placeholder="{Binding Placeholder, ElementName=Root}"
                                               Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
@@ -157,6 +158,36 @@
                     </Style>
                 </inputControls:TextBoxPlaceholder.Style>
             </inputControls:TextBoxPlaceholder>
+
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="5,0,8,6" IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=RangeWarningText}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding UseParameterRow, ElementName=Root}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Visibility, ElementName=ValueTextBox}" Value="Collapsed">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Visibility, ElementName=ValueTextBox}" Value="Hidden">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <icons:TiangleWarningIcon Size="14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                <TextBlock x:Name="RangeWarningText" Grid.Column="1" Margin="10,0,0,0"
+                           Text="{Binding WarningText, ElementName=Root}"
+                           TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

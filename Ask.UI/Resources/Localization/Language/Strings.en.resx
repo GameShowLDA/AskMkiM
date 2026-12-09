@@ -337,7 +337,7 @@
     <value>Execution time, sec</value>
   </data>
   <data name="input.time.placeholder" xml:space="preserve">
-    <value>from 1 to 999 sec</value>
+    <value>from 1 to 60 sec</value>
   </data>
   <data name="input.timeramp.title" xml:space="preserve">
     <value>Ramp time, sec</value>
@@ -789,4 +789,10 @@
   <data name="Settings_AutoLock_10" xml:space="preserve"><value>10 minutes</value></data>
   <data name="menu.help.releaseNotes" xml:space="preserve"><value>What's New</value></data>
   <data name="input.electrical.range" xml:space="preserve"><value>Allowed range: {0} {1}</value></data>
+  <data name="input.time.range" xml:space="preserve"><value>Allowed range: {0}–{1} s</value></data>
+  <data name="input.timeramp.range" xml:space="preserve"><value>Allowed range: {0}–{1} s</value></data>
+  <data name="input.voltage.integer" xml:space="preserve"><value>Enter a whole voltage in volts</value></data>
+  <data name="input.voltage.range" xml:space="preserve"><value>Allowed: {0}–{1} V, step {2} V</value></data>
+  <data name="input.voltage.range.exceptions" xml:space="preserve"><value>Allowed: {0}–{1} V, step {2} V; also {3} V</value></data>
+  <data name="input.timeramp.placeholder" xml:space="preserve"><value>from 0.1 to 10 sec</value></data>
 </root>

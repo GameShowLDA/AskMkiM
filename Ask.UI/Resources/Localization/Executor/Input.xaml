@@ -30,6 +30,12 @@
 
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Placeholder" Key="input.placeholder" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Placeholder_Time" Key="input.time.placeholder" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ExecutionRange" Key="input.time.range" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_RampRange" Key="input.timeramp.range" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_VoltageInteger" Key="input.voltage.integer" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_VoltageRange" Key="input.voltage.range" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_VoltageRangeExceptions" Key="input.voltage.range.exceptions" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Placeholder_Ramp" Key="input.timeramp.placeholder" />
     <LocalizeStrings:LocalizedString x:Key="LS_Unit_Seconds" Key="unit.seconds.suffix" />
     <LocalizeStrings:LocalizedString x:Key="LS_Unit_Volts" Key="unit.volts.suffix" />
 

@@ -1,4 +1,7 @@
 using Ask.Core.Services.UI;
+using VoltageRange = Ask.Core.Shared.DTO.Devices.Breakdown.VoltageRange;
+using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
+using Ask.DataBase.Engine.Static.Devices;
 using Ask.Core.Shared.DTO.Input;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
@@ -21,11 +24,30 @@ namespace Ask.UI.Components.InputField
   public sealed class RequiredMeasurementFieldsConverter : System.Windows.Data.IMultiValueConverter
   {
     /// <inheritdoc />
-    public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
-      values.Length > 0 &&
-      Array.TrueForAll(values, value => value is string text && !string.IsNullOrWhiteSpace(text)) &&
-      (parameter is not MeasurementTypeCommand command ||
-        ElectricalRangeHintConverter.IsValid(command, values[^1] as string));
+    public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+    {
+      if (parameter is not ValueTuple<MeasurementInputRequirements, MeasurementTypeCommand?> options ||
+          values.Length != 7 || options.Item1 == MeasurementInputRequirements.None)
+        return false;
+
+      var (required, command) = options;
+      var range = values[6] as VoltageRange;
+      return !Missing(required, MeasurementInputRequirements.FirstPoint, values[0]) &&
+             !Missing(required, MeasurementInputRequirements.LastPoint, values[1]) &&
+             !Missing(required, MeasurementInputRequirements.Electrical, values[2]) &&
+             (command is not { } mode ||
+               (ElectricalRangeHintConverter.IsValid(mode, values[2] as string) &&
+                ModeParameterRangeHintConverter.IsDeviceVoltageValid(mode, range, values[2] as string))) &&
+             (!required.HasFlag(MeasurementInputRequirements.Time) ||
+               MetrologyTimeLimits.TryParseExecution(values[3] as string, out _)) &&
+             (!required.HasFlag(MeasurementInputRequirements.Voltage) ||
+               ModeParameterRangeHintConverter.IsIntegerVoltageValid(range, values[4] as string)) &&
+             (!required.HasFlag(MeasurementInputRequirements.RampTime) ||
+               MetrologyTimeLimits.TryParseRamp(values[5] as string, out _));
+    }
+
+    private static bool Missing(MeasurementInputRequirements required, MeasurementInputRequirements field, object value) =>
+      required.HasFlag(field) && (value is not string text || string.IsNullOrWhiteSpace(text));
 
 
     /// <inheritdoc />
@@ -46,9 +68,19 @@ namespace Ask.UI.Components.InputField
     /// <inheritdoc />
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-      if (values.Length != 3 || values[0] is not MeasurementTypeCommand command || values[1] is not string template)
-      {
+      if (values.Length < 5 || values[3] is not true ||
+          values[0] is not MeasurementTypeCommand command || values[1] is not string template)
         return string.Empty;
+
+      if (IsValid(command, values[4] as string))
+      {
+        var range = values.Length > 7 ? values[5] as VoltageRange : null;
+        if (range == null || ModeParameterRangeHintConverter.IsDeviceVoltageValid(command, range, values[4] as string))
+          return string.Empty;
+
+        var voltageTemplate = values[range.Exceptions.Any(range.IsAllowed) ? 7 : 6] as string;
+        return voltageTemplate == null ? string.Empty :
+          ModeParameterRangeHintConverter.FormatVoltageRange(range, voltageTemplate, culture);
       }
 
       var ranges = MeasurementErrorDefaults.GetDefaultsFor(command)?.Ranges;
@@ -58,7 +90,9 @@ namespace Ask.UI.Components.InputField
       }
 
       var displayRanges = string.Join("; ", ranges.Select(range =>
-        $"{range.MinValue:G}–{(range.MaxValue is double max ? max.ToString("G", culture) : "∞")}"));
+        range.MaxValue is double max
+          ? $"{range.MinValue.ToString("G", culture)}\u2013{max.ToString("G", culture)}"
+          : $"\u2265 {range.MinValue.ToString("G", culture)}"));
       var unit = (values[2] as string)?.Trim().TrimStart(',').Trim();
       return string.Format(culture, template, displayRanges, unit).TrimEnd();
     }
@@ -113,6 +147,7 @@ namespace Ask.UI.Components.InputField
       if (input.FirstPointTextBox != null)
       {
         input.BindMeasurementInputCompleteness();
+        input.RefreshVoltageRange();
       }
     }
 
@@ -131,7 +166,64 @@ namespace Ask.UI.Components.InputField
     /// <summary>Проверяет текущее значение, не полагаясь на состояние привязки кнопки.</summary>
     internal bool HasValidElectricalRange() =>
       ElectricalRangeCommand is not { } command ||
-      ElectricalRangeHintConverter.IsValid(command, ElectricalParameter);
+      (ElectricalRangeHintConverter.IsValid(command, ElectricalParameter) &&
+       ModeParameterRangeHintConverter.IsDeviceVoltageValid(command, ConfiguredVoltageRange, ElectricalParameter));
+
+    private static readonly DependencyPropertyKey ConfiguredVoltageRangePropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(ConfiguredVoltageRange), typeof(VoltageRange), typeof(InputField),
+        new PropertyMetadata(null));
+
+    public static readonly DependencyProperty ConfiguredVoltageRangeProperty =
+      ConfiguredVoltageRangePropertyKey.DependencyProperty;
+
+    public VoltageRange? ConfiguredVoltageRange => (VoltageRange?)GetValue(ConfiguredVoltageRangeProperty);
+
+    private static readonly DependencyProperty VoltageRangePointProperty =
+      DependencyProperty.Register("VoltageRangePoint", typeof(string), typeof(InputField),
+        new PropertyMetadata(null, (sender, _) => ((InputField)sender).RefreshVoltageRange()));
+
+    private (int Chassis, MeasurementTypeCommand Command)? _voltageRangeRequest;
+    private int _voltageRangeVersion;
+
+    private async void RefreshVoltageRange()
+    {
+      var command = ElectricalRangeCommand;
+      (int Chassis, MeasurementTypeCommand Command)? request = null;
+      if (IsLoaded && command is MeasurementTypeCommand.SI or MeasurementTypeCommand.PI_ACW or MeasurementTypeCommand.PI_DCW &&
+          PointModel.ParsePointString(FirstPoint) is { DeviceNumber: > 0 } point)
+        request = (point.DeviceNumber, command.Value);
+
+      if (request == _voltageRangeRequest)
+        return;
+
+      _voltageRangeRequest = request;
+      var version = ++_voltageRangeVersion;
+      SetValue(ConfiguredVoltageRangePropertyKey, null);
+      if (request is not { } target)
+        return;
+
+      try
+      {
+        var testers = await BreakdownTesters.GetDevicesByNumberChassisAsync(target.Chassis);
+        if (version != _voltageRangeVersion)
+          return;
+
+        var tester = testers.FirstOrDefault();
+        var range = target.Command switch
+        {
+          MeasurementTypeCommand.SI => tester?.IrManger.VoltageRange,
+          MeasurementTypeCommand.PI_ACW => tester?.AcwManger.VoltageRange,
+          MeasurementTypeCommand.PI_DCW => tester?.DcwManger.VoltageRange,
+          _ => null,
+        };
+        SetValue(ConfiguredVoltageRangePropertyKey, range?.Clone());
+      }
+      catch (Exception ex)
+      {
+        // A missing configuration must not substitute limits for a different device.
+        System.Diagnostics.Debug.WriteLine(ex);
+      }
+    }
 
     #region Свойства отображения элементов.
 
@@ -325,7 +417,12 @@ namespace Ask.UI.Components.InputField
       InitializeComponent();
       BindMeasurementInputCompleteness();
 
-      Loaded += (sender, args) => SubscribeToValidationEvents();
+      SetBinding(VoltageRangePointProperty, new System.Windows.Data.Binding("Text") { Source = FirstPointTextBox });
+      Loaded += (sender, args) =>
+      {
+        SubscribeToValidationEvents();
+        RefreshVoltageRange();
+      };
       Unloaded += InputField_Unloaded;
 
       SetBaseData();
@@ -340,40 +437,15 @@ namespace Ask.UI.Components.InputField
       {
         Mode = System.Windows.Data.BindingMode.OneWay,
         Converter = new RequiredMeasurementFieldsConverter(),
-        ConverterParameter = ElectricalRangeCommand,
+        ConverterParameter = (RequiredMeasurementFields, ElectricalRangeCommand),
       };
 
-      var fields = new (MeasurementInputRequirements Requirement, FrameworkElement Element)[]
-      {
-        (MeasurementInputRequirements.FirstPoint, FirstPointTextBox),
-        (MeasurementInputRequirements.LastPoint, LastPointTextBox),
-        (MeasurementInputRequirements.Electrical, ElectricalTextBox),
-        (MeasurementInputRequirements.Time, TimeTextBox),
-        (MeasurementInputRequirements.Voltage, VoltageTextBox),
-        (MeasurementInputRequirements.RampTime, TimeRampTextBox),
-      };
+      FrameworkElement[] fields =
+        [FirstPointTextBox, LastPointTextBox, ElectricalTextBox, TimeTextBox, VoltageTextBox, TimeRampTextBox];
+      foreach (var field in fields)
+        binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = field });
 
-      var unresolved = RequiredMeasurementFields;
-      foreach (var (requirement, element) in fields)
-      {
-        if ((unresolved & requirement) != 0)
-        {
-          binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = element });
-          unresolved &= ~requirement;
-        }
-      }
-
-      if (unresolved != MeasurementInputRequirements.None || binding.Bindings.Count == 0)
-      {
-        System.Windows.Data.BindingOperations.ClearBinding(this, HasCompleteMeasurementInputProperty);
-        SetCurrentValue(HasCompleteMeasurementInputProperty, false);
-        return;
-      }
-
-      if (ElectricalRangeCommand.HasValue)
-      {
-        binding.Bindings.Add(new System.Windows.Data.Binding("Text") { Source = ElectricalTextBox });
-      }
+      binding.Bindings.Add(new System.Windows.Data.Binding(nameof(ConfiguredVoltageRange)) { Source = this });
 
       SetBinding(HasCompleteMeasurementInputProperty, binding);
     }
@@ -452,6 +524,9 @@ namespace Ask.UI.Components.InputField
 
     private void InputField_Unloaded(object sender, RoutedEventArgs e)
     {
+      ++_voltageRangeVersion;
+      _voltageRangeRequest = null;
+      SetValue(ConfiguredVoltageRangePropertyKey, null);
       InputValidationEvents.OnInvalidFirstPoint -= HighlightFirstTextBox;
       InputValidationEvents.OnInvalidSecondPoint -= HighlightSecondTextBox;
       InputValidationEvents.OnInvalidElectricalParameter -= HighlightElectricalTextBox;

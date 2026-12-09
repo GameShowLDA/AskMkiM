@@ -21,6 +21,24 @@ namespace Ask.UI.Components.InputField.Controls
       set => SetValue(UseParameterRowProperty, value);
     }
 
+    public static readonly DependencyProperty WarningTextProperty =
+      DependencyProperty.Register(nameof(WarningText), typeof(string), typeof(ElectricalInput),
+        new PropertyMetadata(string.Empty));
+
+    public string WarningText
+    {
+      get => (string)GetValue(WarningTextProperty);
+      set => SetValue(WarningTextProperty, value);
+    }
+
+    private static readonly DependencyPropertyKey HasLeftValueEditorPropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(HasLeftValueEditor), typeof(bool), typeof(ElectricalInput),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty HasLeftValueEditorProperty = HasLeftValueEditorPropertyKey.DependencyProperty;
+
+    public bool HasLeftValueEditor => (bool)GetValue(HasLeftValueEditorProperty);
+
     public static readonly DependencyProperty InlineHeaderProperty =
       DependencyProperty.Register(nameof(InlineHeader), typeof(string), typeof(ElectricalInput), new PropertyMetadata(string.Empty));
 
@@ -212,6 +230,9 @@ namespace Ask.UI.Components.InputField.Controls
         ? MetrologyValidationErrors.InvalidElectricalValue().Error
         : MetrologyValidationErrors.InvalidVoltage().Error;
     }
+
+    private void ValueTextBox_IsKeyboardFocusWithinChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+      SetValue(HasLeftValueEditorPropertyKey, e.NewValue is false);
 
     private void SetLocalizationBinding(DependencyProperty property, string resourceKey)
     {
