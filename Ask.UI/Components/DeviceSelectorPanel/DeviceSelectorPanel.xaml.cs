@@ -38,13 +38,23 @@ namespace Ask.UI.Components.DeviceSelectorPanel
     /// </summary>
     public ChoiceDevice PartDataControl;
 
-    private bool _isHasDevice = false;
+    private static readonly DependencyPropertyKey HasSelectedDevicePropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(HasSelectedDevice), typeof(bool),
+        typeof(DeviceSelectorPanel), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty HasSelectedDeviceProperty = HasSelectedDevicePropertyKey.DependencyProperty;
+
+    public bool HasSelectedDevice => (bool)GetValue(HasSelectedDeviceProperty);
 
     /// <summary>
     /// Инициализирует новый экземпляр <see cref="DeviceSelectorPanel"/>.
     /// Загружает все доступные устройства для выбора.
     /// </summary>
-    public DeviceSelectorPanel()
+    public DeviceSelectorPanel() : this(loadConfiguredDevices: true)
+    {
+    }
+
+    internal DeviceSelectorPanel(bool loadConfiguredDevices)
     {
       InitializeComponent();
       EventAggregator.Subscribe<SystemStateEvents.AdminRightsChanged>(e => ChangePartVisible(e));
@@ -53,7 +63,8 @@ namespace Ask.UI.Components.DeviceSelectorPanel
       SelectedDeviceInfoVisibility = Visibility.Visible;
       SelfControlPartSelectionVisibility = Visibility.Collapsed;
 
-      LoadAllSelectableDevices();
+      if (loadConfiguredDevices)
+        LoadAllSelectableDevices();
 
       PartDataControl = PartData;
     }
@@ -62,7 +73,7 @@ namespace Ask.UI.Components.DeviceSelectorPanel
     {
       Dispatcher.Invoke(() =>
       {
-        if (_isHasDevice)
+        if (HasSelectedDevice)
         {
           SelfControlPartSelectionVisibility = e.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -231,12 +242,11 @@ namespace Ask.UI.Components.DeviceSelectorPanel
         SetSelfControlEnum(enumType);
       }
 
-      _isHasDevice = true;
-
-      if (Ask.Core.Services.Config.AppSettings.AdminConfig.GetAdminRights())
-      {
-        SelfControlPartSelectionVisibility = Visibility.Visible;
-      }
+      var hasDevice = selectedDevice != null;
+      SetValue(HasSelectedDevicePropertyKey, hasDevice);
+      SelfControlPartSelectionVisibility = hasDevice && Ask.Core.Services.Config.AppSettings.AdminConfig.GetAdminRights()
+        ? Visibility.Visible
+        : Visibility.Collapsed;
     }
 
     /// <summary>

@@ -51,4 +51,11 @@
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_ModuleFormat" Key="input.cross.module.format" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_RangeFormat" Key="input.cross.range.format" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Duplicate" Key="input.cross.duplicate" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_Title" Key="input.moduleself.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_Device" Key="input.moduleself.device" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_Type" Key="input.moduleself.type" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_DevicePrompt" Key="input.moduleself.device.prompt" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_TypePrompt" Key="input.moduleself.type.prompt" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_SystemSelf_Scope" Key="input.systemself.scope" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_SystemSelf_Description" Key="input.systemself.description" />
 </ResourceDictionary>

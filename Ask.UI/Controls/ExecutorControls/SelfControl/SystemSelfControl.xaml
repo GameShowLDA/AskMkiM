@@ -3,12 +3,50 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
-             xmlns:local="clr-namespace:Ask.UI.Controls.ExecutorControls.SelfControl"
+             xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons"
              mc:Ignorable="d" 
              xmlns:Protocol="clr-namespace:Ask.UI.Controls.ProtocolNew"
              d:DesignHeight="450" d:DesignWidth="800">
     
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Header="Самоконтроль системы" Tag="selfTestHelp"/>
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
+    </UserControl.Resources>
+
+    <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}"
+                         Header="{Binding Source={StaticResource LS_Menu_Test_SelfControl_System}, Path=Value}"
+                         Tag="selfTestHelp" CanStartWithCurrentInputs="True">
+        <Protocol:ProtocolUI.ContentView>
+            <Border Width="472" Margin="0,5" CornerRadius="10" BorderThickness="1"
+                    Background="{DynamicResource TestsMainPanelBackgroundBrush}"
+                    BorderBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}">
+                <StackPanel>
+                    <Border CornerRadius="9,9,0,0" Padding="12,9,12,9" BorderThickness="4,0,0,0"
+                            Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+                            BorderBrush="{DynamicResource NotificationInfoIconBrush}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:SettingsGearIcon Size="22" Margin="0,0,9,0"
+                                                    Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                            <TextBlock Text="{Binding Source={StaticResource LS_Input_SystemSelf_Scope}, Path=Value}"
+                                       FontFamily="{DynamicResource WinstonMedium}" FontSize="20" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Grid Margin="16,12,16,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <icons:ChecklistIcon Size="18" Margin="0,3,12,0" VerticalAlignment="Top"
+                                             Foreground="{DynamicResource NotificationInfoIconBrush}"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Source={StaticResource LS_Input_SystemSelf_Description}, Path=Value}"
+                                   TextWrapping="Wrap" FontFamily="{DynamicResource WinstonMedium}" FontSize="18"
+                                   Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Protocol:ProtocolUI.ContentView>
+    </Protocol:ProtocolUI>
     
 </UserControl>
 
