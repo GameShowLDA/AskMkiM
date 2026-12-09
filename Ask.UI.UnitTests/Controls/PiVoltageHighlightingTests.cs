@@ -379,6 +379,59 @@ public sealed class PiVoltageHighlightingTests
     Assert.Equal("310", document.GetText(target.Offset, target.Length));
   }
 
+  [Theory]
+  [InlineData("Dark", "ЦУ")]
+  [InlineData("Light", "ЦУ")]
+  [InlineData("Dark", "СП")]
+  [InlineData("Light", "СП")]
+  public void SourceColorsOnlyPairedQuotationAndResumesCommandText(string theme, string mnemonic)
+  {
+    const string quoted = "\"не норма = ^40\"";
+    const string apostrophes = "'Блок \"ABC\"'";
+    var line = $"80 {mnemonic} При изменении {quoted} {apostrophes} проверить";
+    var colors = Colors(Load(theme, "PK"), line);
+
+    foreach (var token in new[] { quoted, apostrophes })
+      Assert.All(colors.Skip(line.IndexOf(token, StringComparison.Ordinal)).Take(token.Length),
+        color => Assert.Equal("Comment", color));
+
+    Assert.Equal("CommandText", colors[line.IndexOf("При", StringComparison.Ordinal)]);
+    Assert.Equal("CommandText", colors[^1]);
+    Assert.Equal("Mnemonic", colors[3]);
+  }
+
+  [Theory]
+  [InlineData("Dark")]
+  [InlineData("Light")]
+  public void SourceDoesNotCarryAnUnpairedQuoteOntoTheNextLine(string theme)
+  {
+    var doc = new TextDocument("80 ЦУ Кавычка \" без пары\n    Текст ' без пары\n125 БП 310");
+    using var highlighter = new DocumentHighlighter(doc, Load(theme, "PK"));
+
+    for (int i = 1; i <= 2; i++)
+      Assert.DoesNotContain(highlighter.HighlightLine(i).Sections, section => section.Color.Name == "Comment");
+
+    var jump = highlighter.HighlightLine(3).Sections;
+    Assert.Contains(jump, section => section.Color.Name == "Mnemonic");
+    Assert.DoesNotContain(jump, section => section.Color.Name == "CommandText");
+  }
+
+  [Theory]
+  [InlineData("Dark")]
+  [InlineData("Light")]
+  public void SourceColorsQuotedAnnotationsWithinPointChains(string theme)
+  {
+    const string line = "20 ПР *1-100 \"Цепь 1\" *101-200 'Блок \"ABC\". Цепь 2' *";
+    var colors = Colors(Load(theme, "PK"), line);
+
+    foreach (var token in new[] { "\"Цепь 1\"", "'Блок \"ABC\". Цепь 2'" })
+      Assert.All(colors.Skip(line.IndexOf(token, StringComparison.Ordinal)).Take(token.Length),
+        color => Assert.Equal("Comment", color));
+
+    foreach (var token in new[] { "1-100", "101-200" })
+      Assert.Equal("ChainPoint", colors[line.IndexOf(token, StringComparison.Ordinal)]);
+  }
+
   private static IHighlightingDefinition Load(string theme, string type)
   {
     var assembly = typeof(TextEditorUI).Assembly;

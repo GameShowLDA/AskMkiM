@@ -20,20 +20,27 @@
 		<Rule color="OkParam">(?i)(?&lt;=^[ \t]*)(?:\u041e\u041f\u041a|\u0418\u041a|\u0426\u0415\u0425|\u0417\u0410\u041a\u0410\u0417|\u041a\u0414|\u041f\u0420\u0418\u041c(?:\u0415\u0427(?:\u0410\u041d\u0418\u0415)?)?)\b</Rule>
 	</RuleSet>
 
+	<!-- ASK text annotations are paired on the same line. -->
+	<RuleSet name="QuotedAnnotations">
+		<Span color="Comment" begin="&quot;(?=[^&quot;]*&quot;)" end="&quot;" />
+		<Span color="Comment" begin="'(?=[^']*')" end="'" />
+	</RuleSet>
+
 	<RuleSet name="PkBase" ignoreCase="false">
+		<Import ruleSet="QuotedAnnotations"/>
 		<Rule color="ChainDelimiter">=</Rule>
 		<Rule color="CommandNumber">^\s*\d+(?=\s+[\p{L}_]+(?:\s|$))</Rule>
 		<Rule color="CommandNumber">\^\d+</Rule>
 
 		<!-- Chain delimiters and reference labels. -->
 		<Span multiline="true">
-			<Begin color="ChainDelimiter">(?&lt;=^\s*(?:\d+\s+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ)\b[^*{\r\n]*?)?)\*(?=\s*[\p{L}\p{N}^~&quot;])</Begin>
+			<Begin color="ChainDelimiter">(?&lt;=^\s*(?:\d+\s+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ)\b[^*{\r\n]*?)?)\*(?=\s*[\p{L}\p{N}^~&quot;'])</Begin>
 			<End color="ChainDelimiter">\*(?=\s*(?:$|\{|//|/\*))|(?=^\s*\d+\s+[\p{L}_]+\b)</End>
 			<RuleSet>
 				<Span begin="\{" end="\}" multiline="true"/>
 				<Span begin="/\*" end="\*/" multiline="true"/>
 				<Span begin="//" end="$"/>
-				<Span begin="&quot;" end="&quot;" />
+				<Import ruleSet="QuotedAnnotations"/>
 				<Rule color="CommandNumber">\^\d+</Rule>
 				<Rule color="ChainDelimiter">[#*=]</Rule>
 				<Rule color="ChainPoint">[\p{L}\p{N}_]+(?:[./:\-][\p{L}\p{N}_]+)*</Rule>
@@ -213,6 +220,7 @@
 				<Span color="Comment" begin="\{" end="\}" multiline="true"/>
 				<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
 				<Span color="Comment" begin="//" end="$"/>
+				<Import ruleSet="QuotedAnnotations"/>
 				<Rule color="Mnemonic">(?i)\b\u041e\u041a\b</Rule>
 				<Import ruleSet="OkFields"/>
 				<Rule color="ChainDelimiter">=</Rule>
@@ -220,6 +228,7 @@
 					<Begin color="ChainDelimiter">\*</Begin>
 					<End>(?=$|\{|//|/\*)</End>
 					<RuleSet>
+						<Import ruleSet="QuotedAnnotations"/>
 						<Rule color="ChainDelimiter">=</Rule>
 					</RuleSet>
 				</Span>
@@ -234,6 +243,7 @@
 				<Span begin="\{" end="\}" multiline="true"/>
 				<Span begin="/\*" end="\*/" multiline="true"/>
 				<Span begin="//" end="$"/>
+				<Import ruleSet="QuotedAnnotations"/>
 				<Rule color="Mnemonic">(?i)\bРМ\b</Rule>
 				<Rule color="ChainDelimiter">[#*=]</Rule>
 				<Rule color="RmObjectAddress">(?i)(?&lt;![^\s=*#])(?!(?:\u0427)[ \t]*=)(?:[\p{L}\p{N}_./:(),+\-]+|\[[\p{L}\p{N}_.,()+\- \t]+\])+(?=[ \t]*=)</Rule>
@@ -251,6 +261,7 @@
 					<Span color="Comment" begin="\{" end="\}" multiline="true"/>
 					<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
 					<Span color="Comment" begin="//" end="$"/>
+					<Import ruleSet="QuotedAnnotations"/>
 					<Rule color="ChainDelimiter">[#*=]</Rule>
 					<Rule color="Mnemonic">(?i)\bД\b</Rule>
 				</RuleSet>
@@ -280,6 +291,7 @@
 						<Span color="Comment" begin="\{" end="\}" multiline="true"/>
 						<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
 						<Span color="Comment" begin="//" end="$"/>
+						<Import ruleSet="QuotedAnnotations"/>
 					</RuleSet>
 				</Span>
 			</RuleSet>
@@ -293,6 +305,7 @@
 				<Span color="Comment" begin="\{" end="\}" multiline="true"/>
 				<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
 				<Span color="Comment" begin="//" end="$"/>
+				<Import ruleSet="QuotedAnnotations"/>
 				<Rule color="Mnemonic">(?i)\bБП(?=[ \t]|$)</Rule>
 				<Rule color="CommandNumber">\b\d+\b</Rule>
 			</RuleSet>
