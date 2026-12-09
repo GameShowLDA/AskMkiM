@@ -1,5 +1,6 @@
 ﻿using Ask.Core.Services.App;
 using Ask.Core.Services.Errors.Models;
+using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.EventCore.Events;
 using Ask.Core.Services.EventCore.Services;
 using Ask.Core.Services.UI;
@@ -290,7 +291,9 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
               this, command, _console, _textEditor, _opkFilePath);
             context.JumpToCommandNumber = targetLabel =>
             {
-              jumpToIndex = ResolveJumpIndex(targetLabel);
+              jumpToIndex = command is BpCommandModel bp
+                ? ResolveBpJumpIndex(bp)
+                : ResolveJumpIndex(targetLabel);
             };
 
             int executionErrorCount;
@@ -453,6 +456,9 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
           if (command.Errors.Count > 0)
             throw new InputValidationException(command.Errors[0]);
 
+          if (command is BpCommandModel bp)
+            ResolveBpJumpIndex(bp);
+
           if (command is RmCommandModel rm)
           {
             chassisNumbers = PointModel.ConvertToPointModels(rm.GetAllDestinationPoints())
@@ -604,6 +610,29 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         _pauseAfterCommandJump = false;
         return command;
       }
+    }
+
+    private int ResolveBpJumpIndex(BpCommandModel jump)
+    {
+      var label = jump.TargetLabel;
+      var command = $"{jump.CommandNumber} {jump.Mnemonic}";
+
+      if (string.IsNullOrEmpty(label) || !label.All(char.IsDigit))
+        throw new InputValidationException(BpErrors.InvalidLabel(label, jump.StartLineNumber, command));
+
+      if (string.Equals(label, jump.CommandNumber, StringComparison.Ordinal))
+        throw new InputValidationException(BpErrors.SelfReference(label, jump.StartLineNumber, command));
+
+      // Match labels exactly, as the translator does, rather than by their numeric value.
+      for (int index = 0; index < _commands.Count; index++)
+      {
+        var target = _commands[index];
+        if (target is not UnknownCommandModel &&
+            string.Equals(target.CommandNumber, label, StringComparison.Ordinal))
+          return index;
+      }
+
+      throw new InputValidationException(BpErrors.LabelNotFound(label, jump.StartLineNumber, command));
     }
 
     private int? ResolveJumpIndex(string targetLabel)
