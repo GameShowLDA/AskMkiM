@@ -6,6 +6,47 @@ namespace Ask.Engine.UnitTests.ControlCommandAnalyser.RmTranslation;
 
 public class ControlAddressTranslationEngineTests
 {
+  [Theory]
+  [InlineData("K6/1-2=1.6.[25,31]", "1.6.25,1.6.31")]
+  [InlineData("K6/1-2=1.6.[25, 31]", "1.6.25,1.6.31")]
+  [InlineData("K6/1-4=1.6.[31,25-29(2)]", "1.6.31,1.6.25,1.6.27,1.6.29")]
+  [InlineData("K6/1-4=1.[1,3].[5,10]", "1.1.5,1.1.10,1.3.5,1.3.10")]
+  [InlineData("K6/1-4=1.[1-3(2)].1-2", "1.1.1,1.1.2,1.3.1,1.3.2")]
+  [InlineData("K6/1-3=1.6.[25,31],1.7.10", "1.6.25,1.6.31,1.7.10")]
+  public void Translate_WithMachineEnumeration_ExpandsInWrittenOrder(string source, string expected)
+  {
+    var result = new ControlAddressTranslationEngine().Translate(source);
+
+    Assert.Empty(result.Diagnostics);
+    Assert.Equal(expected.Split(','), result.Entries.Select(entry => entry.MachineAddress.ToString()));
+    Assert.Equal(Enumerable.Range(1, expected.Split(',').Length).Select(number => $"K6/{number}"),
+      result.Entries.Select(entry => entry.ObjectAddress.Value));
+  }
+
+  [Theory]
+  [InlineData("1.6.[]")]
+  [InlineData("1.6.[25,,31]")]
+  [InlineData("1.6.[2 5,31]")]
+  [InlineData("1.6.[25,[31]]")]
+  [InlineData("1.6.[25,31")]
+  [InlineData("1.6.[25,bad]")]
+  public void Translate_WithMalformedMachineEnumeration_ReportsAnErrorWithoutMapping(string address)
+  {
+    var result = new ControlAddressTranslationEngine().Translate($"K6/1-2={address}");
+
+    Assert.Empty(result.Entries);
+    Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == RmDiagnosticCode.InvalidMachineAddress);
+  }
+
+  [Fact]
+  public void Translate_WithMismatchedMachineEnumeration_DoesNotMapWrongContacts()
+  {
+    var result = new ControlAddressTranslationEngine().Translate("K6/1-3=1.6.[25,31]");
+
+    Assert.Empty(result.Entries);
+    Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == RmDiagnosticCode.RangeLengthMismatch);
+  }
+
   [Fact]
   public void Translate_WithConnectorRange_MapsContactsAcrossBlocks()
   {
@@ -15,6 +56,51 @@ public class ControlAddressTranslationEngineTests
     Assert.Equal(6, result.Entries.Count);
     for (var i = 1; i <= 6; i++)
       AssertEntry(result.Entries[i - 1], $"К{i}/1", $"1.{i}.1");
+  }
+
+  [Fact(DisplayName = "Движок РМ: перечисление контактов в квадратных скобках разворачивается с общим префиксом")]
+  public void Translate_WithBracketedContactList_ExpandsEachContact()
+  {
+    var result = new ControlAddressTranslationEngine().Translate("s2/[A,B,C]=1.2.74-76");
+
+    AssertSuccess(result);
+    Assert.Equal(new[] { "s2/A", "s2/B", "s2/C" },
+      result.Entries.Select(entry => entry.ObjectAddress.Value).ToArray());
+    Assert.Equal(new[] { "1.2.74", "1.2.75", "1.2.76" },
+      result.Entries.Select(entry => entry.MachineAddress.ToString()).ToArray());
+  }
+
+  [Theory]
+  [InlineData("s1/[K,L  ] =1.1.87-88")]
+  [InlineData("s1/[ K, L\t] =1.1.87-88")]
+  [InlineData("s1/[K ,\tL]=1.1.[87, 88]")]
+  public void Translate_WithSpacedObjectEnumeration_KeepsContactOrder(string source)
+  {
+    var result = new ControlAddressTranslationEngine().Translate(source);
+    AssertSuccess(result);
+    Assert.Equal(2, result.Entries.Count);
+    AssertEntry(result.Entries[0], "s1/K", "1.1.87");
+    AssertEntry(result.Entries[1], "s1/L", "1.1.88");
+  }
+
+  [Fact]
+  public void Translate_WithSpacedNumericAndSynonymLists_DoesNotAbsorbNextMapping()
+  {
+    var result = new ControlAddressTranslationEngine().Translate(
+      "X1/[1, 2 ] == S1/[ A ,B\t] =1.1.1-2\tX2/1=1.1.3");
+    AssertSuccess(result);
+    Assert.Equal(3, result.Entries.Count);
+    AssertEntry(result.Entries[0], "X1/1", "1.1.1", "S1/A");
+    AssertEntry(result.Entries[1], "X1/2", "1.1.2", "S1/B");
+    AssertEntry(result.Entries[2], "X2/1", "1.1.3");
+  }
+
+  [Fact]
+  public void Translate_WithSpaceInsideContact_DoesNotSilentlyJoinIdentifiers()
+  {
+    var result = new ControlAddressTranslationEngine().Translate("s1/[K L,M]=1.1.87-88");
+    Assert.NotEmpty(result.Diagnostics);
+    Assert.Empty(result.Entries);
   }
 
   [Theory(DisplayName = "Движок РМ: одиночные примеры из документации разбираются без ошибок")]

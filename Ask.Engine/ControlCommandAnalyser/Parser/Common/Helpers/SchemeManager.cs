@@ -8,6 +8,7 @@ using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Chains;
+using Ask.Engine.ControlCommandAnalyser.Model.Interface;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using System.Text.RegularExpressions;
 using static Ask.LogLib.LoggerUtility;
@@ -27,6 +28,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     {
       string bodyNoWs = Regex.Replace(remainder ?? string.Empty, @"\s+", "");
       string parseBody = ExtractDeletionList(bodyNoWs, out var deletionExpr, out var fullPointsSource);
+      string keyS = AlgorithmKey.С.ToString();
+      model.PointsExpressionBeforeKeyS = model.AlgorithmKey.Contains(keyS)
+        || (model is PiCommandModel pi && pi.SiCommand?.AlgorithmKey.Contains(keyS) == true)
+        ? string.Empty
+        : null;
+
       var scheme = new SchemeModel(new List<GroupModel>());
       if (model is PiCommandModel == false && model is PrCommandModel == false && model is SiCommandModel == false)
       {
@@ -269,17 +276,24 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       fullPointsSource = body.Substring(firstStar, lastStar - firstStar + 1);
 
-      int deletionStart = body.IndexOf("~(", firstStar, StringComparison.Ordinal);
-      if (deletionStart < 0 || deletionStart > lastStar)
-        return body;
-
-      int deletionEnd = body.IndexOf(')', deletionStart + 2);
-      if (deletionEnd < 0 || deletionEnd > lastStar)
+      if (!TryFindDeletionList(body, firstStar, lastStar, out int deletionStart, out int deletionEnd))
         return body;
 
       deletionExpr = body.Substring(deletionStart + 2, deletionEnd - deletionStart - 2);
 
       return body.Remove(deletionStart, lastStar - deletionStart + 1);
+    }
+
+    private static bool TryFindDeletionList(
+      string body, int firstStar, int lastStar, out int start, out int end)
+    {
+      start = body.IndexOf("~(", firstStar, StringComparison.Ordinal);
+      end = -1;
+      if (start < 0 || start > lastStar)
+        return false;
+
+      end = body.IndexOf(')', start + 2);
+      return end >= 0 && end <= lastStar;
     }
 
     /// <summary>
@@ -313,9 +327,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       LogDebug($"Парсинг точек из общего блока: '{pointsBlob}'");
 
-      pointsBlob = ResolveReference(pointsBlob, model, CommandsModel.CommandModels, model.Errors);
+      var resolvedPoints = ResolveReferences(pointsBlob, model, CommandsModel.CommandModels, model.Errors);
+      if (resolvedPoints == null)
+        return null;
 
-      var (scheme, pointErrors) = PointParser.ParsePoints(pointsBlob, model, rmCommandModel);
+      var (scheme, pointErrors) = PointParser.ParsePoints(resolvedPoints, model, rmCommandModel);
 
       CheckPointsErrors(model, numberLine, pointErrors);
 
@@ -328,38 +344,85 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       LogInformation(
           $"Схема распознана: цепей={scheme.GroupModels?.Count ?? 0}, частей={scheme.CountParts()}, точек={scheme.CountPoints()}");
 
+      // Capture the parsed groups before key C mutates the scheme in place.
+      if (model.PointsExpressionBeforeKeyS != null)
+        model.PointsExpressionBeforeKeyS = TryBuildPointsExpression(scheme, out var expression)
+          ? expression
+          : pointsBlob;
+
       return scheme;
     }
 
     private static readonly Regex RefRegex = new(@"\^\d+");
 
-    private static string ResolveReference(
-    string expr,
-    BaseCommandModel current,
-    List<BaseCommandModel> allCommands,
-    List<ErrorItem> errors)
+    private static string? ResolveReferences(
+      string expression,
+      BaseCommandModel current,
+      List<BaseCommandModel> allCommands,
+      List<ErrorItem> errors)
     {
-      if (string.IsNullOrWhiteSpace(expr))
-        return expr;
+      int errorsBefore = errors.Count;
+      // Substitute matches in the original expression only: ^4 must not modify ^40,
+      // and expanded schemes must not be scanned as if they were part of the source.
+      string resolved = RefRegex.Replace(expression, match =>
+      {
+        if (!int.TryParse(match.Value.AsSpan(1), out int refNumber))
+        {
+          AddRefError(errors, $"Некорректный номер команды в ссылке {match.Value}.", match.Value);
+          return match.Value;
+        }
 
-      var match = RefRegex.Match(expr);
-      if (!match.Success)
-        return expr;
+        var referenced = FindReferencedCommand(refNumber, current, allCommands, errors, match.Value);
+        if (referenced == null || !ValidateReferencedCommand(referenced, errors, match.Value))
+          return match.Value;
 
-      int refNumber = int.Parse(match.Value.Substring(1));
+        if (referenced.PointsExpressionBeforeKeyS is { } pointsBeforeKeyS)
+          return pointsBeforeKeyS;
 
-      var referenced = FindReferencedCommand(
-        refNumber, current, allCommands, errors, match.Value);
-      if (referenced == null)
-        return expr;
+        return TryBuildPointsExpression((referenced as IHasScheme)?.Scheme, out var resolvedExpression)
+          ? resolvedExpression
+          : referenced.PointsSourse;
+      });
 
-      if (!ValidateReferencedCommand(referenced, errors, match.Value))
-        return expr;
+      return errors.Count == errorsBefore ? resolved : null;
+    }
 
-      // ВАЖНО: берём ИСХОДНОЕ выражение ССИРТ
-      var referencedExpr = referenced.PointsSourse;
+    private static bool TryBuildPointsExpression(
+      SchemeModel? scheme,
+      out string expression)
+    {
+      expression = string.Empty;
+      if (scheme == null || scheme.IsEmpty())
+      {
+        return false;
+      }
 
-      return expr.Replace(match.Value, referencedExpr);
+      var groups = new List<string>();
+      foreach (var group in scheme.GroupModels)
+      {
+        var chains = new List<string>();
+        foreach (var chain in group.ChainModels)
+        {
+          if (chain.PointModels.Any(point => string.IsNullOrWhiteSpace(point.Mnemonic)))
+            return false;
+
+          chains.Add(string.Join(",", chain.PointModels.Select(point => point.Mnemonic)));
+        }
+
+        if (chains.Count == 0)
+          continue;
+
+        var groupExpression = string.Join("#", chains);
+        if (!string.IsNullOrWhiteSpace(group.ChainName))
+          groupExpression = $"{group.ChainName}={groupExpression}";
+        groups.Add(groupExpression);
+      }
+
+      if (groups.Count == 0)
+        return false;
+
+      expression = $"*{string.Join("*", groups)}*";
+      return true;
     }
 
     private static BaseCommandModel FindReferencedCommand(
@@ -370,7 +433,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     string sourceReference)
     {
       var cmd = allCommands
-          .Where(c => int.Parse(c.CommandNumber) == number)
+          .Where(c => int.TryParse(c.CommandNumber, out var commandNumber)
+            && commandNumber == number)
           .OrderBy(c => c.StartLineNumber)
           .LastOrDefault(c => c.StartLineNumber < current.StartLineNumber);
 
@@ -393,8 +457,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     List<ErrorItem> errors,
     string sourceReference)
     {
+      var pointsSource = cmd.PointsSourse ?? string.Empty;
+
       // 1. ССИРТ должен быть
-      if (string.IsNullOrWhiteSpace(cmd.PointsSourse))
+      if (cmd.PointsExpressionBeforeKeyS is { Length: 0 }
+        || (string.IsNullOrWhiteSpace(pointsSource)
+          && !TryBuildPointsExpression((cmd as IHasScheme)?.Scheme, out _)))
       {
         AddRefError(
           errors, $"Команда {cmd.CommandNumber} не содержит ССИРТ.", sourceReference);
@@ -402,7 +470,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       }
 
       // 2. Запрещена вложенная ссылка
-      if (cmd.PointsSourse.Contains("^"))
+      if (pointsSource.Contains("^"))
       {
         AddRefError(errors,
             $"Команда {cmd.CommandNumber} содержит ссылку на ССИРТ (цепочка ссылок запрещена).",
@@ -411,7 +479,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       }
 
       // 3. Запрещён '~'
-      if (cmd.PointsSourse.StartsWith("~"))
+      if (pointsSource.StartsWith("~", StringComparison.Ordinal)
+        || (TryExtractPointsBlock(pointsSource, out int firstStar, out int lastStar)
+          && TryFindDeletionList(pointsSource, firstStar, lastStar, out _, out _)))
       {
         AddRefError(errors,
             $"Команда {cmd.CommandNumber} содержит исключения (~), нельзя использовать в ссылке.",

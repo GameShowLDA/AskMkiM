@@ -6,6 +6,8 @@ using Ask.Engine.ControlCommandAnalyser.Formatter;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Parser;
 using Ask.Engine.ControlCommandAnalyser.Parser.Rm;
+using Ask.Engine.ControlCommandAnalyser.Model.Pr;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandAnalyser.RmTranslation.Translation;
 
 namespace Ask.Engine.UnitTests.ControlCommandAnalyser.Parser.Rm;
@@ -18,6 +20,46 @@ public class RmCommandParserTests : IDisposable
   {
     ExecutionConfig.SetLegacyCompatibilityMode(false);
     LegacyCompatibilityMapper.SetCompatibilityPointsMap(new());
+  }
+
+  [Fact]
+  public void Parse_WithMachinePointEnumeration_KeepsTheContactPairs()
+  {
+    var model = ParseLines(
+      "30 РМ X1/1=1.6.1",
+      "    K6/1-2 =1.6.[25,31] // comment");
+
+    AssertErrorCodes(model);
+    Assert.Equal("1.6.25", model.PointsMap["K6/1"]);
+    Assert.Equal("1.6.31", model.PointsMap["K6/2"]);
+  }
+
+  [Fact]
+  public void Parse_WithScreenshotBracketLists_ResolvesPointsWithoutRewritingSource()
+  {
+    const string spacedLine = "      s1/[K,L  ] =1.1.87-88";
+    var model = ParseLines(
+      "30 \u0420\u041c s1/[A,B,C] =1.1.78-80",
+      "      s1/[D,E,F] =1.1.81-83",
+      "      s1/[G,H,J] =1.1.84-86",
+      spacedLine);
+
+    AssertErrorCodes(model);
+    Assert.Equal(11, model.PointsMap.Count);
+    Assert.True(model.TryGetAddressByKey("s1/K", out var first));
+    Assert.True(model.TryGetAddressByKey("s1/L", out var last));
+    Assert.Equal("1.1.87", first);
+    Assert.Equal("1.1.88", last);
+    Assert.Contains("s1/[K,L  ]", model.PointsSourse);
+
+    var (scheme, errors) = PointParser.ParsePoints(
+      "*s1/A,s1/B*s1/C,s1/D*s1/E,s1/F*s1/G,s1/H*s1/J,s1/K*s1/K,s1/L*",
+      new PrCommandModel(), model);
+    Assert.Empty(errors);
+    Assert.NotNull(scheme);
+    var chains = scheme.GroupModels.SelectMany(group => group.ChainModels).ToArray();
+    Assert.Equal(6, chains.Length);
+    Assert.Equal(new[] { "1.1.87", "1.1.88" }, chains[^1].PointModels.Select(point => point.ToString()));
   }
 
   [Fact(DisplayName = "РМ парсер команд: простая точка ОК сопоставляется с точкой АСК")]
@@ -107,6 +149,42 @@ public class RmCommandParserTests : IDisposable
     Assert.Equal(new[] { "A1", "A2", "A3" }, model.PointsMap.Keys.ToArray());
     Assert.Equal(new[] { "S1", "S2", "S3" }, model.SynonymMap.Keys.ToArray());
     Assert.Equal(new[] { "1.2.1", "1.2.2", "1.2.3" }, model.PointsMap.Values.ToArray());
+  }
+
+  [Fact(DisplayName = "РМ и ПР: кириллическое перечисление контактов в скобках доступно как латинские точки")]
+  public void Parse_WithBracketedCyrillicContacts_ProvidesPointsForPrLookup()
+  {
+    var model = ParseLines("30 РМ s2/[А,В,С]=1.2.74-76");
+
+    AssertErrorCodes(model);
+    Assert.Equal(3, model.PointsMap.Count);
+    Assert.True(model.TryGetAddressByKey("s2/A", out var first));
+    Assert.True(model.TryGetAddressByKey("s2/B", out var second));
+    Assert.True(model.TryGetAddressByKey("s2/C", out var third));
+    Assert.Equal("1.2.74", first);
+    Assert.Equal("1.2.75", second);
+    Assert.Equal("1.2.76", third);
+  }
+
+  [Fact(DisplayName = "РМ: отрицательный шаг после пробела уменьшает координату точки")]
+  public void Parse_WithSeparatedNegativeStep_ExpandsDescendingCoordinate()
+  {
+    var model = ParseLines("30 РМ С7/2-1 (-1) =1.3.59-60");
+
+    AssertErrorCodes(model);
+    Assert.Equal(new[] { "С7/2", "С7/1" }, model.PointsMap.Keys.ToArray());
+    Assert.Equal(new[] { "1.3.59", "1.3.60" }, model.PointsMap.Values.ToArray());
+  }
+
+  [Fact(DisplayName = "РМ: пробел перед концом машинного диапазона не разрывает сопоставление")]
+  public void Parse_WithSeparatedMachineRangeEnd_ExpandsMachineAddresses()
+  {
+    var model = ParseLines("30 РМ Х1/1-45=1.2.1 -45");
+
+    AssertErrorCodes(model);
+    Assert.Equal(45, model.PointsMap.Count);
+    Assert.Equal("1.2.1", model.PointsMap["Х1/1"]);
+    Assert.Equal("1.2.45", model.PointsMap["Х1/45"]);
   }
 
   [Fact(DisplayName = "РМ парсер команд: дублирование точки ОК даёт ошибку")]

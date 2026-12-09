@@ -13,6 +13,7 @@ using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.UI.Controls.ErrorList;
 using Ask.UI.Controls.ProtocolNew;
 using Ask.UI.Services.Notifications;
+using Ask.UI.Windows;
 using ResultProtocolEditor = Ask.UI.Controls.TextEditorControl.TextEditorUI;
 using Ask.UI.Features.Archive.Services;
 using Ask.UI.Shared.Formatting;
@@ -599,7 +600,8 @@ namespace UI.Controls.Runner
         }
       });
 
-      var manager = new CommandExecutionManager(ProtocolUI, editor, ControlProgram, OpkFilePath, SourceArchiveName);
+      var manager = new CommandExecutionManager(ProtocolUI, editor, ControlProgram, OpkFilePath, SourceArchiveName,
+        SelectPiVoltageAsync);
       manager.ClearError += ErrorClear;
       manager.AddError += AddError;
       try
@@ -611,6 +613,31 @@ namespace UI.Controls.Runner
         settings.AfterEquipmentResetDelegate = manager.AfterEquipmentResetDelegate;
       }
     }
+
+    private Task<double?> SelectPiVoltageAsync(PiCommandModel command, CancellationToken cancellationToken)
+      => Dispatcher.InvokeAsync<double?>(() =>
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        var dialog = new PiVoltageSelectionWindow(command.VoltageOptions!);
+        dialog.Title += $" · {command.CommandNumber} {command.Mnemonic}";
+
+        if (Window.GetWindow(this) is { IsVisible: true } owner)
+          dialog.Owner = owner;
+        else
+          dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        using var registration = cancellationToken.Register(() =>
+        {
+          _ = Dispatcher.BeginInvoke(new Action(() =>
+          {
+            if (dialog.IsVisible)
+              dialog.Close();
+          }));
+        });
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return dialog.ShowDialog() == true ? dialog.SelectedVoltage : null;
+      }, DispatcherPriority.Normal, cancellationToken).Task;
 
     private bool CanReturnToSourceFile()
     {
@@ -704,15 +731,14 @@ namespace UI.Controls.Runner
 
     private void RightEditor_SaveToDiskRequestedAsync(object? sender, EventArgs e)
     {
-      var rightEditor = sender as TranslatorEditor;
-      var translatedText = rightEditor?.GetTextEditor()?.TextEditorModel.SourceLines;
-      var sourceFilePath = rightEditor?.GetTextEditor()?.TextEditorModel?.FilePath;
+      var translatedText = SourceEditor?.Text;
+      var sourceFilePath = SourceEditor?.TextEditorModel?.FilePath;
       if (string.IsNullOrWhiteSpace(sourceFilePath))
       {
         sourceFilePath = OpkFilePath;
       }
 
-      _translatedFileSaveService.SaveToDisk(this, translatedText ?? new List<string>(), sourceFilePath);
+      _translatedFileSaveService.SaveToDisk(this, translatedText ?? string.Empty, sourceFilePath);
     }
 
     private bool CanSaveTranslatedFileToDisk()

@@ -33,6 +33,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Model.Pr
     /// </summary>
     public string? ResistanceUnit { get; set; }
 
+    /// <summary>Исходная запись номинала и процентного допуска ПР.</summary>
+    public string? ResistanceToleranceSource { get; set; }
+
+    /// <summary>Номинал сопротивления в омах для расчёта погрешности при выполнении.</summary>
+    public double? NominalResistanceOhms { get; set; }
+
     /// <summary>
     /// Нижняя граница значеня сопротивления (например, "100<МОм")
     /// </summary>

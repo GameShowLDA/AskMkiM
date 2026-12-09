@@ -6,6 +6,7 @@
 	<Color name="CommandNumber" foreground="#00BFFF" />
 	<Color name="Resistance" foreground="#FFD700" />
 	<Color name="Voltage" foreground="#FFD700" />
+	<Color name="VoltageOptions" foreground="#DEBE25" />
 	<Color name="Time" foreground="#FFD700" />
 	<Color name="Wire" foreground="#F44336"/>
 	<Color name="OkParam" foreground="#FFB300" />
@@ -24,6 +25,9 @@
 		<Rule color="Time">\s\d+\s*[мm]?[сsСS]\b</Rule>
 
 		<!--Напряжение-->
+		<!-- Альтернативные напряжения вместе со скобками, до обычных правил напряжения. -->
+		<Rule color="VoltageOptions">(?i)(?&lt;=\d\s*[мк]?[вv]\s*)\(\s*\d+(?:[.,]\d+)?\s*[мк]?[вv](?:\s*,\s*\d+(?:[.,]\d+)?\s*[мк]?[вv])*\s*\)</Rule>
+
 		<Rule color="Voltage">\s\+?\d+\s*[ВVv]\b</Rule>
 
 		<!--Сопротивление-->
@@ -51,6 +55,7 @@
 
 		<!-- Номер команды -->
 		<Rule color="CommandNumber">^\s*\d+(?=\s+[\p{L}_]+(?:\s|$))</Rule>
+		<Rule color="CommandNumber">\^\d+</Rule>
 
 		<!--Мнемоника-->
 		<Rule color="Mnemonic">\bСИ\b</Rule>

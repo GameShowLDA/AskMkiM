@@ -37,21 +37,84 @@ public sealed class AddressExpansionService
 
     foreach (var item in SplitTopLevel(expression.Text, ','))
     {
-      if (!TryParseMachineAddressRange(
-              item,
-              expression.Span,
-              diagnostics,
-              out var range))
+      if (!IsValidMachineEnumeration(item))
       {
+        diagnostics.Add(RmDiagnostic.Error(
+          RmDiagnosticCode.InvalidMachineAddress,
+          $"Некорректный формат машинного адреса: {item}.",
+          expression.Span));
         continue;
       }
 
-      addresses.AddRange(range.Expand());
+      foreach (var address in ExpandMachineEnumeration(item, expression.Span, diagnostics))
+      {
+        if (TryParseMachineAddressRange(address, expression.Span, diagnostics, out var range))
+          addresses.AddRange(range.Expand());
+      }
     }
 
     return new Result<IReadOnlyList<MachineAddress>>(
         addresses,
         diagnostics);
+  }
+
+  private static bool IsValidMachineEnumeration(string text)
+  {
+    int open = -1;
+    for (int i = 0; i < text.Length; i++)
+    {
+      if (text[i] == '[')
+      {
+        if (open >= 0) return false;
+        open = i;
+      }
+      else if (text[i] == ']')
+      {
+        if (open < 0 || text[(open + 1)..i].Split(',').Any(string.IsNullOrWhiteSpace))
+          return false;
+        open = -1;
+      }
+    }
+
+    return open < 0;
+  }
+
+  private static IEnumerable<string> ExpandMachineEnumeration(
+    string text, TextSpan span, List<RmDiagnostic> diagnostics)
+  {
+    int open = text.IndexOf('[');
+    if (open < 0)
+    {
+      yield return text;
+      yield break;
+    }
+
+    int close = text.IndexOf(']', open + 1);
+    var prefix = text[..open];
+    var suffix = text[(close + 1)..];
+    foreach (var item in SplitTopLevel(text[(open + 1)..close], ','))
+    {
+      // A range in a rack/block coordinate is expanded before the shared
+      // suffix is attached: 1.[1-3(2)].1-2 -> 1.1.1-2, 1.3.1-2.
+      if (suffix.StartsWith('.') && FindTopLevelRangeSeparator(item) >= 0 && !item.Contains('.'))
+      {
+        if (!TryParseMachineAddressRange("1.1." + item, span, diagnostics, out var coordinateRange))
+          continue;
+
+        foreach (var coordinate in coordinateRange.Expand())
+        {
+          foreach (var expanded in ExpandMachineEnumeration(
+            prefix + coordinate.Point.ToString(CultureInfo.InvariantCulture) + suffix, span, diagnostics))
+          {
+            yield return expanded;
+          }
+        }
+        continue;
+      }
+
+      foreach (var expanded in ExpandMachineEnumeration(prefix + item + suffix, span, diagnostics))
+        yield return expanded;
+    }
   }
 
   private static IReadOnlyList<string> ExpandSingleObjectExpression(
@@ -62,6 +125,30 @@ public sealed class AddressExpansionService
     expression = expression.Trim();
     if (expression.Length == 0)
       return Array.Empty<string>();
+
+    var bracketStart = expression.IndexOf('[');
+    if (bracketStart >= 0)
+    {
+      var bracketEnd = expression.IndexOf(']', bracketStart + 1);
+      if (bracketEnd > bracketStart)
+      {
+        var prefix = expression[..bracketStart];
+        var suffix = expression[(bracketEnd + 1)..];
+        var members = SplitTopLevel(expression[(bracketStart + 1)..bracketEnd], ',');
+        if (members.Any(member => member.Any(char.IsWhiteSpace)))
+        {
+          diagnostics.Add(RmDiagnostic.Error(
+            RmDiagnosticCode.InvalidObjectAddress,
+            $"Некорректный формат адреса объекта контроля: {expression}.",
+            span));
+          return Array.Empty<string>();
+        }
+
+        return members
+          .SelectMany(item => ExpandSingleObjectExpression($"{prefix}{item}{suffix}", span, diagnostics))
+          .ToArray();
+      }
+    }
 
     var slash = expression.LastIndexOf('/');
     if (slash > 0 && FindTopLevelRangeSeparator(expression[..slash]) >= 0)
@@ -301,15 +388,20 @@ public sealed class AddressExpansionService
 
   private static int FindTopLevelRangeSeparator(string text)
   {
-    var depth = 0;
+    var parenthesisDepth = 0;
+    var bracketDepth = 0;
     for (var i = 0; i < text.Length; i++)
     {
       var current = text[i];
       if (current == '(')
-        depth++;
+        parenthesisDepth++;
       else if (current == ')')
-        depth = Math.Max(0, depth - 1);
-      else if (current == '-' && depth == 0 && i > 0 && i + 1 < text.Length)
+        parenthesisDepth = Math.Max(0, parenthesisDepth - 1);
+      else if (current == '[')
+        bracketDepth++;
+      else if (current == ']')
+        bracketDepth = Math.Max(0, bracketDepth - 1);
+      else if (current == '-' && parenthesisDepth == 0 && bracketDepth == 0 && i > 0 && i + 1 < text.Length)
         return i;
     }
 
@@ -372,17 +464,22 @@ public sealed class AddressExpansionService
   private static IReadOnlyList<string> SplitTopLevel(string text, char separator)
   {
     var result = new List<string>();
-    var depth = 0;
+    var parenthesisDepth = 0;
+    var bracketDepth = 0;
     var start = 0;
 
     for (var i = 0; i < text.Length; i++)
     {
       var current = text[i];
       if (current == '(')
-        depth++;
+        parenthesisDepth++;
       else if (current == ')')
-        depth = Math.Max(0, depth - 1);
-      else if (current == separator && depth == 0)
+        parenthesisDepth = Math.Max(0, parenthesisDepth - 1);
+      else if (current == '[')
+        bracketDepth++;
+      else if (current == ']')
+        bracketDepth = Math.Max(0, bracketDepth - 1);
+      else if (current == separator && parenthesisDepth == 0 && bracketDepth == 0)
       {
         var item = text[start..i].Trim();
         if (item.Length > 0)

@@ -99,10 +99,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
         LogWarning($"Strict WS issues: {string.Join(" | ", errs)}");
       }
 
-      remainder = TextRemoveManager.RemoveCommandPrefix(remainder);
-
       var modelSi = new SiCommandModel
       {
+        CommandNumber = ctx.CommandNumber,
+        StartLineNumber = ctx.LineNumber,
         SourceLines = new List<string> { siPart }
       };
 

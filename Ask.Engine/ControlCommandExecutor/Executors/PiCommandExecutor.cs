@@ -58,13 +58,14 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
     public async Task ExecuteAsync(CommandExecutionContext context, ProtocolModel protocolModel)
     {
       var command = GetRequiredCommand<PiCommandModel>(context);
+      var voltage = await context.CommandExecutionManager.ResolvePiVoltageAsync(command);
       var nameCommand = $"{command.CommandNumber} {command.Mnemonic}/{command.CommandNumber} {command.Mnemonic}";
       var message = CommandMessages.FormatSourceLinesWithHeader(
         $"{command.CommandNumber} {command.Mnemonic}/ПИ1",
         command.SourceLines);
 
       SetActiveLine(context, command);
-      AddCommandSummaryToProtocol(command, protocolModel);
+      AddCommandSummaryToProtocol(command, protocolModel, command.VoltageOptions == null ? null : voltage);
 
       await DeviceManager.ShowDevicesPreparationMessageIfNeededAsync(context);
 
@@ -78,7 +79,6 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       await DeviceManager.SwitchModuleManager.DeviceConnectionManager.ConnectBreakdownTester(dbc, context.Console);
 
       var time = command.Time;
-      var voltage = command.Voltage;
       string nameSiCommand = $"ПИ/СИ1";
       var siCommanNumber = command.SiCommand.CommandNumber;
 
@@ -97,7 +97,9 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
 
       await CommandMessages.PublishCommandExecutionAsync(context.Console, nameCommand, message);
       var breakDown = await EquipmentService.GetBreakdownTesterOrThrow(context.Console);
-      await SettingBreakdown(breakDown, context.Console, time.Value, voltage.Value, command.VoltageType);
+      if (command.VoltageOptions != null)
+        BreakdownInputValidator.ValidatePiVoltage(breakDown, command.VoltageType, voltage);
+      await SettingBreakdown(breakDown, context.Console, time.Value, voltage, command.VoltageType);
 
       var executionResult = new AlgorithmExecutionResult(new(), new());
 
@@ -176,7 +178,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       }
     }
 
-    internal static void AddCommandSummaryToProtocol(PiCommandModel command, ProtocolModel protocolModel)
+    internal static void AddCommandSummaryToProtocol(PiCommandModel command, ProtocolModel protocolModel, double? selectedVoltage = null)
     {
       ArgumentNullException.ThrowIfNull(command);
       ArgumentNullException.ThrowIfNull(protocolModel);
@@ -195,7 +197,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       }
 
       messages.Add(MeasurementMessages.BuildInsulationStrengthCommandSummary(
-        command.VoltageSource,
+        selectedVoltage is double voltage ? $"{voltage}В" : command.VoltageSource,
         command.TimeSource));
     }
 

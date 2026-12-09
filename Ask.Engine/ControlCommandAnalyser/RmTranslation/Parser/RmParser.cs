@@ -104,16 +104,33 @@ public sealed class RmParser
     var startToken = Current;
     var parts = new List<string>();
     var end = startToken.Span.End;
+    var bracketDepth = 0;
 
     while (Current.Kind is not RmTokenKind.End and not RmTokenKind.Equals and not RmTokenKind.DoubleEquals)
     {
       if (Current.Kind == RmTokenKind.Whitespace)
       {
         var lookahead = PeekNonWhitespace();
+        // Keep the list together. Expansion trims its members without joining identifiers.
+        if (bracketDepth > 0
+          && Current.Text.All(character => character is ' ' or '\t')
+          && lookahead.Kind == RmTokenKind.Text)
+        {
+          parts.Add(Current.Text);
+          Advance();
+          continue;
+        }
+
         if (lookahead.Kind is RmTokenKind.Equals or RmTokenKind.DoubleEquals)
         {
           SkipWhitespace();
           break;
+        }
+
+        if (IsSeparatedRangeStep())
+        {
+          SkipWhitespace();
+          continue;
         }
 
         diagnostics.Add(RmDiagnostic.Error(
@@ -127,6 +144,12 @@ public sealed class RmParser
       {
         Advance();
         continue;
+      }
+
+      foreach (var character in Current.Text)
+      {
+        if (character == '[') bracketDepth++;
+        else if (character == ']') bracketDepth = Math.Max(0, bracketDepth - 1);
       }
 
       parts.Add(Current.Text);
@@ -162,9 +185,28 @@ public sealed class RmParser
     var startToken = Current;
     var parts = new List<string>();
     var end = startToken.Span.End;
+    var bracketDepth = 0;
 
-    while (Current.Kind != RmTokenKind.End && Current.Kind != RmTokenKind.Whitespace)
+    while (Current.Kind != RmTokenKind.End)
     {
+      if (Current.Kind == RmTokenKind.Whitespace)
+      {
+        if (bracketDepth > 0 && IsInlineMachineEnumerationWhitespace())
+        {
+          parts.Add(Current.Text);
+          Advance();
+          continue;
+        }
+
+        if (IsSeparatedMachineRangeEnd())
+        {
+          SkipWhitespace();
+          continue;
+        }
+
+        break;
+      }
+
       if (Current.Kind is RmTokenKind.Equals or RmTokenKind.DoubleEquals)
       {
         diagnostics.Add(RmDiagnostic.Error(
@@ -180,6 +222,11 @@ public sealed class RmParser
         continue;
       }
 
+      foreach (var character in Current.Text)
+      {
+        if (character == '[') bracketDepth++;
+        else if (character == ']') bracketDepth = Math.Max(0, bracketDepth - 1);
+      }
       parts.Add(Current.Text);
       end = Current.Span.End;
       Advance();
@@ -196,6 +243,22 @@ public sealed class RmParser
     }
 
     return new AddressExpressionSyntax(value, TextSpan.FromBounds(startToken.Span.Start, end, startToken.Span.Line, startToken.Span.Column));
+  }
+
+  private bool IsInlineMachineEnumerationWhitespace()
+  {
+    if (Current.Text.Contains('\n') || Current.Text.Contains('\r'))
+      return false;
+
+    var next = position + 1;
+    if (next >= tokens.Count || tokens[next].Kind != RmTokenKind.Text)
+      return false;
+
+    // Do not absorb the next mapping when the closing bracket is missing.
+    next++;
+    while (next < tokens.Count && tokens[next].Kind == RmTokenKind.Whitespace)
+      next++;
+    return next >= tokens.Count || tokens[next].Kind is not (RmTokenKind.Equals or RmTokenKind.DoubleEquals);
   }
 
   private AddressMappingSyntax? RecoverToNextEntry()
@@ -220,6 +283,42 @@ public sealed class RmParser
       index++;
 
     return index < tokens.Count ? tokens[index] : tokens[^1];
+  }
+
+  private bool IsSeparatedRangeStep()
+  {
+    var index = position;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    if (index >= tokens.Count
+      || tokens[index].Kind != RmTokenKind.Text
+      || !System.Text.RegularExpressions.Regex.IsMatch(
+        tokens[index].Text,
+        @"^\([+-]?\d+(?:\.\d+)?\)$"))
+    {
+      return false;
+    }
+
+    index++;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    return index < tokens.Count
+      && tokens[index].Kind is RmTokenKind.Equals or RmTokenKind.DoubleEquals;
+  }
+
+  private bool IsSeparatedMachineRangeEnd()
+  {
+    var index = position;
+    while (index < tokens.Count && tokens[index].Kind == RmTokenKind.Whitespace)
+      index++;
+
+    return index < tokens.Count
+      && tokens[index].Kind == RmTokenKind.Text
+      && System.Text.RegularExpressions.Regex.IsMatch(
+        tokens[index].Text,
+        @"^-(?:\d+\.\d+\.)?\d+(?:\([+-]?\d+\))?$");
   }
 
   private void Advance()
