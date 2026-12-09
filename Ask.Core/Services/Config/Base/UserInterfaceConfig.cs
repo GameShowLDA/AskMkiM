@@ -75,6 +75,7 @@ namespace Ask.Core.Services.Config.Base
       SetChainPointBodyBackgroundHighlighting(user.UseChainPointBodyBackgroundHighlighting);
       SetTopMenuIcons(user.UseTopMenuIcons);
       SetCommandAutoCollapse(user.UseCommandAutoCollapse);
+      SetCommandSpacing(user.CommandSpacing);
       EventAggregator.Publish(new EditorEvents.DiagnosticUnderliningChanged());
 
       return Task.CompletedTask;
@@ -116,6 +117,20 @@ namespace Ask.Core.Services.Config.Base
     public static bool GetTopMenuIcons() => UserInterfaceModel.UseTopMenuIcons;
     public static bool GetCommandAutoCollapse() => UserInterfaceModel.UseCommandAutoCollapse;
 
+    public static int GetCommandSpacing() => UserInterfaceModel.CommandSpacing;
+
+    private static int NormalizeCommandSpacing(int value) => value is >= 0 and <= 3 ? value : 0;
+
+    private static void SetCommandSpacing(int value)
+    {
+      value = NormalizeCommandSpacing(value);
+      if (UserInterfaceModel.CommandSpacing == value)
+        return;
+
+      UserInterfaceModel.CommandSpacing = value;
+      EventAggregator.Publish(new EditorEvents.CommandSpacingChanged());
+    }
+
     public static Task<UserInterfaceDto> GetParameterModel()
     {
       UserInterfaceDto parametrModel = new UserInterfaceDto
@@ -129,7 +144,8 @@ namespace Ask.Core.Services.Config.Base
         UseCommandBodyBackgroundHighlighting = UserInterfaceModel.UseCommandBodyBackgroundHighlighting,
         UseChainPointBodyBackgroundHighlighting = UserInterfaceModel.UseChainPointBodyBackgroundHighlighting,
         UseTopMenuIcons = UserInterfaceModel.UseTopMenuIcons,
-        UseCommandAutoCollapse = UserInterfaceModel.UseCommandAutoCollapse
+        UseCommandAutoCollapse = UserInterfaceModel.UseCommandAutoCollapse,
+        CommandSpacing = UserInterfaceModel.CommandSpacing
       };
       CopyRoleAutoLockMinutes(UserInterfaceModel, parametrModel);
       return Task.FromResult(parametrModel);
@@ -167,7 +183,9 @@ namespace Ask.Core.Services.Config.Base
       SetTopMenuIcons(parametrModel.UseTopMenuIcons);
       SetCommandAutoCollapse(parametrModel.UseCommandAutoCollapse);
 
+      parametrModel.CommandSpacing = NormalizeCommandSpacing(parametrModel.CommandSpacing);
       await InvokeSaveUserInterfaceAsync(parametrModel);
+      SetCommandSpacing(parametrModel.CommandSpacing);
       SaveUserInterfaceEvent?.Invoke(parametrModel);
       EventAggregator.Publish(new EditorEvents.DiagnosticUnderliningChanged());
 

@@ -12,6 +12,8 @@ namespace Ask.Core.Services.EventCore.Events
     /// <summary>Изменены настройки отображения ошибок и предупреждений в редакторах.</summary>
     public sealed class DiagnosticUnderliningChanged : IEvent { }
 
+    public sealed class CommandSpacingChanged : IEvent { }
+
     /// <summary>
     /// Событие, обозначающее активацию или деактивацию окна текстового редактора.
     /// </summary>

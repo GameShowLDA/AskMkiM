@@ -829,4 +829,10 @@
   <data name="input.systemself.description" xml:space="preserve">
     <value>No module selection is needed. Results will appear in the report.</value>
   </data>
+  <data name="settings.userinterface.commandSpacing.title" xml:space="preserve"><value>Spacing between commands</value></data>
+  <data name="settings.userinterface.commandSpacing.description" xml:space="preserve"><value>Adds spacing between control-program commands, measured in line heights.</value></data>
+  <data name="settings.userinterface.commandSpacing.0" xml:space="preserve"><value>0</value></data>
+  <data name="settings.userinterface.commandSpacing.1" xml:space="preserve"><value>0.5</value></data>
+  <data name="settings.userinterface.commandSpacing.2" xml:space="preserve"><value>1</value></data>
+  <data name="settings.userinterface.commandSpacing.3" xml:space="preserve"><value>1.5</value></data>
 </root>

@@ -79,6 +79,7 @@ public static class DatabaseInitializationService
     await EnsureDeviceDisplayDelayMessagesColumnAsync(databasePath, report, progress, cancellationToken);
     await EnsureDiagnosticUnderliningColumnsAsync(databasePath, report, progress, cancellationToken);
     await EnsureUserInterfaceAutoLockColumnAsync(databasePath, report, progress, cancellationToken);
+    await EnsureUserInterfaceCommandSpacingColumnAsync(databasePath, report, progress, cancellationToken);
     await EnsureFastMeterPpuDividerCoefficientColumnAsync(databasePath, report, progress, cancellationToken);
     await EnsureBreakdownTesterVoltageColumnsAsync(databasePath, report, progress, cancellationToken);
     await EnsureBreakdownTesterSystemInsulationResistanceColumnAsync(databasePath, report, progress, cancellationToken);
@@ -162,10 +163,10 @@ public static class DatabaseInitializationService
         .Where(migration => !appliedMigrations.Contains(migration))
         .ToList();
 
-      if (pendingMigrations.Count == 1 &&
+      if (pendingMigrations.Count > 0 &&
           string.Equals(pendingMigrations[0], SupportedBusPairsMigrationId, StringComparison.OrdinalIgnoreCase))
       {
-        pendingMigrations.Clear();
+        pendingMigrations.RemoveAt(0);
         await EnsureSupportedBusPairsColumnsAsync(databasePath, report, progress, cancellationToken);
         await MarkMigrationAppliedAsync(
           context.Database.GetDbConnection(), SupportedBusPairsMigrationId, cancellationToken);
@@ -710,6 +711,19 @@ public static class DatabaseInitializationService
     {
       await EnsureColumnAsync(connection, "UserInterface", column, "INTEGER NULL", report, progress, cancellationToken);
     }
+  }
+
+  private static async Task EnsureUserInterfaceCommandSpacingColumnAsync(
+    string databasePath,
+    DatabaseInitializationReport report,
+    Action<string>? progress,
+    CancellationToken cancellationToken)
+  {
+    await using var connection = new SqliteConnection($"Data Source={databasePath}");
+    await connection.OpenAsync(cancellationToken);
+    if (!await TableExistsAsync(connection, "UserInterface", cancellationToken)) return;
+    await EnsureColumnAsync(connection, "UserInterface", nameof(UserInterfaceDto.CommandSpacing),
+      "INTEGER NOT NULL DEFAULT 0", report, progress, cancellationToken);
   }
 
   private static async Task EnsureDiagnosticUnderliningColumnsAsync(

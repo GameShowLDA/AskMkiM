@@ -599,6 +599,24 @@ namespace Ask.Engine.ControlCommandAnalyser
       return model;
     }
 
+    private static readonly Lazy<List<ICommandParser>> HeaderParsers = new(GetAllParsers);
+
+    /// <summary>Returns one-based physical lines starting recognized control-program commands.</summary>
+    public static IEnumerable<int> FindCommandHeaderLines(string text)
+    {
+      var (lines, _) = PreprocessText.PreprocessTextAndExtractComments(text);
+      foreach (var (lineIndex, line) in lines.OrderBy(pair => pair.Key))
+      {
+        var header = CommandHeaderRegex.Match(line);
+        if (header.Success)
+        {
+          var mnemonic = NormalizeCommandMnemonic(header.Groups[2].Value);
+          if (HeaderParsers.Value.Any(parser => parser.CanParse(mnemonic)))
+            yield return lineIndex + 1;
+        }
+      }
+    }
+
     public static string NormalizeCommandMnemonics(string text)
     {
       if (string.IsNullOrEmpty(text))

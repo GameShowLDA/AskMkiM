@@ -27,6 +27,10 @@ namespace UI.Controls.Settings.UserInterface
     private record LangOption(string Key, string Title);
     private record ThemeOption(string Key, string Title);
     private record AutoLockOption(int Minutes, LocalizedString Title);
+    private record CommandSpacingOption(int HalfLines, LocalizedString Title);
+    private static readonly CommandSpacingOption[] CommandSpacingOptions = new[] { 0, 1, 2, 3 }
+      .Select(halfLines => new CommandSpacingOption(halfLines, new LocalizedString($"settings.userinterface.commandSpacing.{halfLines}")))
+      .ToArray();
     private static readonly List<AutoLockOption> AutoLockOptions = new[] { 0, 1, 2, 5, 10 }
       .Select(minutes => new AutoLockOption(minutes, new LocalizedString($"Settings_AutoLock_{minutes}"))).ToList();
     private record DiagnosticUnderliningOption(DiagnosticUnderliningMode Mode, string Title);
@@ -111,6 +115,7 @@ namespace UI.Controls.Settings.UserInterface
         LanguageSelect.ValueChanged += ValueChanged;
         ThemeSelect.ValueChanged += ValueChanged;
         AutoLockSelect.ValueChanged += ValueChanged;
+        CommandSpacingSelect.ValueChanged += ValueChanged;
         SyntaxHighlighting.CheckedChanged += SettingsCard_CheckedChanged;
         DiagnosticUnderliningSelect.ValueChanged += ValueChanged;
         CommandBodyBackgroundHighlighting.CheckedChanged += SettingsCard_CheckedChanged;
@@ -223,6 +228,10 @@ namespace UI.Controls.Settings.UserInterface
       AutoLockSelect.DefaultValue = _baseParameterModel.AutoLockMinutes;
       AutoLockSelect.SelectedValue = _baseParameterModel.AutoLockMinutes;
 
+      CommandSpacingSelect.ItemsSource = CommandSpacingOptions;
+      CommandSpacingSelect.DefaultValue = _baseParameterModel.CommandSpacing;
+      CommandSpacingSelect.SelectedValue = _baseParameterModel.CommandSpacing;
+
       SyntaxHighlighting.IsChecked = _baseParameterModel.UseSyntaxHighlighting;
       LoadDiagnosticUnderliningOptions();
       CommandAutoCollapsing.IsChecked = _baseParameterModel.UseCommandAutoCollapse;
@@ -315,6 +324,7 @@ namespace UI.Controls.Settings.UserInterface
         Language = languageCode,
         Theme = parsedTheme,
         AutoLockMinutes = AutoLockSelect.SelectedValue is int minutes ? minutes : 0,
+        CommandSpacing = CommandSpacingSelect.SelectedValue is int spacing ? spacing : 0,
         UseSyntaxHighlighting = SyntaxHighlighting.IsChecked,
         UseSyntaxErrorUnderlining = diagnosticMode.ShowsErrors(),
         UseStyleErrorUnderlining = diagnosticMode.ShowsWarnings(),
@@ -342,6 +352,7 @@ namespace UI.Controls.Settings.UserInterface
     private static bool UserInterfaceEquals(UserInterfaceDto a, UserInterfaceDto b) =>
       a.Language == b.Language &&
       a.AutoLockMinutes == b.AutoLockMinutes &&
+      a.CommandSpacing == b.CommandSpacing &&
       a.UseSyntaxHighlighting == b.UseSyntaxHighlighting &&
       DiagnosticUnderliningModeExtensions.FromVisibility(
         a.UseSyntaxErrorUnderlining, a.UseStyleErrorUnderlining) ==
