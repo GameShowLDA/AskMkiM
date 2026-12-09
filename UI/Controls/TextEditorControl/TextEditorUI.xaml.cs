@@ -44,6 +44,7 @@ namespace UI.Controls.TextEditorControl
     /// в левой области редактора.
     /// </summary>
     private ExecutionGlyphMargin _executionMargin;
+    private Border? _lineNumberGutter;
 
     /// <summary>
     /// Менеджер управления сворачиваемыми областями текста в редакторе.
@@ -543,6 +544,7 @@ namespace UI.Controls.TextEditorControl
       foldingStrategy.UpdateFoldings(foldingManager, textEditor.Document);
       ReplaceLineNumberMargin();
       ReplaceFoldingMargin();
+      PlaceLineNumberGutter();
     }
 
     /// <summary>
@@ -666,6 +668,8 @@ namespace UI.Controls.TextEditorControl
         ReplaceFoldingMargin();
       }
 
+      PlaceLineNumberGutter();
+
       if (_markerService == null)
       {
         if (textEditor.Document == null)
@@ -781,6 +785,33 @@ namespace UI.Controls.TextEditorControl
       textEditor.SetResourceReference(
         ICSharpCode.AvalonEdit.TextEditor.LineNumbersForegroundProperty,
         "TextEditorLineNumberBrush");
+    }
+
+    private void PlaceLineNumberGutter()
+    {
+      if (_lineNumberGutter is null)
+      {
+        _lineNumberGutter = new Border { Width = 8, IsHitTestVisible = false };
+        _lineNumberGutter.SetBinding(Border.BackgroundProperty, new Binding(nameof(textEditor.Background))
+        {
+          Source = textEditor,
+          Mode = BindingMode.OneWay
+        });
+        _lineNumberGutter.SetBinding(VisibilityProperty, new Binding(nameof(textEditor.ShowLineNumbers))
+        {
+          Source = textEditor,
+          Converter = new BooleanToVisibilityConverter(),
+          Mode = BindingMode.OneWay
+        });
+      }
+
+      var margins = textEditor.TextArea.LeftMargins;
+      if (margins.Count > 0 && ReferenceEquals(margins[margins.Count - 1], _lineNumberGutter))
+        return;
+
+      // Keep the gutter next to the text even when folding adds its own margin.
+      margins.Remove(_lineNumberGutter);
+      margins.Add(_lineNumberGutter);
     }
 
     /// <summary>
