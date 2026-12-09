@@ -58,6 +58,32 @@ public sealed class ModeParameterRangeHintTests
   }
 
   [Theory]
+  [InlineData("2000", "125", true)]
+  [InlineData("2000", "126", false)]
+  [InlineData("invalid", "125", false)]
+  public void SiTestUsesDeviceVoltageButDoesNotInheritMetrologyResistanceLimits(string resistance, string voltage, bool canStart)
+  {
+    var fields = MeasurementInputRequirements.FirstPoint | MeasurementInputRequirements.LastPoint |
+      MeasurementInputRequirements.Electrical | MeasurementInputRequirements.Time | MeasurementInputRequirements.Voltage;
+    var actual = new RequiredMeasurementFieldsConverter().Convert(
+      ["1.1.1", "1.1.2", resistance, "1", voltage, "", IrRange],
+      typeof(bool), (fields, (MeasurementTypeCommand?)null), CultureInfo.InvariantCulture);
+    Assert.Equal(canStart, actual);
+  }
+
+  [Theory]
+  [InlineData("2000", true, "")]
+  [InlineData("", true, "Enter a number")]
+  [InlineData("invalid", false, "")]
+  public void SiTestResistanceWarningChecksFormatAfterLeavingEditor(string resistance, bool leftField, string expected)
+  {
+    var actual = new ElectricalRangeHintConverter().Convert(
+      [null!, "Allowed: {0} {1}", "MOhm", leftField, resistance, IrRange, "", "", "Enter a number"],
+      typeof(string), null!, CultureInfo.InvariantCulture);
+    Assert.Equal(expected, actual);
+  }
+
+  [Theory]
   [InlineData("250", "0.1", true)]
   [InlineData("251", "0.1", false)]
   [InlineData("252", "0.09", false)]

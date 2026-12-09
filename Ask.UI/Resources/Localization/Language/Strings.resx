@@ -798,4 +798,5 @@
   <data name="input.voltage.range" xml:space="preserve"><value>Допустимо: {0}–{1} В, шаг {2} В</value></data>
   <data name="input.voltage.range.exceptions" xml:space="preserve"><value>Допустимо: {0}–{1} В, шаг {2} В; также {3} В</value></data>
   <data name="input.timeramp.placeholder" xml:space="preserve"><value>от 0,1 до 10 сек.</value></data>
+  <data name="input.electrical.number" xml:space="preserve"><value>Введите числовое значение</value></data>
 </root>

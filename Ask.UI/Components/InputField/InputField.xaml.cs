@@ -34,7 +34,8 @@ namespace Ask.UI.Components.InputField
       var range = values[6] as VoltageRange;
       return !Missing(required, MeasurementInputRequirements.FirstPoint, values[0]) &&
              !Missing(required, MeasurementInputRequirements.LastPoint, values[1]) &&
-             !Missing(required, MeasurementInputRequirements.Electrical, values[2]) &&
+             (!required.HasFlag(MeasurementInputRequirements.Electrical) ||
+               ElectricalRangeHintConverter.IsNumeric(values[2] as string)) &&
              (command is not { } mode ||
                (ElectricalRangeHintConverter.IsValid(mode, values[2] as string) &&
                 ModeParameterRangeHintConverter.IsDeviceVoltageValid(mode, range, values[2] as string))) &&
@@ -61,6 +62,9 @@ namespace Ask.UI.Components.InputField
   public sealed class ElectricalRangeHintConverter : System.Windows.Data.IMultiValueConverter
   {
     /// <summary>Проверяет число в том же формате, который использует исполнитель.</summary>
+    internal static bool IsNumeric(string? text) =>
+      double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value);
+
     internal static bool IsValid(MeasurementTypeCommand command, string? text) =>
       double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
       MeasurementErrorDefaults.IsInConfiguredRange(command, value);
@@ -68,9 +72,13 @@ namespace Ask.UI.Components.InputField
     /// <inheritdoc />
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-      if (values.Length < 5 || values[3] is not true ||
-          values[0] is not MeasurementTypeCommand command || values[1] is not string template)
+      if (values.Length < 5 || values[3] is not true || values[1] is not string template)
         return string.Empty;
+
+      if (values[0] is not MeasurementTypeCommand command)
+        return values.Length > 8 && !IsNumeric(values[4] as string)
+          ? values[8] as string ?? string.Empty
+          : string.Empty;
 
       if (IsValid(command, values[4] as string))
       {
@@ -169,6 +177,16 @@ namespace Ask.UI.Components.InputField
       (ElectricalRangeHintConverter.IsValid(command, ElectricalParameter) &&
        ModeParameterRangeHintConverter.IsDeviceVoltageValid(command, ConfiguredVoltageRange, ElectricalParameter));
 
+    public static readonly DependencyProperty VoltageRangeCommandProperty =
+      DependencyProperty.Register(nameof(VoltageRangeCommand), typeof(MeasurementTypeCommand?), typeof(InputField),
+        new PropertyMetadata(null, (sender, _) => ((InputField)sender).RefreshVoltageRange()));
+
+    public MeasurementTypeCommand? VoltageRangeCommand
+    {
+      get => (MeasurementTypeCommand?)GetValue(VoltageRangeCommandProperty);
+      set => SetValue(VoltageRangeCommandProperty, value);
+    }
+
     private static readonly DependencyPropertyKey ConfiguredVoltageRangePropertyKey =
       DependencyProperty.RegisterReadOnly(nameof(ConfiguredVoltageRange), typeof(VoltageRange), typeof(InputField),
         new PropertyMetadata(null));
@@ -187,7 +205,7 @@ namespace Ask.UI.Components.InputField
 
     private async void RefreshVoltageRange()
     {
-      var command = ElectricalRangeCommand;
+      var command = VoltageRangeCommand ?? ElectricalRangeCommand;
       (int Chassis, MeasurementTypeCommand Command)? request = null;
       if (IsLoaded && command is MeasurementTypeCommand.SI or MeasurementTypeCommand.PI_ACW or MeasurementTypeCommand.PI_DCW &&
           PointModel.ParsePointString(FirstPoint) is { DeviceNumber: > 0 } point)
@@ -401,6 +419,12 @@ namespace Ask.UI.Components.InputField
     /// Только геттер для получения активной шины.
     /// </summary>
     public BusPoint ActiveBus => BusSelector.SelectedBus;
+
+    private void BusSegment_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is RadioButton { Tag: BusPoint bus } && !BusSelector.IsExecuting)
+        BusSelector.SetCurrentValue(Controls.BusInput.SelectedBusProperty, bus);
+    }
 
     /// <summary>
     /// Активная группа шин (AB1..AB4).
