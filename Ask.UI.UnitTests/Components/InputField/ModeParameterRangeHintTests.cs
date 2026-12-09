@@ -84,6 +84,29 @@ public sealed class ModeParameterRangeHintTests
   }
 
   [Theory]
+  [InlineData(700, "0.1", "60", "10", "700", true)]
+  [InlineData(700, "0.1", "60", "10", "701", false)]
+  [InlineData(700, "0.1", "60", "10", "702", false)]
+  [InlineData(1000, "0.1", "60", "10", "702", true)]
+  [InlineData(1000, "0.1", "60", "10", "1000", true)]
+  [InlineData(1000, "0.1", "60", "10", "1001", false)]
+  [InlineData(1000, "", "60", "10", "1000", false)]
+  [InlineData(1000, "0.1", "61", "10", "1000", false)]
+  [InlineData(1000, "0.1", "60", "10.1", "1000", false)]
+  public void PiTestChecksSeparateCurrentTimeRampAndDeviceVoltage(int maxVoltage, string current,
+    string time, string ramp, string voltage, bool canStart)
+  {
+    var fields = MeasurementInputRequirements.FirstPoint | MeasurementInputRequirements.LastPoint |
+      MeasurementInputRequirements.Electrical | MeasurementInputRequirements.Time |
+      MeasurementInputRequirements.RampTime | MeasurementInputRequirements.Voltage;
+    var deviceRange = new VoltageRange { MinVoltage = 50, MaxVoltage = maxVoltage, Step = 2 };
+    var actual = new RequiredMeasurementFieldsConverter().Convert(
+      ["1.1.1", "1.1.2", current, time, voltage, ramp, deviceRange],
+      typeof(bool), (fields, (MeasurementTypeCommand?)null), CultureInfo.InvariantCulture);
+    Assert.Equal(canStart, actual);
+  }
+
+  [Theory]
   [InlineData("250", "0.1", true)]
   [InlineData("251", "0.1", false)]
   [InlineData("252", "0.09", false)]
