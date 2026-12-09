@@ -23,6 +23,7 @@
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Repeat"         Key="protocol.button.repeat" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Loop"           Key="protocol.button.loop" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Stop"           Key="protocol.button.stop" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Stopping"           Key="protocol.status.stopping" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_StepOver"       Key="protocol.button.stepover" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_StepInto"       Key="protocol.button.stepinto" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Continue"       Key="protocol.button.continue" />

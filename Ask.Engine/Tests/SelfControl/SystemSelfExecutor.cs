@@ -34,20 +34,20 @@ namespace Ask.Engine.Tests.SelfControl
     /// <param name="cancellationToken">Токен отмены.</param>
     private async Task ExecuteMeasurementProcess(ActionSettings settings, IUserInteractionService _messageService, IInputFieldProvider inputFieldProvider, IInputHighlightService inputHighlightService, CancellationToken cancellationToken)
     {
-      var managerShassi = ChassisManagers.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
+      var managerShassi = (await ChassisManagers.GetAllAsync(cancellationToken)).FirstOrDefault();
       if (managerShassi == null)
       {
         return;
       }
 
-      var meter = FastMeters.GetDevicesByNumberChassisAsync(managerShassi.Number).GetAwaiter().GetResult().FirstOrDefault();
+      var meter = (await FastMeters.GetDevicesByNumberChassisAsync(managerShassi.Number, cancellationToken)).FirstOrDefault();
       if (meter == null)
       {
         return;
       }
 
-      var dbc = (await SwitchingDevices.GetDevicesByNumberChassisAsync(managerShassi.Number)).FirstOrDefault();
-      var mkr = await RelaySwitchModules.GetDevicesByNumberChassisAsync(managerShassi.Number);
+      var dbc = (await SwitchingDevices.GetDevicesByNumberChassisAsync(managerShassi.Number, cancellationToken)).FirstOrDefault();
+      var mkr = await RelaySwitchModules.GetDevicesByNumberChassisAsync(managerShassi.Number, cancellationToken);
 
       await dbc.SelfTestManager.StartSelfCheck(
         _messageService.GetCancellationToken(),
@@ -75,7 +75,7 @@ namespace Ask.Engine.Tests.SelfControl
       dbc,
       meter);
 
-      var breakdownTester = (await BreakdownTesters.GetDevicesByNumberChassisAsync(managerShassi.Number)).FirstOrDefault();
+      var breakdownTester = (await BreakdownTesters.GetDevicesByNumberChassisAsync(managerShassi.Number, cancellationToken)).FirstOrDefault();
       if (breakdownTester != null)
       {
         await breakdownTester.SelfTestManager.StartSelfCheck(
@@ -88,7 +88,7 @@ namespace Ask.Engine.Tests.SelfControl
           meter);
       }
 
-      var powerSupply = (await PowerSupplies.GetDevicesByNumberChassisAsync(managerShassi.Number)).FirstOrDefault();
+      var powerSupply = (await PowerSupplies.GetDevicesByNumberChassisAsync(managerShassi.Number, cancellationToken)).FirstOrDefault();
       if (powerSupply != null)
       {
         await powerSupply.SelfTestManager.StartSelfCheck(

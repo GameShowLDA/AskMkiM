@@ -509,7 +509,7 @@
                                     <Icons:ArrowButton.Style>
                                         <Style TargetType="{x:Type Icons:ArrowButton}">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsMetrologyPanel, ElementName=ProtocolRoot}" Value="True">
+                                                <DataTrigger Binding="{Binding AutoHideInputPanelDuringExecution, ElementName=ProtocolRoot}" Value="True">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -816,6 +816,25 @@
                         </Grid.RowDefinitions>
 
                         <TextEditor:ProtocolListBoxUI x:Name="protocolTextBox" />
+
+                        <Border x:Name="StoppingNotice"
+                                Panel.ZIndex="1"
+                                Visibility="Collapsed"
+                                IsHitTestVisible="False"
+                                AutomationProperties.LiveSetting="Polite"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Margin="8"
+                                Padding="12,8"
+                                CornerRadius="9"
+                                BorderThickness="1"
+                                Background="{DynamicResource SettingsNestedGroupBackgroundSolidColorBrush}"
+                                BorderBrush="{DynamicResource TopPanelHoverBackgroundBrush}">
+                            <TextBlock Text="{Binding Source={StaticResource LS_Protocol_Stopping}, Path=Value}"
+                                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"/>
+                        </Border>
 
                         <GridSplitter
                             x:Name="SeparatorError"
