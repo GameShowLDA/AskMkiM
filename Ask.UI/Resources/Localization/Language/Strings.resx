@@ -832,4 +832,10 @@
   <data name="input.systemself.description" xml:space="preserve">
     <value>Проверка запускается без выбора модуля. Результаты появятся в протоколе.</value>
   </data>
+  <data name="settings.userinterface.commandSpacing.title" xml:space="preserve"><value>Интервал между командами</value></data>
+  <data name="settings.userinterface.commandSpacing.description" xml:space="preserve"><value>Отступ между командами программы контроля в долях высоты строки.</value></data>
+  <data name="settings.userinterface.commandSpacing.0" xml:space="preserve"><value>0</value></data>
+  <data name="settings.userinterface.commandSpacing.1" xml:space="preserve"><value>0,5</value></data>
+  <data name="settings.userinterface.commandSpacing.2" xml:space="preserve"><value>1</value></data>
+  <data name="settings.userinterface.commandSpacing.3" xml:space="preserve"><value>1,5</value></data>
 </root>

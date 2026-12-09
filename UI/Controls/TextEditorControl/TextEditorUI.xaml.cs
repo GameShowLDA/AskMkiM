@@ -710,6 +710,7 @@ namespace UI.Controls.TextEditorControl
       _liveDiagnostics = new Ask.UI.Controls.TextEditorControl.Diagnostics.LiveDiagnosticsController(textEditor);
       _inlineCommandSuggestion.Attach(_liveDiagnostics);
       _liveDiagnostics.Configure(FileType);
+      InitializeCommandSpacing();
     }
 
     /// <summary>

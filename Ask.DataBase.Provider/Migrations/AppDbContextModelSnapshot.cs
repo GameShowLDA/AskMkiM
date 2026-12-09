@@ -1021,6 +1021,9 @@ namespace Ask.DataBase.Provider.Migrations
                     b.Property<bool>("UseChainPointBodyBackgroundHighlighting")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("CommandSpacing")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("UseCommandAutoCollapse")
                         .HasColumnType("INTEGER");
 
