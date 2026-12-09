@@ -1,4 +1,5 @@
 ﻿using Ask.Core.Shared.DTO.Executor;
+using Ask.Engine.ControlCommandAnalyser.Model;
 using System.Text;
 using System.Text.RegularExpressions;
 using static Ask.LogLib.LoggerUtility;
@@ -140,7 +141,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
           continue;
         }
 
-        if (TryExtractQuotedComment(lines, model, current, ref nextLine, index, sourceColumns))
+        // In ЦУ, double quotes belong to the operator's message, not to a comment.
+        if (model is not CuCommandModel &&
+            TryExtractQuotedComment(lines, model, current, ref nextLine, index, sourceColumns))
         {
           changed = true;
           continue;
