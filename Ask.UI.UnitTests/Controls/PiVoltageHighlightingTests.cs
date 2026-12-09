@@ -333,6 +333,52 @@ public sealed class PiVoltageHighlightingTests
     Assert.All(colors.Skip(start).Take(token.Length), color => Assert.Equal(expected, color));
   }
 
+  [Theory]
+  [InlineData("Dark", "ЦУ")]
+  [InlineData("Light", "ЦУ")]
+  [InlineData("Dark", "СП")]
+  [InlineData("Light", "СП")]
+  public void SourceJumpEndsTextSpanAndHighlightsCommandAndLabels(string theme, string previous)
+  {
+    var document = new TextDocument($"80 {previous} Текст БП 999\n125 БП 80 310 {{ БП 777 }}\n310 КЦ");
+    using var highlighter = new DocumentHighlighter(document, Load(theme, "PK"));
+
+    Assert.Contains(highlighter.HighlightLine(1).Sections, section => section.Color.Name == "CommandText");
+    var jump = highlighter.HighlightLine(2).Sections;
+    Assert.DoesNotContain(jump, section => section.Color.Name == "CommandText");
+    Assert.Equal(new[] { "125", "80", "310" }, jump.Where(s => s.Color.Name == "CommandNumber")
+      .Select(s => document.GetText(s.Offset, s.Length)));
+    Assert.Equal("БП", document.GetText(Assert.Single(jump.Where(s => s.Color.Name == "Mnemonic")).Offset, 2));
+    Assert.Contains(jump, section => section.Color.Name == "Comment");
+    Assert.Contains(highlighter.HighlightLine(3).Sections, section => section.Color.Name == "Mnemonic");
+  }
+
+  [Theory]
+  [InlineData("Dark", "PK")]
+  [InlineData("Light", "PK")]
+  [InlineData("Dark", "OPKW")]
+  [InlineData("Light", "OPKW")]
+  public void JumpUsesCommandNumberColorsForItsTarget(string theme, string type)
+  {
+    const string line = "125 БП 310";
+    var colors = Colors(Load(theme, type), line);
+    Assert.All(colors.Take(3), color => Assert.Equal("CommandNumber", color));
+    Assert.All(colors.Skip(4).Take(2), color => Assert.Equal("Mnemonic", color));
+    Assert.All(colors.Skip(7), color => Assert.Equal("CommandNumber", color));
+  }
+
+  [Theory]
+  [InlineData("Dark")]
+  [InlineData("Light")]
+  public void SourceJumpHighlightsTargetOnContinuationLine(string theme)
+  {
+    var document = new TextDocument("125 бп\n    310\n400 КЦ");
+    using var highlighter = new DocumentHighlighter(document, Load(theme, "PK"));
+    var target = Assert.Single(highlighter.HighlightLine(2).Sections);
+    Assert.Equal("CommandNumber", target.Color.Name);
+    Assert.Equal("310", document.GetText(target.Offset, target.Length));
+  }
+
   private static IHighlightingDefinition Load(string theme, string type)
   {
     var assembly = typeof(TextEditorUI).Assembly;

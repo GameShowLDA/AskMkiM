@@ -785,6 +785,22 @@ namespace Ask.Core.Services.Errors.Models
     Vi_InvalidBus,
 
     #endregion
+
+    #region БП
+
+    [ErrorCodeTag("BP001")]
+    Bp_InvalidTargetLabel,
+
+    [ErrorCodeTag("BP002")]
+    Bp_SelfReferenceJump,
+
+    [ErrorCodeTag("BP003")]
+    Bp_TargetLabelNotFound,
+
+    [ErrorCodeTag("BP004")]
+    Bp_MultipleTargetLabels,
+
+    #endregion
   }
 
   /// <summary>
