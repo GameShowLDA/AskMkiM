@@ -247,6 +247,32 @@ public partial class ExecutionWorkspaceControl : UserControl
             return false;
         }
 
+        return RestoreLayout(
+            serializer => serializer.Deserialize(filePath),
+            () => File.Exists(FloatingWindowPlacementStore.GetCompanionPath(filePath))
+                ? File.OpenRead(FloatingWindowPlacementStore.GetCompanionPath(filePath))
+                : null);
+    }
+
+    internal (byte[] LayoutJson, byte[] DisplayXml) CaptureLayoutData()
+    {
+        using var layout = new MemoryStream();
+        using var display = new MemoryStream();
+        new JsonLayoutSerializer(WorkspaceDockManager).Serialize(layout);
+        FloatingWindowPlacementStore.Save(display, WorkspaceDockManager.FloatingWindows);
+        return (layout.ToArray(), display.ToArray());
+    }
+
+    internal bool TryRestoreLayoutData(byte[] layoutJson, byte[]? displayXml)
+    {
+        using var layout = new MemoryStream(layoutJson, writable: false);
+        return RestoreLayout(
+            serializer => serializer.Deserialize(layout),
+            () => displayXml is null ? null : new MemoryStream(displayXml, writable: false));
+    }
+
+    private bool RestoreLayout(Action<JsonLayoutSerializer> deserialize, Func<Stream?> openDisplay)
+    {
         var contentsById = _panes.Values.ToDictionary(item => item.ContentId, item => item.Content);
         DetachContentsFromCurrentLayout();
 
@@ -263,15 +289,22 @@ public partial class ExecutionWorkspaceControl : UserControl
                     args.Content = content ?? EmptyPaneContent;
                 }
             };
-            serializer.Deserialize(filePath);
+            deserialize(serializer);
             IndexRestoredPanes();
-            var owner = Window.GetWindow(this);
-            FloatingWindowPlacementStore.Restore(
-                FloatingWindowPlacementStore.GetCompanionPath(filePath),
-                WorkspaceDockManager.Layout,
-                WorkspaceDockManager.FloatingWindows,
-                owner is null ? nint.Zero : new WindowInteropHelper(owner).Handle);
-            return HasAllRequiredPanes();
+            if (!HasAllRequiredPanes())
+                return false;
+
+            using var display = openDisplay();
+            if (display is not null)
+            {
+                var owner = Window.GetWindow(this);
+                FloatingWindowPlacementStore.Restore(
+                    display,
+                    WorkspaceDockManager.Layout,
+                    WorkspaceDockManager.FloatingWindows,
+                    owner is null ? nint.Zero : new WindowInteropHelper(owner).Handle);
+            }
+            return true;
         }
         catch (Exception exception)
         {
