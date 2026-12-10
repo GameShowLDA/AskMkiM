@@ -59,11 +59,14 @@ public sealed class RmDiagnosticLocationTests
       source.LastIndexOf(invalid, StringComparison.Ordinal) }, diagnostics.Select(diagnostic => diagnostic.Offset));
   }
 
-  [Fact]
-  public void LiveAnalysisKeepsTheAddressErrorSeparateFromTheAutoVshWarning()
+  [Theory]
+  [InlineData("30 ")]
+  [InlineData("  030\t")]
+  public void LiveAnalysisKeepsTheAddressErrorSeparateFromTheAutoVshWarning(string prefix)
   {
     const string invalid = "1.6.[25,bad]";
-    const string source = "30 \u0420\u041c X1/1=1.6.1\r\n K6/1-2=" + invalid;
+    string header = prefix + "\u0420\u041c";
+    string source = header + " X1/1=1.6.1\r\n K6/1-2=" + invalid;
     var manager = CreateManager();
 
     var diagnostics = manager.AnalyzeSource(source);
@@ -74,6 +77,8 @@ public sealed class RmDiagnosticLocationTests
     Assert.Equal(invalid, source.Substring(error.Offset, error.Length));
     var warning = Assert.Single(diagnostics, diagnostic => diagnostic.Code == WarningCode.Gen_VshCommandAddedAutomatically.ToString());
     Assert.True(warning.IsWarning);
+    Assert.Equal(1, warning.LineNumber);
+    Assert.Equal(header.TrimStart(), source.Substring(warning.Offset, warning.Length));
     Assert.NotNull(warning.Suggestion);
   }
 
