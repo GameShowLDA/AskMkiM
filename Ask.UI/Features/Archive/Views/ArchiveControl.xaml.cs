@@ -78,6 +78,7 @@ namespace Ask.UI.Features.Archive.Views
     private bool _reviewRecheckInProgress;
 
     public Func<string, string, Task>? TranslateReviewProgramAsync { get; init; }
+    public Func<string, string, string, bool, bool, Task>? RunArchivedProgramAsync { get; init; }
 
     private readonly IArchiveOperationService _archiveOperations = ArchiveOperationServices.Current;
 
@@ -1891,6 +1892,7 @@ namespace Ask.UI.Features.Archive.Views
         _archiveOperations.CanEditArchives,
         IsReviewArchivePath,
         TranslateReviewProgramAsync == null ? null : GetSelectedReviewEntry()?.ErrorCount);
+      System.Windows.Input.CommandManager.InvalidateRequerySuggested();
     }
 
     /// <summary>
@@ -3573,19 +3575,19 @@ namespace Ask.UI.Features.Archive.Views
       FileInteractionEventAdapter.RaiseOpenFileInEditorAgain(_lastSelectedReviewFilePath);
     }
 
-    /// <summary>
-    /// Обрабатывает нажатие кнопки запуска файла в исполнителе.
-    /// </summary>
-    /// <param name="sender">Источник события.</param>
-    /// <param name="e">Аргументы события.</param>
-    public async Task RunSelectedFileInExecutorAsync()
+    public bool CanRunSelectedArchiveFile =>
+      RunArchivedProgramAsync != null &&
+      !_lastSelectedIsReviewEntry &&
+      !string.IsNullOrWhiteSpace(_lastSelectedArchivePath) &&
+      !IsReviewArchivePath(_lastSelectedArchivePath) &&
+      DeterminePreviewFileType(_lastSelectedEntryName) is FileType.PK or FileType.PKW or FileType.OPK or FileType.OPKW;
+
+    public Task RunSelectedFileInExecutorAsync() => RunSelectedFileInExecutorAsync(false, true);
+
+    public async Task RunSelectedFileInExecutorAsync(bool startStepByStep, bool isStepInto)
     {
-      if (_lastSelectedIsReviewEntry ||
-          string.IsNullOrWhiteSpace(_lastSelectedArchivePath) ||
-          string.IsNullOrWhiteSpace(_lastSelectedEntryName))
-      {
+      if (!CanRunSelectedArchiveFile || RunArchivedProgramAsync is not { } runProgram)
         return;
-      }
 
       try
       {
@@ -3606,51 +3608,12 @@ namespace Ask.UI.Features.Archive.Views
           : Encoding.GetEncoding(866);
 
         await File.WriteAllTextAsync(tempFilePath, text, encoding);
-        FileInteractionEventAdapter.RaiseOpenFileInEditorAgain(tempFilePath, Path.GetFileName(sourceArchivePath));
-
-        await Task.Delay(120);
-        if (!TryExecuteRunCommand())
-        {
-          ShowArchiveNotification(
-            "Запуск в исполнителе",
-            "Файл открыт, но не удалось автоматически запустить исполнитель. Запустите через меню Выполнение -> Запуск.",
-            NotificationType.Warning);
-        }
+        await runProgram(tempFilePath, text, Path.GetFileName(sourceArchivePath), startStepByStep, isStepInto);
       }
       catch (Exception ex)
       {
         ShowArchiveNotification("Запуск в исполнителе", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
       }
-    }
-
-    /// <summary>
-    /// Пытается выполнить команду запуска (RunCommand) из контекста главного окна.
-    /// </summary>
-    /// <returns>true, если команда успешно выполнена; иначе false.</returns>
-    private static bool TryExecuteRunCommand()
-    {
-      var mainWindow = System.Windows.Application.Current?.MainWindow;
-      if (mainWindow?.DataContext == null)
-      {
-        return false;
-      }
-
-      var translationProp = mainWindow.DataContext.GetType().GetProperty("Translation");
-      var translationVm = translationProp?.GetValue(mainWindow.DataContext);
-      if (translationVm == null)
-      {
-        return false;
-      }
-
-      var runCommandProp = translationVm.GetType().GetProperty("RunCommand");
-      var runCommand = runCommandProp?.GetValue(translationVm) as ICommand;
-      if (runCommand == null || !runCommand.CanExecute(null))
-      {
-        return false;
-      }
-
-      runCommand.Execute(null);
-      return true;
     }
 
     /// <summary>
@@ -3713,6 +3676,7 @@ namespace Ask.UI.Features.Archive.Views
       try
       {
         _reviewRecheckInProgress = true;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         var reviewArchivePath = Path.GetFullPath(_lastSelectedArchivePath);
         var canPublish = _archiveOperations.CanEditArchives;
         var knownSources = _currentGridEntries
@@ -3860,6 +3824,7 @@ namespace Ask.UI.Features.Archive.Views
       finally
       {
         _reviewRecheckInProgress = false;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
       }
     }
 
@@ -3913,11 +3878,16 @@ namespace Ask.UI.Features.Archive.Views
       }
     }
 
+    public bool CanReadSelectedReviewProgram => GetReviewProgramForExecution() != null;
+
+    private ArchiveEntryInfo? GetReviewProgramForExecution() =>
+      !_reviewRecheckInProgress &&
+      GetSelectedReviewEntry() is { ErrorCount: 0, SourceFilePath: { } path } entry &&
+      IsSupportedReviewFilePath(path) ? entry : null;
+
     public async Task<(string Path, string Text)?> ReadSelectedReviewProgramAsync()
     {
-      if (_reviewRecheckInProgress ||
-          GetSelectedReviewEntry() is not { ErrorCount: 0, SourceFilePath: { } path } entry ||
-          !IsSupportedReviewFilePath(path))
+      if (GetReviewProgramForExecution() is not { SourceFilePath: { } path } entry)
       {
         ShowArchiveNotification("Выполнение", "Выберите файл со статусом «ОК» в архиве на проверке.", NotificationType.Warning);
         return null;
@@ -3959,6 +3929,7 @@ namespace Ask.UI.Features.Archive.Views
       try
       {
         _reviewRecheckInProgress = true;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         var reviewArchivePath = _lastSelectedArchivePath;
         var entryName = _lastSelectedEntryName;
         var reviewFilePath = _lastSelectedReviewFilePath;
@@ -4008,6 +3979,7 @@ namespace Ask.UI.Features.Archive.Views
       finally
       {
         _reviewRecheckInProgress = false;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
       }
     }
 

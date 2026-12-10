@@ -11,6 +11,7 @@ using Ask.Diagnostics.Abstractions;
 using Ask.Diagnostics.Models;
 using Ask.UI.Shared.Formatting;
 using Ask.UI.Features.Archive.Views;
+using Ask.UI.Features.ProtocolNew.Execution;
 using Message;
 using System.IO;
 using System.Text;
@@ -471,7 +472,21 @@ namespace MainWindowProgram.Services
     /// в соответствии с успешностью распознавания.
     /// </summary>
     /// <returns>Задача, представляющая асинхронную операцию трансляции.</returns>
-    internal async Task<TranslatorItem?> BuildReviewProgramAsync(string filePath, string source)
+    internal Task<TranslatorItem?> BuildReviewProgramAsync(string filePath, string source) =>
+      BuildArchivedProgramAsync(filePath, source, archiveName: null);
+
+    internal async Task RunArchivedProgramAsync(string filePath, string source, string archiveName,
+      bool startStepByStep, bool isStepInto)
+    {
+      if (ExecutionRunGuard.GetActivity().IsBusy)
+        return;
+
+      var runContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Run);
+      if (await BuildArchivedProgramAsync(filePath, source, archiveName) is { } translated)
+        await RunTranslatedItemAsync(translated, runContainer, startStepByStep, isStepInto);
+    }
+
+    private async Task<TranslatorItem?> BuildArchivedProgramAsync(string filePath, string source, string? archiveName)
     {
       if (Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy)
         throw new InvalidOperationException("Дождитесь завершения выполнения программы контроля.");
@@ -479,182 +494,129 @@ namespace MainWindowProgram.Services
       var fileName = Path.GetFileName(filePath);
       var fileType = FileTypeResolver.DetermineFromPath(filePath);
       var encoding = FileTypeResolver.UsesUtf8Encoding(fileType) ? Encoding.UTF8 : Encoding.GetEncoding(866);
-      var model = new TextEditorModel(filePath, fileName, fileName, encoding) { SavedTextSnapshot = source };
+      var model = new TextEditorModel(filePath, fileName, fileName, encoding)
+      {
+        SavedTextSnapshot = source,
+        SourceArchiveName = archiveName,
+      };
       var editor = new TextEditorUI(fileType, model) { Text = source };
       return TryPrepareTextForTranslation(editor, out var text)
         ? await CreateNewTranslator(editor, text, preserveSourceOnFailure: true)
         : null;
     }
 
+    internal bool CanBuild()
+    {
+      if (ExecutionRunGuard.GetActivity().IsBusy)
+        return false;
+
+      return _multiWindow.GetActiveWorkspaceControl() switch
+      {
+        ArchiveControl archive => archive.TranslateReviewProgramAsync != null && archive.CanReadSelectedReviewProgram,
+        TextEditorContainer container => GetActiveDockItem(container)?.Content switch
+        {
+          TextEditorUI editor => IsSupportedExecutionSource(editor),
+          TranslatorItem translator => translator.GetLeftBox().GetTextEditor() is { } source
+            && IsSupportedExecutionSource(source),
+          _ => false,
+        },
+        _ => false,
+      };
+    }
+
+    internal bool CanRun()
+    {
+      if (CanBuild())
+        return true;
+
+      if (ExecutionRunGuard.GetActivity().IsBusy)
+        return false;
+
+      return _multiWindow.GetActiveWorkspaceControl() switch
+      {
+        ArchiveControl archive => archive.CanRunSelectedArchiveFile,
+        TextEditorContainer container => GetActiveDockItem(container)?.Content is RunControl { IsTransferringSource: false } run
+          && GetRunEditor(run) is { } editor
+          && IsSupportedExecutionSource(editor),
+        _ => false,
+      };
+    }
+
+    private static DockItem? GetActiveDockItem(TextEditorContainer container) =>
+      container.GetDockControl()?.ActiveItem;
+
     public async Task BuildAsync()
     {
-      if (_multiWindow.GetActiveWorkspaceControl() is ArchiveControl archive)
-      {
-        await archive.TranslateSelectedReviewFileAsync();
+      if (!CanBuild())
         return;
-      }
 
-      var editor = _multiWindow.GetActiveTextEditor(EditorType.TextEditor);
-      var translationContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Translator);
-
-      if (editor != null && !EnsureSupportedExecutionSource(editor))
+      switch (_multiWindow.GetActiveWorkspaceControl())
       {
-        return;
-      }
-
-      if (editor == null && translationContainer != null)
-      {
-        await TryUpdateExistingTranslator(translationContainer);
-      }
-      else if (editor != null)
-      {
-        await TryCreateNewTranslator(editor);
-      }
-      else
-      {
-        ShowEditorNotFoundError();
+        case ArchiveControl archive:
+          await archive.TranslateSelectedReviewFileAsync();
+          break;
+        case TextEditorContainer container when GetActiveDockItem(container) is { } item:
+          if (item.Content is TextEditorUI editor)
+            await TryCreateNewTranslator(editor);
+          else if (item.Content is TranslatorItem translator && translator.GetLeftBox().GetTextEditor() is { } source)
+            await EditExistingTranslator(source, item);
+          break;
       }
     }
 
-    /// <summary>
-    /// Запускает процесс трансляции текущего открытого текста из редактора.
-    /// Выполняет распознавание команд, логирует результат и применяет подсветку
-    /// в соответствии с успешностью распознавания.
-    /// </summary>
-    /// <returns>Задача, представляющая асинхронную операцию трансляции.</returns>
     public async Task RunAsync(bool startStepByStep = false, bool isStepInto = true)
     {
-      if (_multiWindow.GetActiveWorkspaceControl() is ArchiveControl archive)
-      {
-        if (Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy)
-          return;
-
-        if (await archive.ReadSelectedReviewProgramAsync() is { } program &&
-            await BuildReviewProgramAsync(program.Path, program.Text) is { } translated)
-        {
-          var reviewRunContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Run);
-          await RunTranslatedItemAsync(translated, reviewRunContainer, startStepByStep, isStepInto);
-        }
+      if (!CanRun())
         return;
-      }
 
-      var editor = _multiWindow.GetActiveTextEditor(EditorType.TextEditor);
-      var container = _multiWindow.GetActiveTextEditorContainer(EditorType.Translator);
       var runContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Run);
-      var isRunContainerActive = editor == null
-        && (ReferenceEquals(_multiWindow.GetActiveWorkspaceControl(), runContainer)
-          || runContainer?.GetDockControl().DockItems.Any(
-            item => item.IsActiveItem && item.Content is RunControl) == true);
-
-      if (editor != null && !EnsureSupportedExecutionSource(editor))
+      switch (_multiWindow.GetActiveWorkspaceControl())
       {
-        return;
-      }
-
-      if (editor != null)
-      {
-        await BuildAsync();
-        container = _multiWindow.GetActiveTextEditorContainer(EditorType.Translator);
-      }
-      else if (container == null && runContainer == null)
-      {
-        MessageBoxCustom.Show(
-            $"Не удалось запустить исполнитель программы контроля.",
-            "Ошибка запуска программы контроля",
-            image: MessageBoxImage.Error);
-        return;
-      }
-
-      var actualContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Translator);
-
-      if (isRunContainerActive)
-      {
-        container = runContainer;
-      }
-      else if (container == null && runContainer != null)
-      {
-        container = runContainer;
-      }
-
-      if (!isRunContainerActive && actualContainer != null && !ReferenceEquals(container, actualContainer))
-      {
-        container = actualContainer;
-      }
-
-      if (container == null)
-      {
-        MessageBoxCustom.Show(
-          "Не удалось найти окно транслятора или исполнителя.",
-          "Ошибка запуска программы контроля",
-          image: MessageBoxImage.Error);
-        return;
-      }
-
-      var dockManager = container.GetDockControl();
-      if (dockManager == null)
-      {
-        return;
-      }
-
-      DockItem? foundDockItem = null;
-
-      for (int i = 0; i < 500; i++)
-      {
-        if (dockManager.DockItems.Count > 0)
-        {
-          foundDockItem = dockManager.DockItems.FirstOrDefault(item => item.IsActiveItem == true);
-          if (foundDockItem != null)
+        case ArchiveControl archive:
+          if (archive.CanRunSelectedArchiveFile)
           {
+            await archive.RunSelectedFileInExecutorAsync(startStepByStep, isStepInto);
             break;
           }
-        }
 
-        await Task.Delay(10);
-      }
-
-      if (foundDockItem?.Content is not TranslatorItem translator)
-      {
-        if (foundDockItem?.Content is RunControl run)
-        {
-          if (run.IsTransferringSource || Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy)
-            return;
-
-          var actualTextEditor = GetRunEditor(run);
-          if (actualTextEditor == null)
+          if (await archive.ReadSelectedReviewProgramAsync() is { } program &&
+              await BuildReviewProgramAsync(program.Path, program.Text) is { } translated)
           {
-            ShowEditorNotFoundError();
-            return;
+            await RunTranslatedItemAsync(translated, runContainer, startStepByStep, isStepInto);
           }
+          break;
+        case TextEditorContainer container when GetActiveDockItem(container) is { } item:
+          switch (item.Content)
+          {
+            case TextEditorUI editor:
+              if (await TryCreateNewTranslator(editor) is { } built)
+                await RunTranslatedItemAsync(built, runContainer, startStepByStep, isStepInto);
+              break;
+            case TranslatorItem translator:
+              await RunTranslatedItemAsync(translator, runContainer, startStepByStep, isStepInto);
+              break;
+            case RunControl run when GetRunEditor(run) is { } translatedEditor:
+              var sourceEditor = run.SourceEditor;
+              run.IsTransferringSource = true;
+              try
+              {
+                if (!item.Close())
+                  return;
+              }
+              finally
+              {
+                run.IsTransferringSource = false;
+              }
 
-          var runDockItem = runContainer?.GetDockControl().DockItems
-            .FirstOrDefault(item => item.Content == run);
-          var sourceEditor = run.SourceEditor;
-          run.IsTransferringSource = true;
-          try
-          {
-            if (runDockItem?.Close() != true)
-              return;
+              var runControl = new RunControl
+              {
+                TranslationModels = run.TranslationModels,
+                TranslatedSourceText = run.TranslatedSourceText,
+              };
+              await PrepareRun(runContainer, translatedEditor, runControl, startStepByStep, isStepInto, sourceEditor);
+              break;
           }
-          finally
-          {
-            run.IsTransferringSource = false;
-          }
-
-          var runControl = new RunControl
-          {
-            TranslationModels = run.TranslationModels,
-            TranslatedSourceText = run.TranslatedSourceText,
-          };
-          await PrepareRun(runContainer, actualTextEditor, runControl, startStepByStep, isStepInto, sourceEditor);
-        }
-        else
-        {
-          return;
-        }
-      }
-      else
-      {
-        await RunTranslatedItemAsync(translator, runContainer, startStepByStep, isStepInto);
+          break;
       }
     }
 
@@ -841,51 +803,20 @@ namespace MainWindowProgram.Services
     /// Пытается создать новый транслятор, используя текст из указанного редактора.
     /// </summary>
     /// <param name="editor">Редактор с исходным текстом.</param>
-    private async Task TryCreateNewTranslator(TextEditorUI editor)
+    private async Task<TranslatorItem?> TryCreateNewTranslator(TextEditorUI editor)
     {
       if (!TryPrepareTextForTranslation(editor, out var text))
       {
-        return;
+        return null;
       }
 
       if (_multiWindow.RemoveActiveTextEditor(true))
       {
         EditorEventAdapter.RaiseTextEditorContainerClosing(true, editor.TextEditorModel.OriginalFileName);
-        await CreateNewTranslator(editor, text);
-      }
-    }
-
-    /// <summary>
-    /// Пытается обновить существующий транслятор, если активен соответствующий элемент интерфейса.
-    /// </summary>
-    /// <param name="container">Контейнер, содержащий редактор трансляции.</param>
-    private async Task TryUpdateExistingTranslator(TextEditorContainer container)
-    {
-      var dockManager = container.GetDockControl();
-      if (dockManager == null)
-      {
-        return;
+        return await CreateNewTranslator(editor, text);
       }
 
-      var foundDockItem = dockManager.DockItems.FirstOrDefault(item => item.IsActiveItem == true);
-      if (foundDockItem?.Content is not TranslatorItem translator)
-      {
-        return;
-      }
-
-      var editor = translator.GetLeftBox().GetTextEditor();
-      if (editor == null)
-      {
-        ShowEditorNotFoundError();
-        return;
-      }
-
-      if (!EnsureSupportedExecutionSource(editor))
-      {
-        return;
-      }
-
-      await EditExistingTranslator(editor, foundDockItem);
+      return null;
     }
 
     private static bool EnsureSupportedExecutionSource(TextEditorUI editor)

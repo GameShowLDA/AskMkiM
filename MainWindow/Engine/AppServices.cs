@@ -35,6 +35,7 @@ namespace MainWindowProgram.Engine
       var crashReporter = ServiceLocator.Services.GetRequiredService<IExceptionDiagnosticReporter>();
       var translation = new TranslationServices(multi, file, crashReporter);
       file.TranslateReviewProgramAsync = translation.BuildReviewProgramAsync;
+      file.RunArchivedProgramAsync = translation.RunArchivedProgramAsync;
       var run = new RunServices(multi, file);
 
       var viewModel = new MainWindowViewModel(
