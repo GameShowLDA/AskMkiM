@@ -16,18 +16,6 @@ public partial class CommandTranslationManager
   /// Equipment configuration is read by the regular parsers; no commands are executed.
   /// </summary>
   public IReadOnlyList<SourceDiagnostic> AnalyzeSource(string text, CancellationToken cancellationToken = default)
-    => AnalyzeSourceCore(text, cancellationToken, null);
-
-  /// <summary>Returns source issues for the live table without changing execution models.</summary>
-  public IReadOnlyList<IDisplayIssue> AnalyzeSourceIssues(string text, CancellationToken cancellationToken = default)
-  {
-    var issues = new List<IDisplayIssue>();
-    AnalyzeSourceCore(text, cancellationToken, issues);
-    return issues;
-  }
-
-  private IReadOnlyList<SourceDiagnostic> AnalyzeSourceCore(
-    string text, CancellationToken cancellationToken, List<IDisplayIssue>? issues)
   {
     cancellationToken.ThrowIfCancellationRequested();
     if (string.IsNullOrWhiteSpace(text)) return Array.Empty<SourceDiagnostic>();
@@ -65,16 +53,6 @@ public partial class CommandTranslationManager
         generatedVsh = vsh;
         vshInsertionRm = rm;
       }
-    }
-
-    if (issues != null)
-    {
-      foreach (var model in sourceModels)
-      {
-        issues.AddRange(model.Errors);
-        issues.AddRange(model.Warnings);
-      }
-      return Array.Empty<SourceDiagnostic>();
     }
 
     var diagnostics = MapDiagnostics(text, sourceModels, cancellationToken);

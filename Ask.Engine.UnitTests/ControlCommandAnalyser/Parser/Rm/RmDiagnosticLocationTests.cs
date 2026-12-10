@@ -80,21 +80,6 @@ public sealed class RmDiagnosticLocationTests
   private static CommandTranslationManager CreateManager() =>
     new(new[] { new RmCommandParser(() => Array.Empty<LegacyRelaySwitchModuleInfo>()) });
 
-  [Fact]
-  public void LiveTablePreservesSourceIssuesAndMatchesUnderlining()
-  {
-    const string source = "30 РМ X1/1=1.6.1\r\n K6/1-2=1.6.[25,bad]";
-    var manager = CreateManager();
-    var issues = manager.AnalyzeSourceIssues(source);
-    var diagnostics = manager.AnalyzeSource(source);
-    Assert.Contains(issues, issue => issue is ErrorItem { Code: ErrorCode.Rm_CannotParseExpression, SourceLineNumber: 2 });
-    Assert.Contains(issues, issue => issue is WarningItem { Code: WarningCode.Gen_VshCommandAddedAutomatically });
-    foreach (var diagnostic in diagnostics)
-      Assert.Contains(issues, issue => issue.CodeString == diagnostic.Code
-        && issue.Description == diagnostic.Description && issue.IsWarning == diagnostic.IsWarning);
-    Assert.Empty(manager.AnalyzeSourceIssues(string.Empty));
-  }
-
   private static (ErrorItem[], SourceDiagnostic[]) Analyze(string source)
   {
     using var scope = CommandsModel.BeginAnalysisScope();
