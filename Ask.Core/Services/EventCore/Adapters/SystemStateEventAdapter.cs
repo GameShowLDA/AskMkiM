@@ -100,5 +100,9 @@ namespace Ask.Core.Services.EventCore.Adapters
     /// </summary>
     public static void RaiseDeviceConfigurationChanged() =>
       EventAggregator.Publish(new SystemStateEvents.DeviceConfigurationChanged());
+
+    /// <summary>Генерирует событие изменения режима совместимости со старой системой.</summary>
+    public static void RaiseLegacyCompatibilityModeChanged() =>
+      EventAggregator.Publish(new SystemStateEvents.LegacyCompatibilityModeChanged());
   }
 }

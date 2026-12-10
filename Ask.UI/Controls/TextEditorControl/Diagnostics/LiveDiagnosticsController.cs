@@ -40,6 +40,7 @@ public sealed class LiveDiagnosticsController
     editor.DocumentChanged += OnTextChanged;
     editor.Loaded += OnLoaded;
     editor.Unloaded += OnUnloaded;
+    editor.IsVisibleChanged += OnIsVisibleChanged;
     editor.MouseHover += OnMouseHover;
     editor.MouseMove += OnMouseMove;
     editor.MouseLeave += (_, _) => _hoverPopup.ScheduleClose();
@@ -66,7 +67,7 @@ public sealed class LiveDiagnosticsController
   public void Refresh()
   {
     CancelPending();
-    if (!_enabled || _editor.IsReadOnly || !_editor.IsLoaded || _editor.Document == null) return;
+    if (!_enabled || _editor.IsReadOnly || !_editor.IsLoaded || !_editor.IsVisible || _editor.Document == null) return;
     if (!UserInterfaceConfig.GetSyntaxErrorUnderlining() && !UserInterfaceConfig.GetStyleErrorUnderlining()) return;
     var cancellation = new CancellationTokenSource();
     _pending = cancellation;
@@ -145,6 +146,8 @@ public sealed class LiveDiagnosticsController
   {
     if (_settingsSubscribed) return;
     EventAggregator.Subscribe<EditorEvents.DiagnosticUnderliningChanged>(OnDiagnosticUnderliningChanged);
+    EventAggregator.Subscribe<SystemStateEvents.DeviceConfigurationChanged>(OnDeviceConfigurationChanged);
+    EventAggregator.Subscribe<SystemStateEvents.LegacyCompatibilityModeChanged>(OnLegacyCompatibilityModeChanged);
     _settingsSubscribed = true;
   }
 
@@ -156,6 +159,23 @@ public sealed class LiveDiagnosticsController
       if (_editor.IsLoaded) RefreshVisibility();
     });
   }
+
+  private void OnDeviceConfigurationChanged(SystemStateEvents.DeviceConfigurationChanged _) => RefreshEnvironment();
+
+  private void OnLegacyCompatibilityModeChanged(SystemStateEvents.LegacyCompatibilityModeChanged _) => RefreshEnvironment();
+
+  private void RefreshEnvironment()
+  {
+    if (_editor.Dispatcher.CheckAccess()) Refresh();
+    else _editor.Dispatcher.InvokeAsync(() =>
+    {
+      if (_editor.IsLoaded) Refresh();
+    });
+  }
+
+  // Cached tab hosts can hide editors without unloading them. Cancel stale work
+  // when hidden and analyze against the current environment when shown again.
+  private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => Refresh();
 
   private void RefreshVisibility()
   {
@@ -179,6 +199,8 @@ public sealed class LiveDiagnosticsController
     CancelPending();
     DetachWindow();
     EventAggregator.Unsubscribe<EditorEvents.DiagnosticUnderliningChanged>(OnDiagnosticUnderliningChanged);
+    EventAggregator.Unsubscribe<SystemStateEvents.DeviceConfigurationChanged>(OnDeviceConfigurationChanged);
+    EventAggregator.Unsubscribe<SystemStateEvents.LegacyCompatibilityModeChanged>(OnLegacyCompatibilityModeChanged);
     _settingsSubscribed = false;
   }
 
