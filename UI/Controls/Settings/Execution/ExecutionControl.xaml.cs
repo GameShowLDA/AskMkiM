@@ -191,8 +191,12 @@ namespace UI.Controls.Settings.Execution
 
     public async Task SaveData()
     {
+      var role = Ask.Core.Services.Config.AppSettings.RoleAuthorizationConfig.CurrentRole;
+      var settings = GetModel();
       await SaveHardwareErrorSimulationSettingsAsync();
-      await ExecutionConfig.SaveExecutionModel(GetModel());
+      if (role != Ask.Core.Services.Config.AppSettings.RoleAuthorizationConfig.CurrentRole)
+        return;
+      await ExecutionConfig.SaveExecutionModel(settings);
       _baseExecutionModel = await ExecutionConfig.GetExecitonModel();
 
       Error.Visibility = Visibility.Collapsed;

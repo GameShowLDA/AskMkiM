@@ -602,6 +602,8 @@ namespace MainWindowProgram
     {
       if (DrawerHostService.Instance.ShouldBlockGlobalInput ||
           SystemStateManager.GetIsLocked() ||
+          Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy ||
+          SystemStateManager.GetIsControlProgramActive() ||
           _isUserSwitchInProgress)
       {
         return;
@@ -637,7 +639,8 @@ namespace MainWindowProgram
 
         RoleApplicationConfigurator.Apply(authenticatedRole);
 
-        AdminConfig.SetAdminRights(authenticatedRole.Role == RoleType.Root);
+        await DatabaseInitializer.ApplyRoleSettingsAsync();
+        HotkeyBinderManager.AttachAllHotkeys(this, DataContext);
         RestoreWorkspaceSession(authenticatedRole.Role);
         UpdateCurrentUserBadge();
         await loginWindowManager.CloseAsync();

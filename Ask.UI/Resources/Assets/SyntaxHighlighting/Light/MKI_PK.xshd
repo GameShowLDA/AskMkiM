@@ -30,6 +30,7 @@
 		<Import ruleSet="QuotedAnnotations"/>
 		<Rule color="ChainDelimiter">=</Rule>
 		<Rule color="CommandNumber">^\s*\d+(?=\s+[\p{L}_]+(?:\s|$))</Rule>
+		<Rule color="CommandNumber">(?i)(?&lt;=^[ \t]*\d+[ \t]+УП[ \t]+)[+-]?\d+(?=[ \t]|$|\{|//|/\*)</Rule>
 		<Rule color="CommandNumber">\^\d+</Rule>
 
 		<!-- Chain delimiters and reference labels. -->
@@ -179,7 +180,7 @@
 		<Import ruleSet="OkFields"/>
 
 		<!--Время-->
-		<Rule color="Time">\s\d+\s*[мm]?[сsСS]\b</Rule>
+		<Rule color="Time">(?i)(?&lt;![\w.])\d+(?:[.,]\d+)?[\t\p{Zs}]*(?:м[сc]|m[сs]|[сcs])\b</Rule>
 		
 		<!--Напряжение-->
 		<!-- Альтернативные напряжения вместе со скобками, до обычных правил напряжения. -->
@@ -190,21 +191,22 @@
 		<!-- Универсальное правило -->
 		<Rule color="Voltage">(?i)(^|[^A-Za-zА-Яа-я0-9_])((В|кВ|МВ|ГВ|нВ|мкВ|мВ|пВ)\s*&lt;\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(В|кВ|МВ|ГВ|нВ|мкВ|мВ|пВ))</Rule>
 
-
 		<!--Сопротивление-->
 
-		<!-- Диапазон типа 94<кОм<106 -->
-		<Rule color="Resistance">(?i)\d+(?:[.,]\d+)?&lt;(?:Ом|кОм|МОм|ГОм|нф|мкф|пф)&lt;\d+(?:[.,]\d+)?</Rule>
-
-		<!-- Случаи с R> -->
-		<Rule color="Resistance">(?i)R&gt;\d+(?:[.,]\d+)?(Ом|кОм|МОм|ГОм|нф|мкф|пф)</Rule>
-
-		<!-- Универсальное правило -->
-		<Rule color="Resistance">(?i)(Ом|кОм|МОм|ГОм|нф|мкф|пф)&lt;\d+(?:[.,]\d+)?</Rule>
-
-		<!-- Универсальное правило — только с < -->
-		<Rule color="Resistance">(?i)\d+(?:[.,]\d+)?\s?&lt;\s?(Ом|кОм|МОм|ГОм|нф|мкф|пф)</Rule>
-
+		<!-- Resistance limits: full ranges first, then one-sided comparisons. -->
+		<Span color="Resistance">
+			<Begin>(?i)(?&lt;![\w.])(?:[RР](?=[\t\p{Zs}]*=[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.]))|[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?=[\t\p{Zs}]*=[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.])))</Begin>
+			<End>(?i)(?&lt;=(?:[кмг]?Ом|[нп]?Ф|мкФ))(?![\w.])|$</End>
+			<RuleSet>
+				<Rule color="ChainDelimiter">=</Rule>
+			</RuleSet>
+		</Span>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?:[\t\p{Zs}]*[кмг]?Ом)?[\t\p{Zs}]*&lt;[\t\p{Zs}]*[RР][\t\p{Zs}]*&lt;[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?:[\t\p{Zs}]*[кмг]?Ом)?(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[RР][\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*[кмг]?Ом[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[RР](?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])(?:[кмг]?Ом|[нп]?Ф|мкФ)[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.])</Rule>
 
 		<!--Комментарии-->
 		<!-->Span color="Comment" begin="{" end="}" multiline="true"/>
@@ -308,6 +310,19 @@
 				<Import ruleSet="QuotedAnnotations"/>
 				<Rule color="Mnemonic">(?i)\bБП(?=[ \t]|$)</Rule>
 				<Rule color="CommandNumber">\b\d+\b</Rule>
+			</RuleSet>
+		</Span>
+
+		<!-- УП can also put its label on the following line. -->
+		<Span multiline="true">
+			<Begin color="CommandNumber">(?i)^[ \t]*\d+(?=[ \t]+УП[ \t]*(?:$|\{|//|/\*))</Begin>
+			<End>(?=^[ \t]*\d+[ \t]+[\p{L}_]+(?=[ \t]|$))</End>
+			<RuleSet>
+				<Rule color="Mnemonic">(?i)\bУП(?=[ \t]|$|\{|//|/\*)</Rule>
+				<Span color="Comment" begin="\{" end="\}" multiline="true"/>
+				<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
+				<Span color="Comment" begin="//" end="$"/>
+				<Rule color="CommandNumber">(?&lt;=^[ \t]*)[+-]?\d+(?=[ \t]*(?:$|\{|//|/\*))</Rule>
 			</RuleSet>
 		</Span>
 

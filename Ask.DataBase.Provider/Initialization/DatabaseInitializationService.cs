@@ -85,6 +85,7 @@ public static class DatabaseInitializationService
     await EnsureBreakdownTesterSystemInsulationResistanceColumnAsync(databasePath, report, progress, cancellationToken);
     await EnsureLegacyMkiHardwareProfilesStorageAsync(databasePath, report, progress, cancellationToken);
     await EnsurePowerSupplyStorageAsync(databasePath, cancellationToken);
+    await Ask.DataBase.Provider.Services.UiLayoutStorage.EnsureSchemaAsync(databasePath, cancellationToken);
     await EnsureSupportedBusPairsColumnsAsync(databasePath, report, progress, cancellationToken);
     await EnsureDefaultDataAsync(databasePath, report, progress, cancellationToken);
 
@@ -323,6 +324,8 @@ public static class DatabaseInitializationService
     }
 
     report.SeededHotkeys += addedHotkeys;
+    await new Ask.DataBase.Provider.Services.Settings.RoleSettingsStore(options)
+      .InitializeProfilesAsync(cancellationToken);
   }
 
   private static async Task EnsureLegacyCompatibilityModeColumnAsync(

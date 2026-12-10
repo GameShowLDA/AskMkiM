@@ -1,28 +1,58 @@
 <?xml version="1.0"?>
 
-<SyntaxDefinition name="MKI" extensions=".pk;.pkw;" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
-	<Color name="Comment" foreground="#3B6A3A" fontWeight="bold" />
-	<Color name="Mnemonic" foreground="#A86B00" fontWeight="bold" />
-	<Color name="CommandNumber" foreground="#2F8F4E" fontWeight="bold" />
-	<Color name="Resistance" foreground="#C62828" fontWeight="bold" />
-	<Color name="Voltage" foreground="#C62828" fontWeight="bold" />
-	<Color name="VoltageOptions" foreground="#B63E3E" fontWeight="bold" />
-	<Color name="Time" foreground="#C62828" fontWeight="bold" />
-	<Color name="Wire" foreground="#C62828" fontWeight="bold" />
-	<Color name="OkParam" foreground="#006FCB" fontWeight="bold" />
-	<Color name="RmPoint" foreground="#007C91" fontWeight="bold" />
-	<Color name="RmAddress" foreground="#B85A00" fontWeight="bold" />
-	<Color name="OkValue" foreground="#0087A8" fontWeight="bold" />
+<SyntaxDefinition name="MKI" extensions=".opk;.opkw" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
 	<Color name="ErrorLine" foreground="#C62828" fontWeight="bold" />
 
-	<RuleSet ignoreCase="false">
+	<RuleSet name="QuotedAnnotations">
+		<Rule color="Comment">"[^"\r\n]*"|'[^'\r\n]*'</Rule>
+	</RuleSet>
 
+	<RuleSet name="OkDescription">
+		<Import ruleSet="QuotedAnnotations"/>
+		<Rule color="ChainDelimiter">=</Rule>
+	</RuleSet>
+
+	<RuleSet ignoreCase="false">
+		<!-- ОК and СП are emitted as source lines, unlike the formatted ЦУ block. -->
+		<Span multiline="true">
+			<Begin color="CommandNumber">(?i)^[ \t]*\d+(?=[ \t]+ОК(?=[ \t]|$))</Begin>
+			<End>(?i)(?=^[ \t]*\d+[ \t]+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ|ОК|СП|РМ|ЦУ|КЦ|УП|БП|ГИ)(?=[ \t]|$))</End>
+			<RuleSet>
+				<Span color="Comment" begin="\{" end="\}" multiline="true"/>
+				<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
+				<Span color="Comment" begin="//" end="$"/>
+				<Import ruleSet="QuotedAnnotations"/>
+				<Rule color="Mnemonic">(?i)\bОК\b</Rule>
+				<Rule color="OkParam">(?i)(?&lt;=^[ \t]*)(?:ОПК|ИК|ЦЕХ|ЗАКАЗ|КД|ПРИМ(?:ЕЧ(?:АНИЕ)?)?)\b</Rule>
+				<Rule color="ChainDelimiter">=</Rule>
+				<Span color="CommandText" ruleSet="OkDescription">
+					<Begin color="ChainDelimiter">\*</Begin>
+					<End>(?=$|\{|//|/\*)</End>
+				</Span>
+			</RuleSet>
+		</Span>
+		<Span multiline="true">
+			<Begin color="CommandNumber">(?i)^[ \t]*\d+(?=[ \t]+СП(?=[ \t]|$))</Begin>
+			<End>(?i)(?=^[ \t]*\d+[ \t]+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ|ОК|СП|РМ|ЦУ|КЦ|УП|БП|ГИ)(?=[ \t]|$))</End>
+			<RuleSet>
+				<Span color="CommandText" multiline="true">
+					<Begin color="Mnemonic">(?i)\bСП(?=[ \t]|$)</Begin>
+					<End>(?i)(?=^[ \t]*\d+[ \t]+(?:ПР|ПИ|СИ|ПЭ|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|СК|ОС|ВШ|ВИ|ОК|СП|РМ|ЦУ|КЦ|УП|БП|ГИ)(?=[ \t]|$))</End>
+					<RuleSet>
+						<Span color="Comment" begin="\{" end="\}" multiline="true"/>
+						<Span color="Comment" begin="/\*" end="\*/" multiline="true"/>
+						<Span color="Comment" begin="//" end="$"/>
+						<Import ruleSet="OkDescription"/>
+					</RuleSet>
+				</Span>
+			</RuleSet>
+		</Span>
 
 		<!-- Вся строка с ! красная -->
 		<Rule color="ErrorLine">^.*!.*$</Rule>
 		
 		<!--Время-->
-		<Rule color="Time">\s\d+\s*[мm]?[сsСS]\b</Rule>
+		<Rule color="Time">(?i)(?&lt;![\w.])\d+(?:[.,]\d+)?[\t\p{Zs}]*(?:м[сc]|m[сs]|[сcs])\b</Rule>
 
 		<!--Напряжение-->
 		<!-- Альтернативные напряжения вместе со скобками, до обычных правил напряжения. -->
@@ -32,57 +62,54 @@
 
 		<!--Сопротивление-->
 
-		<!-- Диапазон типа 94<кОм<106 -->
-		<Rule color="Resistance">(?i)\d+(?:[.,]\d+)?&lt;(?:Ом|кОм|МОм|ГОм|нф|мкф|пф)&lt;\d+(?:[.,]\d+)?</Rule>
-
-		<!-- Случаи с R> -->
-		<Rule color="Resistance">(?i)R&gt;\d+(?:[.,]\d+)?(Ом|кОм|МОм|ГОм|нф|мкф|пф)</Rule>
-
-		<!-- Универсальное правило -->
-		<Rule color="Resistance">(?i)(Ом|кОм|МОм|ГОм|нф|мкф|пф)&lt;\d+(?:[.,]\d+)?</Rule>
-
+		<!-- Resistance limits: full ranges first, then one-sided comparisons. -->
+		<Span color="Resistance">
+			<Begin>(?i)(?&lt;![\w.])(?:[RР](?=[\t\p{Zs}]*=[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.]))|[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?=[\t\p{Zs}]*=[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.])))</Begin>
+			<End>(?i)(?&lt;=(?:[кмг]?Ом|[нп]?Ф|мкФ))(?![\w.])|$</End>
+			<RuleSet>
+				<Rule color="ChainDelimiter">=</Rule>
+			</RuleSet>
+		</Span>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?:[\t\p{Zs}]*[кмг]?Ом)?[\t\p{Zs}]*&lt;[\t\p{Zs}]*[RР][\t\p{Zs}]*&lt;[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?:[\t\p{Zs}]*[кмг]?Ом)?(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[RР][\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*[кмг]?Ом[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[RР](?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])(?:[кмг]?Ом|[нп]?Ф|мкФ)[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?(?![\w.])</Rule>
+		<Rule color="Resistance">(?i)(?&lt;![\w.])[-+]?\d+(?:[.,](?!\d+\.\d)\d+)?[\t\p{Zs}]*(?:&lt;=?|&gt;=?|≤|≥)[\t\p{Zs}]*(?:[кмг]?Ом|[нп]?Ф|мкФ)(?![\w.])</Rule>
 
 		<!-- Универсальное правило -->
 		<Rule color="Voltage">(?i)(^|[^A-Za-zА-Яа-я0-9_])((В|кВ|МВ|ГВ|нВ|мкВ|мВ|пВ)\s*&lt;\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(В|кВ|МВ|ГВ|нВ|мкВ|мВ|пВ))</Rule>
 
-		<!-- Универсальное правило — только с < -->
-		<Rule color="Resistance">(?i)\d+(?:[.,]\d+)?\s?&lt;\s?(Ом|кОм|МОм|ГОм|нф|мкф|пф)</Rule>
+		<!-- Standalone values emitted by the resistance formatter. -->
+		<Rule color="Resistance">(?i)(?&lt;![\p{L}\p{N}.,])(?:\d+(?:[.,]\d+)?[ \t]*(?:[кмг]?Ом|[нп]?Ф|мкФ)|∞[\p{Zs}\t]*[кмг]?Ом)(?![\p{L}\p{N}])</Rule>
 
-		<!-- Данные РМ -->
-		<Rule color="OkParam">^\s*[\w/:А-Яа-я]+(?=\s*=>)</Rule>
-		<Rule color="RmAddress">(?&lt;=&gt;\s*)[\d\.]+</Rule>
-		<Rule color="OkValue">^\s*\d+\.\d+\.\d+\s*$</Rule>
-
+		<Rule color="ChainDelimiter">(?&lt;=^[ \t]*\d+\.[ \t]*)\*|(?&lt;=\])\#</Rule>
+		<Rule color="ChainPoint">(?&lt;=[*,#])[ \t]*[^\s\[\],#*]+(?=\[\d+\.\d+\.\d+\])</Rule>
+		<Rule color="RmObjectAddress">(?&lt;=^[ \t]+)[\p{L}\p{N}_/:\[\].-]+(?=[ \t]*=)</Rule>
+		<Rule color="ChainDelimiter">(?&lt;=^[ \t]+[\p{L}\p{N}_/:\[\].-]+[ \t]*)==?|(?&lt;=^[ \t]+[\p{L}\p{N}_/:\[\].-]+[ \t]*==[ \t]*[\p{L}\p{N}_/:\[\].-]+[ \t]*)=</Rule>
 
 		<!-- Номер команды -->
 		<Rule color="CommandNumber">^\s*\d+(?=\s+[\p{L}_]+(?:\s|$))</Rule>
 		<Rule color="CommandNumber">\^\d+</Rule>
+		<Rule color="CommandNumber">(?i)(?&lt;=^[ \t]*\d+[ \t]+УП[ \t]+)[+-]?\d+(?=[ \t]|$|\{|//|/\*)</Rule>
 		<Rule color="CommandNumber">(?i)(?&lt;=^[ \t]*\d+[ \t]+БП[ \t]+(?:\d+[ \t]+)*)\d+\b</Rule>
 
 		<!--Мнемоника-->
-		<Rule color="Mnemonic">\bСИ\b</Rule>
-		<Rule color="Mnemonic">\bОК\b</Rule>
-		<Rule color="Mnemonic">\bСП\b</Rule>
-		<Rule color="Mnemonic">\bРМ\b</Rule>
-		<Rule color="Mnemonic">\bЦУ\b</Rule>
-		<Rule color="Mnemonic">\bПР\b</Rule>
-		<Rule color="Mnemonic">\bПЭ\b</Rule>
-		<Rule color="Mnemonic">\bПИ\b</Rule>
-		<Rule color="Mnemonic">\bКЦ\b</Rule>
-		<Rule color="Mnemonic">\bУП\b</Rule>
-		<Rule color="Mnemonic">(?i)(?&lt;=^[ \t]*\d+[ \t]+)БП(?=[ \t]|$)</Rule>
-		<Rule color="Mnemonic">\bКС\b</Rule>
-		<Rule color="Mnemonic">\bИЕ\b</Rule>
-		<Rule color="Mnemonic">\bЭТ\b</Rule>
-		<Rule color="Mnemonic">\bПТ\b</Rule>
-		<Rule color="Mnemonic">\bОТ\b</Rule>
-		<Rule color="Mnemonic">\bВШ\b</Rule>
-		<Rule color="Mnemonic">\bСК\b</Rule>
-		<Rule color="Mnemonic">\bНЭ\b</Rule>
-		<Rule color="Mnemonic">\bОС\b</Rule>
-		<Rule color="Mnemonic">\bВИ\b</Rule>
+		<Rule color="Mnemonic">(?i)(?&lt;=^[ \t]*\d+[ \t]+)(?:СИ|ОК|СП|РМ|ЦУ|ПР|ПЭ|ПИ|КЦ|УП|БП|КС|ИЕ|ЭТ|ПТ|ОТ|ВШ|СК|НЭ|ОС|ВИ)(?=[ \t]|$)</Rule>
+
+		<Span begin="^[ \t]*Ключи[ \t]+команды:" end="$">
+			<RuleSet>
+				<Rule color="Mnemonic">[\p{L}\p{N}_+-]+</Rule>
+			</RuleSet>
+		</Span>
+		<Rule color="Mnemonic">(?i)(?&lt;=^[ \t]*\d+[ \t]+ЦУ[ \t]+)Д(?=[ \t]*$)</Rule>
 
 		<!--Комментарии-->
+		<Span begin="^[ \t]*Комментарии:[ \t]*$" end="^(?!\t\t)" multiline="true">
+			<RuleSet>
+				<Rule color="Comment">^\t\t.+$</Rule>
+			</RuleSet>
+		</Span>
 		<Span color="Comment" begin="{" end="}" multiline="true"/>
 		<Span color="Comment" begin="//" end="\n" />
 		<Span color="Comment" begin="/\*" end="\*/" multiline="true" />
@@ -90,15 +117,9 @@
 		      end="(?=^\s*Комментарии:|^\s*$|^\s*\d+\s+(?:СИ|ОК|СП|РМ|ЦУ|ПР|ПИ|КЦ|УП|БП|КС|ИЕ|ЭТ|НЭ|ПТ|ОТ|ВШ|СК|ОС|ВИ)\b)"
 		      multiline="true">
 			<RuleSet>
-				<Rule color="OkParam">^\t\t.*$</Rule>
+				<Rule color="CommandText">^\t\t.*$</Rule>
 			</RuleSet>
 		</Span>
-		<Span color="OkParam" begin="\[" end="\]" />
 		
-		<!--Обозначения-->
-		<Rule color="OkParam">^[ \t]*[А-Яа-яA-Za-z_0-9]+(?=\s*=)</Rule>
-		<Rule color="OkValue">(?&lt;=\=)[^\r\n]+</Rule>
-
-
 	</RuleSet>
 </SyntaxDefinition>

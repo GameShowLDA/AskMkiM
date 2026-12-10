@@ -1,4 +1,5 @@
 ﻿using Ask.Core.Services.App;
+using Ask.Core.Services.Config.AppSettings;
 using Ask.Core.Shared.DTO.Settings;
 using System.IO;
 
@@ -24,8 +25,11 @@ public static class LastDirectoryService
         AppDomain.CurrentDomain.BaseDirectory,
         @"..\Тесты ПК"));
 
-  private static readonly YamlService<FileDialogSettings>
-    YamlService = new(SettingsPath);
+  // File history belongs to a role. Keep the old shared file without exposing its history to other roles.
+  private static YamlService<FileDialogSettings> ForCurrentRole() =>
+    new(RoleAuthorizationConfig.CurrentRole is { } role
+      ? Path.Combine(Path.GetDirectoryName(SettingsPath)!, $"fileDialogSettings.{role}.yaml")
+      : SettingsPath);
 
   /// <summary>
   /// Возвращает последний сохранённый путь.
@@ -34,7 +38,8 @@ public static class LastDirectoryService
   {
     EnsureDefaultDirectoryExists();
 
-    FileDialogSettings settings = YamlService.Load();
+    var store = ForCurrentRole();
+    FileDialogSettings settings = store.Load();
 
     if (!string.IsNullOrWhiteSpace(settings.LastDirectoryPath) &&
         Directory.Exists(settings.LastDirectoryPath))
@@ -60,10 +65,11 @@ public static class LastDirectoryService
       return;
     }
 
-    FileDialogSettings settings = YamlService.Load();
+    var store = ForCurrentRole();
+    FileDialogSettings settings = store.Load();
     settings.LastDirectoryPath = path;
 
-    YamlService.Save(settings);
+    store.Save(settings);
   }
 
   /// <summary>
@@ -71,7 +77,7 @@ public static class LastDirectoryService
   /// </summary>
   /// <returns>Пути файлов, от последнего открытого к более старым.</returns>
   public static IReadOnlyList<string> GetRecentFiles() =>
-    (YamlService.Load().RecentFiles ?? new List<string>())
+    (ForCurrentRole().Load().RecentFiles ?? new List<string>())
       .Where(File.Exists)
       .Distinct(StringComparer.OrdinalIgnoreCase)
       .Take(3)
@@ -88,7 +94,8 @@ public static class LastDirectoryService
       return;
     }
 
-    FileDialogSettings settings = YamlService.Load();
+    var store = ForCurrentRole();
+    FileDialogSettings settings = store.Load();
     settings.RecentFiles = new[] { Path.GetFullPath(path) }
       .Concat(settings.RecentFiles ?? new List<string>())
       .Where(File.Exists)
@@ -97,7 +104,7 @@ public static class LastDirectoryService
       .ToList();
     try
     {
-      YamlService.Save(settings);
+      store.Save(settings);
     }
     catch (IOException ex)
     {

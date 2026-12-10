@@ -94,7 +94,6 @@ namespace Ask.Core.Services.Config.AppSettings
 
     public static Task SetExecutionModel(SettingsExecutionDto protocolModel)
     {
-      SetIdleMode(protocolModel.IdleModeExecution);
       SetErroneousMeasurementType(protocolModel.ErroneousMeasurementType);
       SetIsHardwareErrorSimulationMode(protocolModel.IsHardwareErrorSimulationMode);
       SettingsExecutionModel.StepByStepMode = false;
@@ -102,6 +101,8 @@ namespace Ask.Core.Services.Config.AppSettings
       SettingsExecutionModel.RepeatMeasurement = protocolModel.RepeatMeasurement;
       SetLegacyCompatibilityMode(protocolModel.LegacyCompatibilityMode);
       SetDisablePowerCheck(protocolModel.DisablePowerCheck);
+      if (GetIsIdleModeEnabled() != protocolModel.IdleModeExecution)
+        SetIdleMode(protocolModel.IdleModeExecution);
 
       return Task.CompletedTask;
     }

@@ -63,15 +63,22 @@ namespace Ask.Core.Services.Config.AppSettings
     public static void SetCleanTextProtocol(string text) => ProtocolModel.CleanTextProtocol = text;
     public static void SetCleanTextErrorProtocol(string text) => ProtocolModel.CleanTextErrorsProtocol = text;
     public static void SetErrorTextProtocol(string text) => ProtocolModel.ErrorTextProtocol = text;
-    public static void SetProtocolModel(SettingsProtocolDto protocolModel)
+    public static void SetProtocolModel(SettingsProtocolDto protocolModel, bool notify = false)
     {
       ArgumentNullException.ThrowIfNull(protocolModel);
 
+      var stepMessagesChanged = ProtocolModel.ShowTestStepMessagesInProtocol != protocolModel.ShowTestStepMessagesInProtocol;
       ProtocolModel = protocolModel;
       ProtocolModel.AutoSaveProtocol = true;
       ProtocolModel.GenerateProtocol = true;
       Ask.Core.Shared.DTO.Protocol.ProtocolModel.SetTemplate(protocolModel.CleanTextProtocol);
       Ask.Core.Shared.DTO.Protocol.ProtocolModel.SetErrorsTemplate(protocolModel.CleanTextErrorsProtocol);
+      if (notify)
+      {
+        if (stepMessagesChanged)
+          TestStepMessagesInProtocolChanged?.Invoke(protocolModel.ShowTestStepMessagesInProtocol);
+        SaveProtocolEvent?.Invoke(protocolModel);
+      }
     }
 
     public static void SetCommandHeadersInProtocol(bool enable) => ProtocolModel.ShowCommandHeadersInProtocol = enable;
@@ -166,6 +173,7 @@ namespace Ask.Core.Services.Config.AppSettings
 
     public static async Task SaveProtocolModel(SettingsProtocolDto protocolModel)
     {
+      var role = RoleAuthorizationConfig.CurrentRole;
       protocolModel.AutoSaveProtocol = true;
       protocolModel.GenerateProtocol = true;
       bool testStepMessagesChanged = ProtocolModel.ShowTestStepMessagesInProtocol != protocolModel.ShowTestStepMessagesInProtocol;
@@ -189,6 +197,8 @@ namespace Ask.Core.Services.Config.AppSettings
       ProtocolModel.PrintFontSize = protocolModel.PrintFontSize;
 
       await InvokeSaveProtocolAsync(protocolModel);
+      if (role != RoleAuthorizationConfig.CurrentRole)
+        return;
       if (testStepMessagesChanged)
       {
         TestStepMessagesInProtocolChanged?.Invoke(protocolModel.ShowTestStepMessagesInProtocol);

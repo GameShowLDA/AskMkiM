@@ -81,6 +81,12 @@ namespace Ask.Core.Services.Config.Base
       return Task.CompletedTask;
     }
 
+    public static async Task ApplyRolePreferencesAsync(UserInterfaceDto model)
+    {
+      await SetUserInterfaceModel(model);
+      NotifyApplied(model);
+    }
+
     #endregion
 
     #region Get.
@@ -153,6 +159,7 @@ namespace Ask.Core.Services.Config.Base
 
     public static async Task SaveProtocolModel(UserInterfaceDto parametrModel)
     {
+      var role = RoleAuthorizationConfig.CurrentRole;
       SetLanguage(parametrModel.Language);
       SetTheme(parametrModel.Theme);
       parametrModel.AutoLockMinutes = NormalizeAutoLockMinutes(parametrModel.AutoLockMinutes);
@@ -185,7 +192,14 @@ namespace Ask.Core.Services.Config.Base
 
       parametrModel.CommandSpacing = NormalizeCommandSpacing(parametrModel.CommandSpacing);
       await InvokeSaveUserInterfaceAsync(parametrModel);
+      if (role != RoleAuthorizationConfig.CurrentRole)
+        return;
       SetCommandSpacing(parametrModel.CommandSpacing);
+      NotifyApplied(parametrModel);
+    }
+
+    private static void NotifyApplied(UserInterfaceDto parametrModel)
+    {
       SaveUserInterfaceEvent?.Invoke(parametrModel);
       EventAggregator.Publish(new EditorEvents.DiagnosticUnderliningChanged());
 

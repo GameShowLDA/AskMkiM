@@ -15,11 +15,14 @@ namespace MainWindowProgram.HotkeyBindings
   public static class UniversalHotkeyBinder
   {
     private static readonly Dictionary<string, List<Func<bool>>> Map = new(StringComparer.OrdinalIgnoreCase);
-    private static bool _attached;
+    private static readonly Dictionary<FrameworkElement, object?> OriginalTooltips = new();
 
     public static void Attach(MainWindow window, IReadOnlyCollection<FileHotkeyDto> hotkeys)
     {
       Map.Clear();
+      foreach (var (element, tooltip) in OriginalTooltips)
+        element.SetCurrentValue(FrameworkElement.ToolTipProperty, tooltip);
+      OriginalTooltips.Clear();
 
       var records = hotkeys.Where(x => x.IsEnabled).ToList();
       var elements = FindLogicalChildren<FrameworkElement>(window).ToList();
@@ -61,11 +64,8 @@ namespace MainWindowProgram.HotkeyBindings
         list.Add(invoker);
       }
 
-      if (!_attached)
-      {
-        window.PreviewKeyDown += OnPreviewKeyDown;
-        _attached = true;
-      }
+      window.PreviewKeyDown -= OnPreviewKeyDown;
+      window.PreviewKeyDown += OnPreviewKeyDown;
     }
 
     private static void OnPreviewKeyDown(object? sender, KeyEventArgs e)
@@ -383,7 +383,8 @@ namespace MainWindowProgram.HotkeyBindings
         newTip = $"{baseText} — {combo}";
       }
 
-      element.ToolTip = newTip;
+      OriginalTooltips.TryAdd(element, element.ToolTip);
+      element.SetCurrentValue(FrameworkElement.ToolTipProperty, newTip);
     }
 
     private static string? TryGetTooltipText(FrameworkElement element)

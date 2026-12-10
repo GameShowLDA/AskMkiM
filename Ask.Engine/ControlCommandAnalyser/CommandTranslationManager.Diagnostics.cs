@@ -249,6 +249,15 @@ public partial class CommandTranslationManager
       {
         int target = issue.SourceLineNumber - 1;
         if (target < first || target >= end) target = first;
+        if (model is RmCommandModel && issue.IsWarning
+          && issue.CodeString == nameof(WarningCode.Gen_VshCommandAddedAutomatically)
+          && TryResolveCommandHeader(lines[first].Code, out var mnemonic))
+        {
+          int start = lines[first].Code.Length - lines[first].Code.TrimStart().Length;
+          mappedIssues.Add((issue, first,
+            new IssueSelectionHint(start, mnemonic.StartIndex + mnemonic.Length - start), true));
+          continue;
+        }
         if (target == issue.SourceLineNumber - 1 &&
             IssueSelectionHintResolver.TryResolveSourceSelection(issue, lines[target].Code.Length, out var exact))
         {

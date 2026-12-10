@@ -808,6 +808,8 @@
 
             <GridSplitter
                   x:Name="RightSplitter"
+                  DragCompleted="RightSplitter_DragCompleted"
+                  KeyUp="RightSplitter_KeyUp"
                   Visibility="{Binding RightSplitterVisibility}"
                   Grid.Row="1"
                   Height="2"
