@@ -1,4 +1,3 @@
-using Ask.DataBase.Provider.Services.Devices;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable

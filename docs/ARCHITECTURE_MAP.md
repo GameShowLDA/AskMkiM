@@ -597,7 +597,7 @@ PreStartupInitializer.Initialize()
   → DbPathResolver.Resolve()
   → SQLite integrity_check
   → migrate / adopt schema only when migration history is absent / EnsureCreated fallback
-  → compatibility columns and legacy profile storage
+  → compatibility columns
   → default settings rows + hotkeys
 → WarmUpDeviceCachesAsync()
   → DeviceRuntime.ClearCache()
@@ -1784,7 +1784,7 @@ buttons в `Ask.UI/Controls/ProtocolNew/ProtocolUI.xaml.cs` печатают exe
 у выбранного файла со статусом «ОК» открывает штатный транслятор без запуска
 исполнителя и не изменяет файлы очереди проверки. Меню «Выполнение» и горячие клавиши
 используют тот же выбранный файл: «Запуск» транслирует его заново и передаёт
-конкретный результат исполнителю, а АСК-МКИ (OLD) принимает только legacy-форматы.
+конкретный результат исполнителю.
 
 APK/APKW archive UI находится в `Ask.UI/Features/Archive`. Форматные операции:
 `Ask.Core/Services/FileFormats/Apk/`, `Opk/`; shell conversion commands —
@@ -4609,7 +4609,7 @@ Provider: EF Core 9 + SQLite. Database path is
 
 `AppDbContext` partials:
 
-- `Ask.DataBase.Provider/Context/AppDbContext.Device.cs`: chassis, legacy profiles, relay modules, sources,
+- `Ask.DataBase.Provider/Context/AppDbContext.Device.cs`: chassis, relay modules, sources,
   switching devices, meters, breakdown testers, racks, UPS;
 - `Ask.DataBase.Provider/Context/AppDbContext.Settings.cs`: protocol, execution, hotkeys, UI and device-display
   settings.
@@ -4655,7 +4655,6 @@ provider error and cancellation; a later query builds a fresh runtime instance f
 | `LanguageSettings` | application settings/resources | startup | localization |
 | `RoleAuthorizationConfig` | role/credential files | login/configurator | current session role, menu/archive permissions and Debug derivation |
 | `DebugAccessConfig` | derived session state | `RoleAuthorizationConfig.CurrentRole` | protocol debug source and ErrorList DEBUG-column visibility |
-| `LegacyMkiConfig` | legacy hardware profile/config file + DB storage | LegacyMki services | compatibility execution |
 | `AppDelays` | `DelaySettings` / `Settings/delaySettings.yaml` | `DelaySettingsFileService`, `YamlService<DelaySettings>` | задержка после испытания ППУ; зарезервированные задержки до/после команды МКР |
 
 Config managers are static global state. Their save events are subscribed once in
