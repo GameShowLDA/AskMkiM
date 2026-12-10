@@ -54,6 +54,9 @@ namespace UI.Controls
     private readonly TranslatedFileSaveService _translatedFileSaveService = new TranslatedFileSaveService();
     private bool _userResizing = false;
     private bool _resizeRefreshQueued = false;
+    private readonly LiveIssueTableController _liveIssues;
+    private TextEditorUI? _diagnosticSourceEditor;
+    private bool _showingSourceIssues;
 
     public List<BaseCommandModel> TranslationModels
     {
@@ -67,6 +70,8 @@ namespace UI.Controls
     public TranslatorItem()
     {
       InitializeComponent();
+      _liveIssues = new LiveIssueTableController(this,
+        () => GetLeftBox()?.GetTextEditor()?.Text, ApplySourceIssues);
       Loaded += TranslatorItem_Loaded;
       Unloaded += TranslatorItem_Unloaded;
 
@@ -87,10 +92,12 @@ namespace UI.Controls
       EventAggregator.Subscribe<BreakpointEvents.BreakpointOff>(BreakpointOff);
       ApplyErrorListHeight(ErrorListLayoutSettings.GetInitialHeight());
       ErrorListBoxVertical.RefreshLayoutFromHost();
+      AttachDiagnosticSource();
     }
 
     private void TranslatorItem_Unloaded(object sender, RoutedEventArgs e)
     {
+      DetachDiagnosticSource();
       EventAggregator.Unsubscribe<BreakpointEvents.BreakpointSet>(BreakpointSet);
       EventAggregator.Unsubscribe<BreakpointEvents.BreakpointRemoved>(BreakpointRemoved);
       EventAggregator.Unsubscribe<BreakpointEvents.BreakpointOn>(BreakpointOn);
@@ -185,6 +192,8 @@ namespace UI.Controls
       var leftEditor = GetLeftBox().GetTextEditor();
       leftEditor.GoToIssue(item);
 
+      if (_showingSourceIssues) return;
+
       // A bad command reference belongs to the source; it may be absent from the formatted output.
       if (item is ErrorItem { Code: ErrorCode.Gen_InvalidReference })
         return;
@@ -225,6 +234,7 @@ namespace UI.Controls
 
     public void ApplyTranslationModels(List<BaseCommandModel> models, TranslationIssuesSnapshot issuesSnapshot)
     {
+      _showingSourceIssues = false;
       translationModels = models;
       ErrorClear();
       ErrorCount = issuesSnapshot.ErrorCount;
@@ -237,7 +247,36 @@ namespace UI.Controls
       MessageEventAdapter.RaiseInfoMessage(
              $"Общее кол-во ошибок и предупреждений: {CountDisplayFormatter.Format(GeneralCount)}");
       UpdateRightEditorActions();
+      _liveIssues.Refresh();
     }
+
+    private void ApplySourceIssues(IReadOnlyList<IDisplayIssue> issues)
+    {
+      _showingSourceIssues = true;
+      ErrorCount = issues.Count(issue => !issue.IsWarning);
+      WarningCount = issues.Count(issue => issue.IsWarning);
+      ErrorListBoxVertical.SetIssues(issues);
+      UpdateArchiveButtonVisibility();
+      UpdateRightEditorActions();
+    }
+
+    private void AttachDiagnosticSource()
+    {
+      DetachDiagnosticSource();
+      _diagnosticSourceEditor = GetLeftBox()?.GetTextEditor();
+      if (_diagnosticSourceEditor != null)
+        _diagnosticSourceEditor.TextChanged += DiagnosticSourceChanged;
+      _liveIssues.Refresh();
+    }
+
+    private void DetachDiagnosticSource()
+    {
+      if (_diagnosticSourceEditor != null)
+        _diagnosticSourceEditor.TextChanged -= DiagnosticSourceChanged;
+      _diagnosticSourceEditor = null;
+    }
+
+    private void DiagnosticSourceChanged(object? sender, EventArgs e) => _liveIssues.Refresh();
 
     public void SetLeftEditor(ITextEditorView editor)
     {
@@ -263,6 +302,7 @@ namespace UI.Controls
       }
 
       leftEditor.SetEditor(editor);
+      if (IsLoaded) AttachDiagnosticSource();
       leftEditor.SaveRequested -= LeftEditor_SaveRequested;
       leftEditor.SaveRequested += LeftEditor_SaveRequested;
       leftEditor.OpenFolderRequested -= LeftEditor_OpenFolderRequested;
@@ -454,7 +494,7 @@ namespace UI.Controls
 
     public TranslatorTextEditor GetLeftBox()
     {
-      if (LeftBox == null)
+      if (LeftBox == null || LeftBox.Children.Count == 0)
       {
         return null;
       }

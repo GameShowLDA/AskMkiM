@@ -13,7 +13,7 @@ namespace Ask.UI.Controls.TextEditorControl.Diagnostics;
 public sealed class LiveDiagnosticsController
 {
   // Bound the amount of background parser work when several tabs are open.
-  private static readonly SemaphoreSlim AnalysisGate = new(1, 1);
+  internal static readonly SemaphoreSlim AnalysisGate = new(1, 1);
   private readonly TextEditor _editor;
   private readonly DiagnosticUnderlineRenderer _renderer;
   private readonly Func<string, CancellationToken, IReadOnlyList<SourceDiagnostic>> _analyze;
