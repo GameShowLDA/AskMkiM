@@ -77,6 +77,8 @@ namespace Ask.UI.Features.Archive.Views
     private readonly ArchiveManager _archiveManager = new ArchiveManager();
     private bool _reviewRecheckInProgress;
 
+    public Func<string, string, Task>? TranslateReviewProgramAsync { get; init; }
+
     private readonly IArchiveOperationService _archiveOperations = ArchiveOperationServices.Current;
 
     /// <summary>
@@ -1887,7 +1889,8 @@ namespace Ask.UI.Features.Archive.Views
         _lastSelectedIsReviewEntry,
         hasClipboardEntry,
         _archiveOperations.CanEditArchives,
-        IsReviewArchivePath);
+        IsReviewArchivePath,
+        TranslateReviewProgramAsync == null ? null : GetSelectedReviewEntry()?.ErrorCount);
     }
 
     /// <summary>
@@ -3878,6 +3881,70 @@ namespace Ask.UI.Features.Archive.Views
       await progressWindow.Dispatcher.InvokeAsync(
         () => { },
         DispatcherPriority.ContextIdle);
+    }
+
+    private ArchiveEntryInfo? GetSelectedReviewEntry()
+    {
+      if (!_lastSelectedIsReviewEntry || string.IsNullOrWhiteSpace(_lastSelectedArchivePath) ||
+          string.IsNullOrWhiteSpace(_lastSelectedEntryName) || string.IsNullOrWhiteSpace(_lastSelectedReviewFilePath))
+      {
+        return null;
+      }
+
+      var entry = FindReviewGridEntry(_lastSelectedArchivePath, _lastSelectedEntryName);
+      return string.Equals(entry?.SourceFilePath, _lastSelectedReviewFilePath, StringComparison.OrdinalIgnoreCase)
+        ? entry
+        : null;
+    }
+
+    public async Task TranslateSelectedReviewFileAsync()
+    {
+      if (TranslateReviewProgramAsync is not { } translate ||
+          await ReadSelectedReviewProgramAsync() is not { } reviewProgram)
+        return;
+
+      try
+      {
+        await translate(reviewProgram.Path, reviewProgram.Text);
+      }
+      catch (Exception ex)
+      {
+        ShowArchiveNotification("Трансляция", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
+      }
+    }
+
+    public async Task<(string Path, string Text)?> ReadSelectedReviewProgramAsync()
+    {
+      if (_reviewRecheckInProgress ||
+          GetSelectedReviewEntry() is not { ErrorCount: 0, SourceFilePath: { } path } entry ||
+          !IsSupportedReviewFilePath(path))
+      {
+        ShowArchiveNotification("Выполнение", "Выберите файл со статусом «ОК» в архиве на проверке.", NotificationType.Warning);
+        return null;
+      }
+
+      try
+      {
+        var source = await Task.Run(() => ReadReviewFileText(path, entry.FileType));
+        var errorCount = ExtractErrorCount(source);
+        if (errorCount > 0)
+        {
+          UpdateReviewStateInPlace(entry.ArchivePath, entry.EntryName, errorCount);
+          UpdateActionButtons();
+        }
+        if (errorCount > 0 || string.IsNullOrWhiteSpace(source))
+        {
+          ShowArchiveNotification("Выполнение", "Файл изменился. Сначала перепроверьте его.", NotificationType.Warning);
+          return null;
+        }
+
+        return (path, source);
+      }
+      catch (Exception ex)
+      {
+        ShowArchiveNotification("Выполнение", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
+        return null;
+      }
     }
 
     public async Task RecheckSelectedReviewFileAsync()

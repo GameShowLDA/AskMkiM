@@ -2,6 +2,7 @@ using Ask.Core.Services.EventCore.Adapters;
 using Ask.Core.Services.FileFormats;
 using Ask.Core.Shared.DTO.Executor;
 using Ask.Core.Shared.DTO.TextEditor;
+using Ask.Core.Shared.Metadata.Enums.FileEnums;
 using Ask.Core.Shared.Metadata.Static;
 using Ask.Core.Shared.Metadata.View.EditorHost.TextEditor;
 using Ask.Engine.ControlCommandAnalyser;
@@ -9,6 +10,7 @@ using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Diagnostics.Abstractions;
 using Ask.Diagnostics.Models;
 using Ask.UI.Shared.Formatting;
+using Ask.UI.Features.Archive.Views;
 using Message;
 using System.IO;
 using System.Text;
@@ -469,8 +471,29 @@ namespace MainWindowProgram.Services
     /// в соответствии с успешностью распознавания.
     /// </summary>
     /// <returns>Задача, представляющая асинхронную операцию трансляции.</returns>
+    internal async Task<TranslatorItem?> BuildReviewProgramAsync(string filePath, string source)
+    {
+      if (Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy)
+        throw new InvalidOperationException("Дождитесь завершения выполнения программы контроля.");
+
+      var fileName = Path.GetFileName(filePath);
+      var fileType = FileTypeResolver.DetermineFromPath(filePath);
+      var encoding = FileTypeResolver.UsesUtf8Encoding(fileType) ? Encoding.UTF8 : Encoding.GetEncoding(866);
+      var model = new TextEditorModel(filePath, fileName, fileName, encoding) { SavedTextSnapshot = source };
+      var editor = new TextEditorUI(fileType, model) { Text = source };
+      return TryPrepareTextForTranslation(editor, out var text)
+        ? await CreateNewTranslator(editor, text, preserveSourceOnFailure: true)
+        : null;
+    }
+
     public async Task BuildAsync()
     {
+      if (_multiWindow.GetActiveWorkspaceControl() is ArchiveControl archive)
+      {
+        await archive.TranslateSelectedReviewFileAsync();
+        return;
+      }
+
       var editor = _multiWindow.GetActiveTextEditor(EditorType.TextEditor);
       var translationContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Translator);
 
@@ -501,6 +524,20 @@ namespace MainWindowProgram.Services
     /// <returns>Задача, представляющая асинхронную операцию трансляции.</returns>
     public async Task RunAsync(bool startStepByStep = false, bool isStepInto = true)
     {
+      if (_multiWindow.GetActiveWorkspaceControl() is ArchiveControl archive)
+      {
+        if (Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy)
+          return;
+
+        if (await archive.ReadSelectedReviewProgramAsync() is { } program &&
+            await BuildReviewProgramAsync(program.Path, program.Text) is { } translated)
+        {
+          var reviewRunContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Run);
+          await RunTranslatedItemAsync(translated, reviewRunContainer, startStepByStep, isStepInto);
+        }
+        return;
+      }
+
       var editor = _multiWindow.GetActiveTextEditor(EditorType.TextEditor);
       var container = _multiWindow.GetActiveTextEditorContainer(EditorType.Translator);
       var runContainer = _multiWindow.GetActiveTextEditorContainer(EditorType.Run);
@@ -617,41 +654,50 @@ namespace MainWindowProgram.Services
       }
       else
       {
-        var sourceEditor = translator.GetLeftBox().GetTextEditor();
-        if (sourceEditor == null)
-        {
-          ShowEditorNotFoundError();
-          return;
-        }
-
-        if (!EnsureSupportedExecutionSource(sourceEditor))
-        {
-          return;
-        }
-
-        var actualTextEditor = translator.GetRightBox().GetTextEditor();
-        if (actualTextEditor == null)
-        {
-          ShowEditorNotFoundError();
-          return;
-        }
-
-        if (translator.ErrorCount > 0)
-        {
-          MessageBoxCustom.Show(
-              $"Возникли ошибки сборки ({CountDisplayFormatter.Format(translator.ErrorCount)} ошибок). Устраните ошибки и повторите попытку.",
-              "Ошибка запуска программы контроля",
-              image: MessageBoxImage.Error);
-          return;
-        }
-
-        await _multiWindow.DeleteTranslatorItem(translator, EditorType.Translator);
-
-        RunControl runControl = new RunControl();
-        runControl.TranslationModels = translator.TranslationModels;
-        runControl.TranslatedSourceText = translator.TranslatedSourceText ?? sourceEditor.Text;
-        await PrepareRun(runContainer, actualTextEditor, runControl, startStepByStep, isStepInto, sourceEditor);
+        await RunTranslatedItemAsync(translator, runContainer, startStepByStep, isStepInto);
       }
+    }
+
+    private async Task RunTranslatedItemAsync(TranslatorItem translator, TextEditorContainer? runContainer,
+      bool startStepByStep, bool isStepInto)
+    {
+      if (Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy)
+        return;
+
+      var sourceEditor = translator.GetLeftBox().GetTextEditor();
+      if (sourceEditor == null)
+      {
+        ShowEditorNotFoundError();
+        return;
+      }
+
+      if (!EnsureSupportedExecutionSource(sourceEditor))
+      {
+        return;
+      }
+
+      var actualTextEditor = translator.GetRightBox().GetTextEditor();
+      if (actualTextEditor == null)
+      {
+        ShowEditorNotFoundError();
+        return;
+      }
+
+      if (translator.ErrorCount > 0)
+      {
+        MessageBoxCustom.Show(
+            $"Возникли ошибки сборки ({CountDisplayFormatter.Format(translator.ErrorCount)} ошибок). Устраните ошибки и повторите попытку.",
+            "Ошибка запуска программы контроля",
+            image: MessageBoxImage.Error);
+        return;
+      }
+
+      await _multiWindow.DeleteTranslatorItem(translator, EditorType.Translator);
+
+      RunControl runControl = new RunControl();
+      runControl.TranslationModels = translator.TranslationModels;
+      runControl.TranslatedSourceText = translator.TranslatedSourceText ?? sourceEditor.Text;
+      await PrepareRun(runContainer, actualTextEditor, runControl, startStepByStep, isStepInto, sourceEditor);
     }
 
     private static TextEditorUI? GetRunEditor(RunControl runControl)
@@ -1066,7 +1112,7 @@ namespace MainWindowProgram.Services
     /// <param name="preserveSourceOnFailure">Сохраняет исходник в исполнителе вместо открытия дисковой копии при ошибке.</param>
     /// <param name="preparedResult">Готовый результат, позволяющий открыть диагностику без повторной трансляции.</param>
     /// <returns>Асинхронная задача создания компонента транслятора.</returns>
-    private async Task CreateNewTranslator(TextEditorUI editor, string text, bool preserveSourceOnFailure = false,
+    private async Task<TranslatorItem?> CreateNewTranslator(TextEditorUI editor, string text, bool preserveSourceOnFailure = false,
       TranslationBuildResult? preparedResult = null)
     {
       TranslatorItem? createdItem = null;
@@ -1077,7 +1123,7 @@ namespace MainWindowProgram.Services
         translateEditor = _fileService.CreateTranslationFileAsync(editor.TextEditorModel.FilePath);
         if (translateEditor == null)
         {
-          return;
+          return null;
         }
 
         if (!editor.TextArea.TextView.LineTransformers.OfType<BracesCommentColorizer>().Any())
@@ -1211,11 +1257,15 @@ namespace MainWindowProgram.Services
           EditorEventAdapter.RaiseTextEditorActivated(editor);
           _multiWindow.EditorDocumentService.OpenFile(editor.TextEditorModel.FilePath);
         }
+
+        return null;
       }
       finally
       {
         await RevealDeferredElementsAsync(createdItem, translateEditor?.View);
       }
+
+      return createdItem;
     }
 
     private bool TryPrepareTextForTranslation(TextEditorUI editor, out string text)

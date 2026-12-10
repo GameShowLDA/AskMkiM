@@ -40,6 +40,7 @@ namespace Ask.UI.Features.Archive.ViewModels
     private Visibility _pasteArchiveFileVisibility = Visibility.Collapsed;
     private Visibility _convertToPkwVisibility = Visibility.Collapsed;
     private Visibility _runInExecutorVisibility = Visibility.Collapsed;
+    private Visibility _translateReviewFileVisibility = Visibility.Collapsed;
     private Visibility _recheckReviewFileVisibility = Visibility.Collapsed;
     private Visibility _openInEditorVisibility = Visibility.Collapsed;
     private Visibility _selectedArchiveNameVisibility = Visibility.Collapsed;
@@ -302,6 +303,9 @@ namespace Ask.UI.Features.Archive.ViewModels
 
     /// <summary> Команда повторной проверки выбранного файла. </summary>
     public ICommand RecheckSelectedReviewFileCommand { get; }
+
+    public AsyncRelayCommand TranslateSelectedReviewFileCommand { get; }
+    public Visibility TranslateReviewFileVisibility => _translateReviewFileVisibility;
     #endregion
 
     /// <summary>
@@ -336,6 +340,9 @@ namespace Ask.UI.Features.Archive.ViewModels
       ConvertSelectedFileToPkwCommand = new RelayCommand(() => _actions?.ConvertSelectedFileToPkw());
       OpenSelectedFileInEditorCommand = new RelayCommand(() => _actions?.OpenSelectedFileInEditor());
       RunSelectedFileInExecutorCommand = new AsyncRelayCommand(() => _actions?.RunSelectedFileInExecutorAsync() ?? Task.CompletedTask);
+      TranslateSelectedReviewFileCommand = new AsyncRelayCommand(
+        () => _actions?.TranslateSelectedReviewFileAsync() ?? Task.CompletedTask,
+        () => TranslateReviewFileVisibility == Visibility.Visible);
       RecheckSelectedReviewFileCommand = new AsyncRelayCommand(() => _actions?.RecheckSelectedReviewFileAsync() ?? Task.CompletedTask);
     }
 
@@ -445,7 +452,8 @@ namespace Ask.UI.Features.Archive.ViewModels
       bool isReviewEntry,
       bool hasClipboardEntry,
       bool canEditArchives,
-      Func<string, bool> isReviewArchivePath)
+      Func<string, bool> isReviewArchivePath,
+      int? reviewFileErrorCount = null)
     {
       UpdatePanelTitles(archivePath, entryName);
 
@@ -469,6 +477,12 @@ namespace Ask.UI.Features.Archive.ViewModels
       PasteArchiveFileVisibility = ToVisibility(canManageArchiveFiles && hasClipboardEntry && canEditArchives);
       ConvertToPkwVisibility = ToVisibility(!isReviewEntry);
       RunInExecutorVisibility = ToVisibility(canManageArchiveFiles);
+      if (SetProperty(ref _translateReviewFileVisibility,
+          ToVisibility(isReviewArchive && canDeleteReviewFile && reviewFileErrorCount == 0),
+          nameof(TranslateReviewFileVisibility)))
+      {
+        TranslateSelectedReviewFileCommand.RaiseCanExecuteChanged();
+      }
       RecheckReviewFileVisibility = ToVisibility(isReviewEntry && !string.IsNullOrWhiteSpace(reviewFilePath));
       OpenInEditorVisibility = ToVisibility(isReviewEntry && !string.IsNullOrWhiteSpace(reviewFilePath));
     }
