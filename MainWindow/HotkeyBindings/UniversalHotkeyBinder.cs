@@ -70,7 +70,7 @@ namespace MainWindowProgram.HotkeyBindings
 
     private static void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-      if (sender is not Window)
+      if (sender is not Window || (sender is MainWindow window && window.StatusBar.HandlesZoomKey(e.Key)))
         return;
 
       var key = e.Key == Key.System ? e.SystemKey : e.Key;

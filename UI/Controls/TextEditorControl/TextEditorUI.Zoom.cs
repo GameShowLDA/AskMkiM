@@ -1,74 +1,134 @@
-namespace UI.Controls.TextEditorControl
+using System.Globalization;
+using Ask.Core.Services.Config.AppSettings;
+using Ask.Core.Shared.Metadata.Enums.FileEnums;
+using Ask.Core.Shared.Metadata.Enums.RoleEnums;
+using Ask.DataBase.Provider.Services;
+using static Ask.LogLib.LoggerUtility;
+
+namespace UI.Controls.TextEditorControl;
+
+public partial class TextEditorUI
 {
-  /// <summary>
-  /// Часть класса <see cref="TextEditorUI"/>, отвечающая за управление масштабом текста
-  /// в редакторе: увеличение, уменьшение и сброс к значению по умолчанию.
-  /// Логика вынесена в отдельный partial-файл для улучшения читаемости и структурирования.
-  /// </summary>
-  public partial class TextEditorUI
+  private const double MinWheelFontSize = 12;
+  private const double MaxWheelFontSize = 48;
+  private const double WheelStep = 1;
+
+  private static EditorZoomSettings? _zoomSettings;
+  private static RoleType? _zoomRole;
+  private static double _sharedZoom = EditorZoomSettings.DefaultPercent;
+  private static event Action? SharedZoomChanged;
+
+  private double _defaultFontSize;
+  private double _displayedZoom = EditorZoomSettings.DefaultPercent;
+
+  internal bool HasPersistentZoom { get; private set; }
+  internal string ZoomPercentText => _displayedZoom.ToString("0.##", CultureInfo.CurrentCulture);
+  internal event EventHandler? ZoomPercentChanged;
+
+  internal void EnablePersistentZoom()
   {
-    /// <summary>
-    /// Минимально допустимый размер шрифта в редакторе.
-    /// </summary>
-    private const double _minFontSize = 12.0;
+    if (HasPersistentZoom || FileType is not (FileType.None or FileType.PK or FileType.PKW))
+      return;
 
-    /// <summary>
-    /// Максимально допустимый размер шрифта в редакторе.
-    /// </summary>
-    private const double _maxFontSize = 48.0;
-
-    /// <summary>
-    /// Величина шага изменения шрифта при масштабировании.
-    /// </summary>
-    private const double _zoomStep = 1.0;
-
-    /// <summary>
-    /// Исходный размер шрифта, используемый для сброса масштаба.
-    /// Значение устанавливается при создании текстового редактора.
-    /// </summary>
-    private double _defaultFontSize;
-
-    /// <summary>
-    /// Изменяет масштаб текста в редакторе:
-    /// увеличивает или уменьшает размер шрифта на величину шага.
-    /// Применяет ограничение по минимальному и максимальному размерам.
-    /// </summary>
-    /// <param name="zoom">
-    /// true — увеличить масштаб,
-    /// false — уменьшить.
-    /// </param>
-    private void Zoom(bool zoom)
+    HasPersistentZoom = true;
+    Loaded += (_, _) =>
     {
-      double value = zoom ? textEditor.FontSize + _zoomStep : textEditor.FontSize - _zoomStep;
-      SetFontSize(Clamp(value, _minFontSize, _maxFontSize));
+      SharedZoomChanged += ApplySharedZoom;
+      RoleAuthorizationConfig.CurrentRoleChanged += OnZoomRoleChanged;
+      ApplySharedZoom();
+    };
+    Unloaded += (_, _) =>
+    {
+      SharedZoomChanged -= ApplySharedZoom;
+      RoleAuthorizationConfig.CurrentRoleChanged -= OnZoomRoleChanged;
+    };
+    if (IsLoaded)
+    {
+      SharedZoomChanged += ApplySharedZoom;
+      RoleAuthorizationConfig.CurrentRoleChanged += OnZoomRoleChanged;
     }
+    ApplySharedZoom();
+  }
 
-    /// <summary>
-    /// Сбрасывает масштаб шрифта редактора к исходному значению,
-    /// заданному при загрузке компонента.
-    /// </summary>
-    private void ResetZoom()
+  private static EditorZoomSettings ZoomSettings => _zoomSettings ??= new(new UiLayoutStorage());
+
+  private static void LoadCurrentRoleZoom()
+  {
+    var role = RoleAuthorizationConfig.CurrentRole;
+    if (_zoomRole == role)
+      return;
+
+    _zoomRole = role;
+    _sharedZoom = EditorZoomSettings.DefaultPercent;
+    if (role is { } activeRole)
     {
-      SetFontSize(_defaultFontSize);
+      try { _sharedZoom = ZoomSettings.Read(activeRole); }
+      catch (Exception ex) { LogException("Не удалось загрузить масштаб редактора.", ex); }
     }
+  }
 
-    /// <summary>
-    /// Устанавливает новый размер шрифта для текстового редактора.
-    /// </summary>
-    /// <param name="size">Размер шрифта, который необходимо установить.</param>
-    private void SetFontSize(double size)
+  private void OnZoomRoleChanged()
+  {
+    if (Dispatcher.CheckAccess())
+      ApplySharedZoom();
+    else
+      Dispatcher.InvokeAsync(() => { if (IsLoaded) ApplySharedZoom(); });
+  }
+
+  private void ApplySharedZoom()
+  {
+    LoadCurrentRoleZoom();
+    textEditor.FontSize = _defaultFontSize * (_sharedZoom / 100);
+    if (Math.Abs(_displayedZoom - _sharedZoom) < 0.000001)
+      return;
+    _displayedZoom = _sharedZoom;
+    ZoomPercentChanged?.Invoke(this, EventArgs.Empty);
+  }
+
+  internal void ApplyZoomText(string text)
+  {
+    if (HasPersistentZoom && text != ZoomPercentText && EditorZoomSettings.TryParse(text, out var percent))
+      SetZoomPercent(percent);
+  }
+
+  private void SetZoomPercent(double percent)
+  {
+    LoadCurrentRoleZoom();
+    if (Math.Abs(percent - _sharedZoom) < 0.000001)
+      return;
+
+    _sharedZoom = percent;
+    ApplySharedZoom();
+    SharedZoomChanged?.Invoke();
+    if (_zoomRole is { } role)
     {
+      try { ZoomSettings.Save(role, percent); }
+      catch (Exception ex) { LogException("Не удалось сохранить масштаб редактора.", ex); }
+    }
+  }
+
+  internal static double StepFontSize(double currentSize, bool increase)
+  {
+    // Outside the old wheel limits, return gradually from a manually entered zoom.
+    return increase
+      ? (currentSize >= MaxWheelFontSize ? currentSize : Math.Min(currentSize + WheelStep, MaxWheelFontSize))
+      : (currentSize <= MinWheelFontSize ? currentSize : Math.Max(currentSize - WheelStep, MinWheelFontSize));
+  }
+
+  private void Zoom(bool increase)
+  {
+    var size = StepFontSize(textEditor.FontSize, increase);
+    if (HasPersistentZoom)
+      SetZoomPercent(Math.Clamp(size / _defaultFontSize * 100, EditorZoomSettings.MinPercent, EditorZoomSettings.MaxPercent));
+    else
       textEditor.FontSize = size;
-    }
+  }
 
-    /// <summary>
-    /// Ограничивает значение указанными минимальной и максимальной границами.
-    /// </summary>
-    /// <param name="value">Число, которое нужно ограничить.</param>
-    /// <param name="min">Минимально допустимое значение.</param>
-    /// <param name="max">Максимально допустимое значение.</param>
-    /// <returns>Значение, приведённое к указанному диапазону.</returns>
-    private double Clamp(double value, double min, double max)
-       => Math.Max(min, Math.Min(max, value));
+  private void ResetZoom()
+  {
+    if (HasPersistentZoom)
+      SetZoomPercent(EditorZoomSettings.DefaultPercent);
+    else
+      textEditor.FontSize = _defaultFontSize;
   }
 }
