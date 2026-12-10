@@ -67,17 +67,7 @@ namespace Ask.UI.Features.Archive.Services
           return false;
         }
 
-        using var archiveManager = new ArchiveManager();
-        archiveManager.OpenArchive(archivePath);
-        archiveManager.AddFileToArchive(sourceLines, archivePath, fileName);
-
-        LogInformation($"Файл {fileName} добавлен в архив '{Path.GetFileNameWithoutExtension(archivePath)}'.");
-        ShowArchiveNotification(
-          "Сохранение в архив",
-          $"Файл {fileName} добавлен в архив '{Path.GetFileNameWithoutExtension(archivePath)}'.",
-          NotificationType.Success);
-
-        return true;
+        return SaveGeneratedFile(sourceLines, archivePath, fileName);
       }
       catch (Exception ex)
       {
@@ -130,17 +120,7 @@ namespace Ask.UI.Features.Archive.Services
           return false;
         }
 
-        using var archiveManager = new ArchiveManager();
-        archiveManager.OpenArchive(archivePath);
-        archiveManager.AddFileToArchive(sourceLines, archivePath, fileName);
-
-        LogInformation($"Файл {fileName} добавлен в архив '{Path.GetFileNameWithoutExtension(archivePath)}'.");
-        ShowArchiveNotification(
-          "Сохранение в архив",
-          $"Файл {fileName} добавлен в архив '{Path.GetFileNameWithoutExtension(archivePath)}'.",
-          NotificationType.Success);
-
-        return true;
+        return SaveGeneratedFile(sourceLines, archivePath, fileName);
       }
       catch (Exception ex)
       {
@@ -149,6 +129,32 @@ namespace Ask.UI.Features.Archive.Services
         ShowArchiveNotification("Сохранение в архив", message, NotificationType.Error);
         return false;
       }
+    }
+
+    private static bool SaveGeneratedFile(List<List<string>> lines, string archivePath, string fileName)
+    {
+      var operations = ArchiveOperationServices.Current;
+      var result = GeneratedArchiveFileSave.Save(archivePath, fileName, lines,
+        (entryName, archiveName) => Message.MessageBoxCustom.Show(
+          $"Файл «{entryName}» уже существует в архиве «{archiveName}». Заменить?",
+          "Сохранение в архив",
+          MessageBoxButton.YesNo,
+          MessageBoxImage.Question) == MessageBoxResult.Yes,
+        (replacing, publish) => operations.ExecuteMutation(
+          ArchiveOperationKind.SaveGeneratedFile,
+          replacing ? "Замена файла в архиве" : "Сохранение файла в архив",
+          publish,
+          new[] { archivePath }));
+
+      if (result is GeneratedArchiveFileSave.Result.Cancelled)
+        return false;
+
+      EventAggregator.Publish(new ArchiveEvents.Changed(ArchiveEvents.ArchiveChangeKind.ArchiveEntriesChanged, archivePath));
+      var action = result is GeneratedArchiveFileSave.Result.Replaced ? "заменён" : "добавлен";
+      var message = $"Файл «{fileName}» {action} в архиве «{Path.GetFileName(archivePath)}».";
+      LogInformation(message);
+      ShowArchiveNotification("Сохранение в архив", message, NotificationType.Success);
+      return true;
     }
 
     private string? GetArchivePathForSave(FrameworkElement ownerElement, string suggestedArchiveName)
@@ -166,7 +172,7 @@ namespace Ask.UI.Features.Archive.Services
     {
       var dialog = ArchiveDialogHostService.CreateDialogWindow(ownerElement, "Сохранение в архив");
       var content = new ArchiveSaveTargetPickerControl();
-      content.Initialize(ownerElement, archivePaths);
+      content.Initialize(archivePaths, suggestedArchiveName + ".opkw");
 
       content.CreateArchiveRequested += (_, _) =>
       {
@@ -293,10 +299,9 @@ namespace Ask.UI.Features.Archive.Services
 
     private static string GetUserFriendlySaveErrorMessage(Exception ex)
     {
-      if (ex is InvalidOperationException invalidOperation &&
-          invalidOperation.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase))
+      if (ex is GeneratedArchiveFileSave.ArchiveChangedException)
       {
-        return "Файл с таким именем уже существует в выбранном архиве.";
+        return "Архив изменился во время сохранения. Повторите попытку.";
       }
 
       if (ex is UnauthorizedAccessException)

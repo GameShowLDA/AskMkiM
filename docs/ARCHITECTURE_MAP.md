@@ -1763,6 +1763,13 @@ buttons в `Ask.UI/Controls/ProtocolNew/ProtocolUI.xaml.cs` печатают exe
 
 ### Archive and legacy file conversion
 
+При сохранении результата трансляции `ArchiveSaveService` использует штатное
+`MessageBoxCustom` для подтверждения замены одноимённой записи. `GeneratedArchiveFileSave`
+меняет рабочую копию архива и публикует её только после подтверждения и проверки;
+отказ не меняет исходный архив. Окно выбора `ArchiveSaveTargetPickerControl` использует
+общие ресурсы светлой и тёмной тем архива, показывает имя сохраняемого файла
+и при открытии ставит фокус на выбранный архив (↑/↓, Enter, Esc).
+
 `ArchivePreviewLayout` сохраняет пропорцию списка файлов и предпросмотра в
 `UiLayouts` с ключом `("archive-preview", роль)`. `ArchiveControl` сохраняет её
 после сдвига разделителя и восстанавливает при показе предпросмотра. Настройка
