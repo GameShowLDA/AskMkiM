@@ -24,10 +24,11 @@ namespace UI.Controls.AdminPanel
       UpdateActionState();
     }
 
-    public void SetData(string tableName, IList rows)
+    public void SetData(string tableName, IList rows, bool readOnly = false)
     {
       TableTitle.Text = tableName;
-      RowCount.Text = $"Записей: {rows.Count}";
+      RowCount.Text = $"Записей: {rows.Count}" + (readOnly ? " · Только чтение" : string.Empty);
+      Grid.IsReadOnly = readOnly;
       _rows = rows;
       Grid.ItemsSource = rows;
       SetDirty(false);
@@ -36,6 +37,7 @@ namespace UI.Controls.AdminPanel
     public void SetReadOnlyProperties(IEnumerable<string> propertyNames)
     {
       _readOnlyProperties = propertyNames?.ToArray() ?? Array.Empty<string>();
+      ApplyReadOnlyColumns();
     }
 
     public bool HasPendingChanges => _hasPendingChanges;

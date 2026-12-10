@@ -86,12 +86,12 @@ namespace MainWindowProgram
           return;
         }
 
-        RoleApplicationConfigurator.Apply(authenticatedRole);
-
         await loginWindowManager.UpdateLoadingStatusAsync("Завершение фоновой инициализации...");
         var databaseInitializationReport = await startupInitializationTask;
 
         await loginWindowManager.UpdateLoadingStatusAsync("Применение настроек интерфейса...");
+        RoleApplicationConfigurator.Apply(authenticatedRole);
+        await DatabaseInitializer.ApplyRoleSettingsAsync();
         await InitializeTheme();
 
         var mainWindow = new MainWindow

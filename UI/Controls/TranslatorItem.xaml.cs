@@ -25,6 +25,8 @@ namespace UI.Controls
   /// </summary>
   public partial class TranslatorItem : UserControl
   {
+    private readonly Ask.Core.Shared.Metadata.Enums.RoleEnums.RoleType? _errorListLayoutRole =
+      Ask.Core.Services.Config.AppSettings.RoleAuthorizationConfig.CurrentRole;
     public sealed class TranslationIssuesSnapshot
     {
       public TranslationIssuesSnapshot(List<IDisplayIssue> issues, int errorCount, int warningCount)
@@ -85,7 +87,7 @@ namespace UI.Controls
       EventAggregator.Subscribe<BreakpointEvents.BreakpointRemoved>(BreakpointRemoved);
       EventAggregator.Subscribe<BreakpointEvents.BreakpointOn>(BreakpointOn);
       EventAggregator.Subscribe<BreakpointEvents.BreakpointOff>(BreakpointOff);
-      ApplyErrorListHeight(ErrorListLayoutSettings.GetInitialHeight());
+      ApplyErrorListHeight(ErrorListLayoutSettings.GetInitialHeight(_errorListLayoutRole));
       ErrorListBoxVertical.RefreshLayoutFromHost();
     }
 
@@ -116,7 +118,7 @@ namespace UI.Controls
 
       var height = ErrorListLayoutSettings.ClampHeight(ErrorListRow.ActualHeight);
       ApplyErrorListHeight(height);
-      ErrorListLayoutSettings.SaveHeight(height);
+      ErrorListLayoutSettings.SaveHeight(height, _errorListLayoutRole);
       ErrorListBoxVertical.RefreshLayoutFromHost();
     }
 

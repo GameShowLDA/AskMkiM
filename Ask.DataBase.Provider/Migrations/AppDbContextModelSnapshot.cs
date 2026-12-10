@@ -990,6 +990,27 @@ namespace Ask.DataBase.Provider.Migrations
                     b.ToTable("SettingsProtocol");
                 });
 
+            modelBuilder.Entity("Ask.Core.Shared.DTO.Settings.RoleSettingsDto", b =>
+                {
+                    b.Property<int>("Role").HasColumnType("INTEGER");
+                    b.Property<string>("Section").HasColumnType("TEXT");
+                    b.Property<string>("Payload").IsRequired().HasColumnType("TEXT");
+
+                    b.HasKey("Role", "Section");
+                    b.ToTable("RoleSettings");
+                });
+
+            modelBuilder.Entity("Ask.Core.Shared.DTO.Settings.UiLayoutDto", b =>
+                {
+                    b.Property<string>("Workspace").HasColumnType("TEXT");
+                    b.Property<int>("Role").HasColumnType("INTEGER");
+                    b.Property<byte[]>("LayoutJson").HasColumnType("BLOB");
+                    b.Property<byte[]>("DisplayXml").HasColumnType("BLOB");
+
+                    b.HasKey("Workspace", "Role");
+                    b.ToTable("UiLayouts");
+                });
+
             modelBuilder.Entity("Ask.Core.Shared.DTO.Settings.UserInterfaceDto", b =>
                 {
                     b.Property<int>("Id")

@@ -13,6 +13,7 @@ namespace MainWindowProgram.HotkeyBindings
   /// </summary>
   public static class MenuHotkeyBinder
   {
+    private static readonly List<Action> DetachRoleBindings = new();
     private static MenuItem? _currentOpenMenu;
     private static string? _currentUidPrefix;
     private static readonly Dictionary<string, string> ExecutionActions = new(StringComparer.OrdinalIgnoreCase)
@@ -27,6 +28,11 @@ namespace MainWindowProgram.HotkeyBindings
     /// </summary>
     public static void Attach(MainWindow window, object dataContext, IReadOnlyCollection<FileHotkeyDto> hotkeys)
     {
+      foreach (var detach in DetachRoleBindings)
+        detach();
+      DetachRoleBindings.Clear();
+      ResetMenuState();
+
       if (window.mainMenu != null)
       {
         window.mainMenu.ApplyTemplate();
@@ -84,7 +90,8 @@ namespace MainWindowProgram.HotkeyBindings
 
           var binding = new KeyBinding(menuItem.Command, gesture);
           window.InputBindings.Add(binding);
-          menuItem.InputGestureText = hotkey.KeyCombination;
+          DetachRoleBindings.Add(() => window.InputBindings.Remove(binding));
+          SetGestureText(menuItem, hotkey.KeyCombination);
 
           LogInformation($"✅ Привязана горячая клавиша: {hotkey.KeyCombination} → {actionName}");
         }
@@ -94,16 +101,16 @@ namespace MainWindowProgram.HotkeyBindings
         }
       }
 
-      ComponentDispatcher.ThreadPreprocessMessage += (ref MSG msg, ref bool handled) =>
-      {
+      ThreadMessageEventHandler handler = (ref MSG msg, ref bool handled) =>
         ProcessHierarchyKeyCombination(menuItems, msg, ref handled);
-      };
+      ComponentDispatcher.ThreadPreprocessMessage += handler;
+      DetachRoleBindings.Add(() => ComponentDispatcher.ThreadPreprocessMessage -= handler);
     }
 
     private static void BindExecutionHotkey(Window window, MenuItem menuItem, string combination)
     {
-      menuItem.InputGestureText = combination;
-      window.PreviewKeyDown += (_, e) =>
+      SetGestureText(menuItem, combination);
+      KeyEventHandler handler = (_, e) =>
       {
         if (!string.Equals(combination, GetExecutionHotkey(e), StringComparison.OrdinalIgnoreCase))
         {
@@ -125,6 +132,15 @@ namespace MainWindowProgram.HotkeyBindings
         e.Handled = true;
         LogInput($"Горячая клавиша {combination}: команда {menuItem.Tag} выполнена.");
       };
+      window.PreviewKeyDown += handler;
+      DetachRoleBindings.Add(() => window.PreviewKeyDown -= handler);
+    }
+
+    private static void SetGestureText(MenuItem item, string value)
+    {
+      string previous = item.InputGestureText;
+      DetachRoleBindings.Add(() => item.SetCurrentValue(MenuItem.InputGestureTextProperty, previous));
+      item.SetCurrentValue(MenuItem.InputGestureTextProperty, value);
     }
 
     private static string? GetExecutionHotkey(KeyEventArgs e)
@@ -247,7 +263,7 @@ namespace MainWindowProgram.HotkeyBindings
 
         LogDebug($"Привязываем Ctrl+Shift+{menuNumber} ({key}) к {menuItem.Name}");
 
-        ComponentDispatcher.ThreadPreprocessMessage += (ref MSG msg, ref bool handled) =>
+        ThreadMessageEventHandler handler = (ref MSG msg, ref bool handled) =>
         {
           if (handled)
             return;
@@ -277,6 +293,8 @@ namespace MainWindowProgram.HotkeyBindings
             }
           }
         };
+        ComponentDispatcher.ThreadPreprocessMessage += handler;
+        DetachRoleBindings.Add(() => ComponentDispatcher.ThreadPreprocessMessage -= handler);
       }
       else
       {

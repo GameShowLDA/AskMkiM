@@ -1,5 +1,7 @@
 using Ask.Core.Shared.Metadata.Enums.RoleEnums;
 using Ask.DataBase.Provider.Configuration;
+using Ask.DataBase.Provider.Context;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 
 namespace Ask.DataBase.Provider.Services;
@@ -26,20 +28,9 @@ public sealed class UiLayoutStorage
 
   public UiLayoutData? Read(string workspace, RoleType role)
   {
-    using var connection = CreateConnection(_databasePath);
-    connection.Open();
-    using var command = connection.CreateCommand();
-    command.CommandText = """
-      SELECT LayoutJson, DisplayXml FROM UiLayouts WHERE Workspace = $workspace AND Role = $role;
-      """;
-    BindKey(command, workspace, role);
-
-    using var reader = command.ExecuteReader();
-    return reader.Read()
-      ? new UiLayoutData(
-          reader.IsDBNull(0) ? null : reader.GetFieldValue<byte[]>(0),
-          reader.IsDBNull(1) ? null : reader.GetFieldValue<byte[]>(1))
-      : null;
+    using var context = CreateContext();
+    var row = context.UiLayouts.AsNoTracking().SingleOrDefault(x => x.Workspace == workspace && x.Role == role);
+    return row == null ? null : new UiLayoutData(row.LayoutJson, row.DisplayXml);
   }
 
   public void Save(string workspace, RoleType role, UiLayoutData layout) =>
@@ -61,35 +52,34 @@ public sealed class UiLayoutStorage
 
   private bool Write(string workspace, RoleType role, UiLayoutData layout, bool onlyIfMissing)
   {
-    using var connection = CreateConnection(_databasePath);
-    connection.Open();
-    using var command = connection.CreateCommand();
-    command.CommandText = """
+    using var context = CreateContext();
+    var sql = """
       INSERT INTO UiLayouts (Workspace, Role, LayoutJson, DisplayXml)
       VALUES ($workspace, $role, $layout, $display)
       ON CONFLICT (Workspace, Role)
       """ + (onlyIfMissing
       ? " DO NOTHING;"
       : " DO UPDATE SET LayoutJson = excluded.LayoutJson, DisplayXml = excluded.DisplayXml;");
-    BindKey(command, workspace, role);
-    command.Parameters.Add("$layout", SqliteType.Blob).Value = (object?)layout.LayoutJson ?? DBNull.Value;
-    command.Parameters.Add("$display", SqliteType.Blob).Value = (object?)layout.DisplayXml ?? DBNull.Value;
-    return command.ExecuteNonQuery() == 1;
+    return context.Database.ExecuteSqlRaw(sql,
+      new SqliteParameter("$workspace", workspace),
+      new SqliteParameter("$role", (int)role),
+      new SqliteParameter("$layout", SqliteType.Blob) { Value = (object?)layout.LayoutJson ?? DBNull.Value },
+      new SqliteParameter("$display", SqliteType.Blob) { Value = (object?)layout.DisplayXml ?? DBNull.Value }) == 1;
   }
 
-  private static void BindKey(SqliteCommand command, string workspace, RoleType role)
-  {
-    command.Parameters.AddWithValue("$workspace", workspace);
-    command.Parameters.AddWithValue("$role", (int)role);
-  }
+  private AppDbContext CreateContext() => new(
+    new DbContextOptionsBuilder<AppDbContext>().UseSqlite(BuildConnectionString(_databasePath)).Options);
 
   private static SqliteConnection CreateConnection(string databasePath) =>
-    new(new SqliteConnectionStringBuilder
+    new(BuildConnectionString(databasePath));
+
+  private static string BuildConnectionString(string databasePath) =>
+    new SqliteConnectionStringBuilder
     {
       DataSource = databasePath,
       Mode = SqliteOpenMode.ReadWrite,
       DefaultTimeout = 1,
-    }.ToString());
+    }.ToString();
 }
 
 public sealed record UiLayoutData(byte[]? LayoutJson, byte[]? DisplayXml);

@@ -70,8 +70,12 @@ namespace UI.Controls.Settings.UserInterface
     {
       try
       {
+        var role = RoleAuthorizationConfig.CurrentRole;
+        var protocol = GetProtocolModel();
         await UserInterfaceConfig.SaveProtocolModel(GetModel());
-        await ProtocolConfig.SaveProtocolModel(GetProtocolModel());
+        if (role != RoleAuthorizationConfig.CurrentRole)
+          return;
+        await ProtocolConfig.SaveProtocolModel(protocol);
         _baseParameterModel = await UserInterfaceConfig.GetParameterModel();
         _baseProtocolModel = ProtocolConfig.GetProtocolModel();
 

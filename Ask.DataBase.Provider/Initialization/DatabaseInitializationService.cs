@@ -324,6 +324,8 @@ public static class DatabaseInitializationService
     }
 
     report.SeededHotkeys += addedHotkeys;
+    await new Ask.DataBase.Provider.Services.Settings.RoleSettingsStore(options)
+      .InitializeProfilesAsync(cancellationToken);
   }
 
   private static async Task EnsureLegacyCompatibilityModeColumnAsync(
