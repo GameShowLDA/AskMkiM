@@ -75,6 +75,7 @@ namespace Ask.UI.Features.Archive.Views
     /// Менеджер для работы с архивами (чтение, изменение, операции с файлами).
     /// </summary>
     private readonly ArchiveManager _archiveManager = new ArchiveManager();
+    private bool _reviewRecheckInProgress;
 
     private readonly IArchiveOperationService _archiveOperations = ArchiveOperationServices.Current;
 
@@ -1477,9 +1478,7 @@ namespace Ask.UI.Features.Archive.Views
     /// <returns>true, если формат поддерживается; иначе false.</returns>
     private static bool IsSupportedReviewFilePath(string filePath)
     {
-      var extension = Path.GetExtension(filePath);
-      return string.Equals(extension, ".pk", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(extension, ".pkw", StringComparison.OrdinalIgnoreCase);
+      return ReviewedArchivePublisher.IsSourceFile(filePath);
     }
 
     /// <summary>
@@ -1517,6 +1516,15 @@ namespace Ask.UI.Features.Archive.Views
     /// </summary>
     /// <param name="filePath">Путь к файлу.</param>
     /// <returns>Результат повторной проверки.</returns>
+    internal static ReviewedArchivePublisher.CheckedFile CheckReviewFileForPublication(string filePath)
+    {
+      ReviewedArchivePublisher.RejectLink(filePath);
+      var output = Path.ChangeExtension(filePath, ".opkw");
+      if (File.Exists(output))
+        ReviewedArchivePublisher.RejectLink(output);
+      return ReviewedArchivePublisher.CaptureResult(filePath, RecheckReviewFile(filePath).ErrorCount);
+    }
+
     private static RecheckReviewFileResult RecheckReviewFile(string filePath)
     {
       if (string.IsNullOrWhiteSpace(filePath))
@@ -1538,6 +1546,9 @@ namespace Ask.UI.Features.Archive.Views
 
       var sourceText = ReadReviewFileText(fullFilePath, fileType);
       var normalizedSourceText = RemoveExistingReviewErrorHeader(sourceText);
+      if (string.IsNullOrWhiteSpace(normalizedSourceText))
+        throw new InvalidDataException($"Программа «{Path.GetFileName(fullFilePath)}» пуста.");
+
       var manager = new CommandTranslationManager();
       var translation = manager.BuildTranslation(normalizedSourceText);
       var errorCount = translation.Models.Sum(model => model.Errors?.Count ?? 0);
@@ -3686,24 +3697,34 @@ namespace Ask.UI.Features.Archive.Views
     /// <param name="e">Аргументы события.</param>
     public async Task RecheckSelectedReviewArchiveAsync()
     {
-      if (string.IsNullOrWhiteSpace(_lastSelectedArchivePath) || !IsReviewArchivePath(_lastSelectedArchivePath))
+      if (_reviewRecheckInProgress || string.IsNullOrWhiteSpace(_lastSelectedArchivePath) ||
+          !IsReviewArchivePath(_lastSelectedArchivePath))
       {
         return;
       }
 
       try
       {
-        var reviewArchivePath = _lastSelectedArchivePath;
-        var reviewEntries = _currentGridEntries
+        _reviewRecheckInProgress = true;
+        var reviewArchivePath = Path.GetFullPath(_lastSelectedArchivePath);
+        var canPublish = _archiveOperations.CanEditArchives;
+        var knownSources = _currentGridEntries
           .Where(entry => entry.IsReviewEntry && IsSameArchivePath(entry.ArchivePath, reviewArchivePath))
-          .ToList();
-
-        if (reviewEntries.Count == 0)
+          .Select(entry => entry.SourceFilePath)
+          .Where(path => !string.IsNullOrWhiteSpace(path))
+          .ToArray();
+        var sourcePaths = await Task.Run(() =>
         {
-          reviewEntries = (await GetReviewEntriesAsync(reviewArchivePath)).ToList();
-        }
+          ReviewedArchivePublisher.RejectLink(_reviewArchivesFolderPath);
+          ReviewedArchivePublisher.RejectLink(reviewArchivePath);
+          var sources = ReviewedArchivePublisher.GetSources(reviewArchivePath);
+          _ = ReviewedArchivePublisher.GetUniqueOutputs(sources);
+          return sources;
+        });
+        if (knownSources.Except(sourcePaths, StringComparer.OrdinalIgnoreCase).Any())
+          throw new IOException("Одна из программ исчезла из пакета. Обновите список и проверьте состав архива.");
 
-        if (reviewEntries.Count == 0)
+        if (sourcePaths.Length == 0)
         {
           ShowArchiveNotification("Повторная проверка архива", "В архиве на проверке нет файлов для проверки.", NotificationType.Warning);
           return;
@@ -3714,6 +3735,8 @@ namespace Ask.UI.Features.Archive.Views
         ProgressWindow? progressWindow = null;
         var totalErrors = 0;
         var filesWithErrors = 0;
+        var checkedFiles = new List<ReviewedArchivePublisher.CheckedFile>();
+        ReviewedArchivePublisher.Publication? publication = null;
         try
         {
           progressWindow = new ProgressWindow
@@ -3727,7 +3750,7 @@ namespace Ask.UI.Features.Archive.Views
           progressWindow.Configure(
             "Повторная проверка архива",
             "Подготовка проверки",
-            $"Готовим повторную проверку {reviewEntries.Count} файлов.");
+            $"Готовим повторную проверку {sourcePaths.Length} файлов.");
 
           if (owner != null)
           {
@@ -3737,32 +3760,36 @@ namespace Ask.UI.Features.Archive.Views
           progressWindow.Show();
           await WaitForProgressWindowAsync(progressWindow);
 
-          for (var index = 0; index < reviewEntries.Count; index++)
+          for (var index = 0; index < sourcePaths.Length; index++)
           {
-            var reviewEntry = reviewEntries[index];
-            if (string.IsNullOrWhiteSpace(reviewEntry.SourceFilePath) || !File.Exists(reviewEntry.SourceFilePath))
-            {
-              continue;
-            }
-
+            var sourcePath = sourcePaths[index];
             var processed = index + 1;
-            var fileName = Path.GetFileName(reviewEntry.SourceFilePath);
-            progressWindow.SetProgress(processed * 100d / reviewEntries.Count);
-            progressWindow.SetStage(
-              $"Проверка файла {processed}/{reviewEntries.Count}",
-              fileName);
+            var fileName = Path.GetFileName(sourcePath);
+            progressWindow.SetProgress(processed * 100d / sourcePaths.Length);
+            progressWindow.SetStage($"Проверка файла {processed}/{sourcePaths.Length}", fileName);
 
-            MarkReviewPathAsRecentlyMutated(reviewEntry.SourceFilePath);
-            MarkReviewPathAsRecentlyMutated(Path.ChangeExtension(reviewEntry.SourceFilePath, ".opkw"));
+            MarkReviewPathAsRecentlyMutated(sourcePath);
+            MarkReviewPathAsRecentlyMutated(Path.ChangeExtension(sourcePath, ".opkw"));
 
-            var result = await Task.Run(() => RecheckReviewFile(reviewEntry.SourceFilePath));
-            UpdateReviewStateInPlace(reviewArchivePath, reviewEntry.EntryName, result.ErrorCount);
+            var result = await Task.Run(() => CheckReviewFileForPublication(sourcePath));
+            checkedFiles.Add(result);
+            UpdateReviewStateInPlace(reviewArchivePath, fileName, result.ErrorCount);
 
             totalErrors += result.ErrorCount;
             if (result.ErrorCount > 0)
             {
               filesWithErrors++;
             }
+          }
+
+          if (totalErrors == 0 && canPublish)
+          {
+            progressWindow.SetStage("Сборка архива", "Проверяем готовый архив перед публикацией.");
+            publication = await Task.Run(() => _archiveOperations.ExecuteMutation(
+              ArchiveOperationKind.CreateArchive,
+              "Публикация архива после повторной проверки",
+              () => ReviewedArchivePublisher.Publish(
+                _archivesFolderPath, _reviewArchivesFolderPath, reviewArchivePath, checkedFiles)));
           }
         }
         finally
@@ -3773,6 +3800,19 @@ namespace Ask.UI.Features.Archive.Views
           {
             owner.Effect = previousEffect;
           }
+        }
+
+        if (publication != null)
+        {
+          InvalidateArchiveCaches(reviewArchivePath);
+          InvalidateArchiveCaches(publication.ArchivePath);
+          ShowArchiveNotification(
+            "Архив опубликован",
+            $"В основных архивах: «{Path.GetFileName(publication.ArchivePath)}». Исходники сохранены: {publication.PreservedSourcesPath}",
+            NotificationType.Success);
+          await RefreshTreePreservingStateAsync(preservePanels: false);
+          await OpenArchivePathAsync(publication.ArchivePath);
+          return;
         }
 
         if (_lastSelectedIsReviewEntry && !string.IsNullOrWhiteSpace(_lastSelectedReviewFilePath) && File.Exists(_lastSelectedReviewFilePath))
@@ -3803,12 +3843,16 @@ namespace Ask.UI.Features.Archive.Views
 
         ShowArchiveNotification(
           "Повторная проверка архива",
-          $"Архив проверен повторно. Ошибок не найдено. Файлов проверено: {reviewEntries.Count}.",
+          $"Ошибок не найдено. Файлов проверено: {sourcePaths.Length}. Для публикации нужны права на создание архивов.",
           NotificationType.Success);
       }
       catch (Exception ex)
       {
         ShowArchiveNotification("Повторная проверка архива", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
+      }
+      finally
+      {
+        _reviewRecheckInProgress = false;
       }
     }
 
@@ -3834,7 +3878,7 @@ namespace Ask.UI.Features.Archive.Views
 
     public async Task RecheckSelectedReviewFileAsync()
     {
-      if (string.IsNullOrWhiteSpace(_lastSelectedReviewFilePath) ||
+      if (_reviewRecheckInProgress || string.IsNullOrWhiteSpace(_lastSelectedReviewFilePath) ||
           string.IsNullOrWhiteSpace(_lastSelectedArchivePath) ||
           string.IsNullOrWhiteSpace(_lastSelectedEntryName))
       {
@@ -3843,6 +3887,7 @@ namespace Ask.UI.Features.Archive.Views
 
       try
       {
+        _reviewRecheckInProgress = true;
         var reviewArchivePath = _lastSelectedArchivePath;
         var entryName = _lastSelectedEntryName;
         var reviewFilePath = _lastSelectedReviewFilePath;
@@ -3888,6 +3933,10 @@ namespace Ask.UI.Features.Archive.Views
       catch (Exception ex)
       {
         ShowArchiveNotification("Повторная проверка файла", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
+      }
+      finally
+      {
+        _reviewRecheckInProgress = false;
       }
     }
 

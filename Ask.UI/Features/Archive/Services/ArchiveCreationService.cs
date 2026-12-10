@@ -20,10 +20,12 @@ namespace Ask.UI.Features.Archive.Services
     /// </summary>
     /// <param name="archiveName">Имя создаваемого архива.</param>
     /// <returns>Полный путь к созданному архиву.</returns>
-    public string Create(string archiveName)
+    public string Create(string archiveName) =>
+      CreateInDirectory(archiveName, ArchiveDirectoryService.ResolveArchivesRootPath());
+
+    internal string CreateInDirectory(string archiveName, string archivesDirectoryPath)
     {
       var normalizedArchiveName = NormalizeArchiveName(archiveName);
-      var archivesDirectoryPath = ArchiveDirectoryService.ResolveArchivesRootPath();
       var archivePath = Path.Combine(archivesDirectoryPath, normalizedArchiveName + ArchiveExtension);
 
       if (File.Exists(archivePath))
