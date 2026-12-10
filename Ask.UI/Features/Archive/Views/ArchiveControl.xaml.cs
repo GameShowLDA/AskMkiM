@@ -147,6 +147,11 @@ namespace Ask.UI.Features.Archive.Views
       var viewModel = new ArchiveViewModel();
       viewModel.AttachActions(this);
       DataContext = viewModel;
+      Loaded += (_, _) =>
+      {
+        if (ViewModel.EditorPanelVisibility == Visibility.Visible)
+          ApplyPreviewLayout();
+      };
       EventAggregator.Subscribe<ArchiveEvents.Changed>(OnArchiveChanged);
       _archivesFolderPath = ArchiveDirectoryService.ResolveArchivesRootPath();
       _reviewArchivesFolderPath = ArchiveDirectoryService.ResolveReviewArchivesRootPath();
@@ -1712,8 +1717,7 @@ namespace Ask.UI.Features.Archive.Views
 
       if (isEditorVisible)
       {
-        FilesRowDefinition.Height = new GridLength(1, GridUnitType.Star);
-        EditorRowDefinition.Height = new GridLength(1, GridUnitType.Star);
+        ApplyPreviewLayout();
 
         EditorRowDefinition.MinHeight = 120;
 
