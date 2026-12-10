@@ -3220,6 +3220,11 @@ SetWarningMessage / SetInfoMessage / ClearMessage → SetMessage → Dispatcher 
 ApplyMessage → InfoBlock.Text/Foreground`. `GuiInitializer.Apply` связывает
 `MainWindow._infoBlock` с именованным TextBlock; автоматическое исчезновение выполняет
 прежний `MessageHandler.Timer_Elapsed`. Цвета ошибок/предупреждений не изменены.
+Масштаб текста редактируемых ПК отображается и вводится в `StatusBarControl`.
+`TextEditorUI.Zoom` синхронизирует открытые редакторы, а `EditorZoomSettings` хранит
+последнее значение в `UiLayouts` с ключом `("control-program-editor-zoom", роль)`.
+100% соответствует штатному размеру текста; Ctrl+колесо использует прежний шаг.
+
 Сведения редактора отображает `UI/Controls/StatusBarControl.xaml`: строка, столбец и число
 строк разделены тонкими линиями, подписи приглушены, значения выделены. DataContext —
 `MainWindowProgram.ViewModels.TextEditorStatusViewModel`; `UiEventsBinder.OnTextEditorActivated`

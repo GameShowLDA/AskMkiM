@@ -70,6 +70,7 @@ namespace MainWindowProgram.Events
     private void OnTextEditorActive(bool isActive)
     {
       _mainWindow.IsTextEditorActive = isActive;
+      if (!isActive) _statusBarViewModel.SetZoomEditor(null);
       Visibility visibility = isActive ? Visibility.Visible : Visibility.Collapsed;
 
       _mainWindow.fileActionsSeparator.Visibility = visibility;
@@ -86,6 +87,7 @@ namespace MainWindowProgram.Events
         return;
 
       var textEditor = textEditorUI.TextEditor;
+      _statusBarViewModel.SetZoomEditor(textEditorUI);
 
       if (_lastEditorControl != null)
       {

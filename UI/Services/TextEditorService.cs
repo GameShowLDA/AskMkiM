@@ -62,6 +62,8 @@ namespace UI.Services
         Text = fileContent
       };
 
+      editor.EnablePersistentZoom();
+
       if (textEditorModel != null)
       {
         UI.Services.FileManager.DocumentTextState.MarkSaved(textEditorModel, fileContent);
