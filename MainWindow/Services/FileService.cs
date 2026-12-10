@@ -617,7 +617,7 @@ namespace MainWindowProgram.Services
       }
       else
       {
-        _multiWindow.WorkspaceService.AddControl("Архив", new ArchiveControl(), TypeWindow.Files);
+        _multiWindow.WorkspaceService.AddControl("Архив", CreateArchiveControl(), TypeWindow.Files);
       }
     }
 
@@ -967,11 +967,18 @@ namespace MainWindowProgram.Services
         DispatcherPriority.ContextIdle);
     }
 
+    internal Func<string, string, Task>? TranslateReviewProgramAsync { get; set; }
+
+    private ArchiveControl CreateArchiveControl() => new()
+    {
+      TranslateReviewProgramAsync = TranslateReviewProgramAsync,
+    };
+
     private void OpenArchiveControlAndArchive(string archivePath)
     {
       if (_multiWindow.GetActiveWorkspaceControl() is not ArchiveControl archiveControl)
       {
-        _multiWindow.WorkspaceService.AddControl("Архив", new ArchiveControl(), TypeWindow.Files);
+        _multiWindow.WorkspaceService.AddControl("Архив", CreateArchiveControl(), TypeWindow.Files);
         archiveControl = _multiWindow.GetActiveWorkspaceControl() as ArchiveControl;
       }
 
@@ -1347,9 +1354,13 @@ namespace MainWindowProgram.Services
         return;
       }
 
-      var activeEditor = _multiWindow.GetActiveTextEditor();
+      var reviewArchive = _multiWindow.GetActiveWorkspaceControl() as ArchiveControl;
+      var activeEditor = reviewArchive == null ? _multiWindow.GetActiveTextEditor() : null;
+      var reviewProgram = reviewArchive == null ? null : await reviewArchive.ReadSelectedReviewProgramAsync();
+      if (reviewArchive != null && reviewProgram == null)
+        return;
 
-      if (activeEditor == null)
+      if (reviewArchive == null && activeEditor == null)
       {
         Message.MessageBoxCustom.Show(
           "Нет открытого файла для выполнения.",
@@ -1360,7 +1371,7 @@ namespace MainWindowProgram.Services
         return;
       }
 
-      var programPath = activeEditor.TextEditorModel?.FilePath;
+      var programPath = reviewProgram?.Path ?? activeEditor?.TextEditorModel?.FilePath;
 
       if (string.IsNullOrWhiteSpace(programPath) || !File.Exists(programPath))
       {
@@ -1403,7 +1414,8 @@ namespace MainWindowProgram.Services
       try
       {
         // Чтобы старая программа выполняла актуальную версию файла.
-        _multiWindow.EditorDocumentService.SaveFile();
+        if (reviewArchive == null)
+          _multiWindow.EditorDocumentService.SaveFile();
 
         var protocolPath = await RunMkiAndGetProtocolWithProgressAsync(mkiPath, programPath);
 
