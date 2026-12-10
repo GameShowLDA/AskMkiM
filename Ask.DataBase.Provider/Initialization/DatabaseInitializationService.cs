@@ -83,7 +83,7 @@ public static class DatabaseInitializationService
     await EnsureFastMeterPpuDividerCoefficientColumnAsync(databasePath, report, progress, cancellationToken);
     await EnsureBreakdownTesterVoltageColumnsAsync(databasePath, report, progress, cancellationToken);
     await EnsureBreakdownTesterSystemInsulationResistanceColumnAsync(databasePath, report, progress, cancellationToken);
-    await EnsureLegacyMkiHardwareProfilesStorageAsync(databasePath, report, progress, cancellationToken);
+    await RemoveRetiredMkiStorageAsync(databasePath, cancellationToken);
     await EnsurePowerSupplyStorageAsync(databasePath, cancellationToken);
     await Ask.DataBase.Provider.Services.UiLayoutStorage.EnsureSchemaAsync(databasePath, cancellationToken);
     await EnsureSupportedBusPairsColumnsAsync(databasePath, report, progress, cancellationToken);
@@ -773,16 +773,6 @@ public static class DatabaseInitializationService
   }
 
   /// <summary>
-  /// Проверяет и создает таблицу legacy-профилей аппаратуры АСК-МКИ в текущей базе данных.
-  /// </summary>
-  public static async Task EnsureLegacyMkiHardwareProfilesStorageAsync(CancellationToken cancellationToken = default)
-  {
-    var databasePath = DbPathResolver.Resolve();
-    EnsureDirectoryExists(databasePath);
-    await EnsureLegacyMkiHardwareProfilesStorageAsync(databasePath, null, null, cancellationToken);
-  }
-
-  /// <summary>
   /// Создаёт таблицу внешних источников питания, в том числе после принятия legacy-схемы.
   /// </summary>
   /// <param name="databasePath">Путь к SQLite-файлу приложения.</param>
@@ -868,65 +858,17 @@ public static class DatabaseInitializationService
     }
   }
 
-  /// <summary>
-  /// Проверяет таблицу legacy-профилей аппаратуры АСК-МКИ и добавляет недостающие элементы схемы.
-  /// </summary>
-  private static async Task EnsureLegacyMkiHardwareProfilesStorageAsync(
-    string databasePath,
-    DatabaseInitializationReport? report,
-    Action<string>? progress,
-    CancellationToken cancellationToken)
+  internal static async Task RemoveRetiredMkiStorageAsync(string databasePath, CancellationToken cancellationToken)
   {
     await using var connection = new SqliteConnection($"Data Source={databasePath}");
     await connection.OpenAsync(cancellationToken);
-
-    await using (var createCommand = connection.CreateCommand())
-    {
-      createCommand.CommandText = LegacyMkiHardwareProfileStorageSql.CreateTableSql;
-      await createCommand.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    await EnsureLegacyMkiHardwareProfileColumnsAsync(connection, report, progress, cancellationToken);
-
-    await using (var indexCommand = connection.CreateCommand())
-    {
-      indexCommand.CommandText = LegacyMkiHardwareProfileStorageSql.CreateIndexSql;
-      await indexCommand.ExecuteNonQueryAsync(cancellationToken);
-    }
-  }
-
-  /// <summary>
-  /// Добавляет недостающие колонки в таблицу legacy-профилей аппаратуры АСК-МКИ.
-  /// </summary>
-  private static async Task EnsureLegacyMkiHardwareProfileColumnsAsync(
-    System.Data.Common.DbConnection connection,
-    DatabaseInitializationReport? report,
-    Action<string>? progress,
-    CancellationToken cancellationToken)
-  {
-    foreach (var column in LegacyMkiHardwareProfileStorageSql.Columns)
-    {
-      if (await ColumnExistsAsync(connection, LegacyMkiHardwareProfileStorageSql.TableName, column.Key, cancellationToken))
-      {
-        continue;
-      }
-
-      await using var command = connection.CreateCommand();
-      command.CommandText =
-        $"""
-        ALTER TABLE "{LegacyMkiHardwareProfileStorageSql.TableName}"
-        ADD COLUMN "{column.Key}" {column.Value};
-        """;
-
-      await command.ExecuteNonQueryAsync(cancellationToken);
-      if (report != null)
-      {
-        TraceWarning(
-          report,
-          progress,
-          $"[DB] В таблицу {LegacyMkiHardwareProfileStorageSql.TableName} добавлена колонка {column.Key}.");
-      }
-    }
+    await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken);
+    await using var command = connection.CreateCommand();
+    command.Transaction = transaction;
+    command.CommandText = Migrations.RemoveRetiredMkiIntegration.DropProfilesSql +
+      Migrations.RemoveRetiredMkiIntegration.DeleteHotkeySql;
+    await command.ExecuteNonQueryAsync(cancellationToken);
+    await transaction.CommitAsync(cancellationToken);
   }
 
   private static async Task<int> EnsureSingleSettingsRowAsync<T>(
