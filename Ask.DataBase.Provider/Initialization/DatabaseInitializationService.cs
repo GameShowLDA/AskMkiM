@@ -85,6 +85,7 @@ public static class DatabaseInitializationService
     await EnsureBreakdownTesterSystemInsulationResistanceColumnAsync(databasePath, report, progress, cancellationToken);
     await EnsureLegacyMkiHardwareProfilesStorageAsync(databasePath, report, progress, cancellationToken);
     await EnsurePowerSupplyStorageAsync(databasePath, cancellationToken);
+    await Ask.DataBase.Provider.Services.UiLayoutStorage.EnsureSchemaAsync(databasePath, cancellationToken);
     await EnsureSupportedBusPairsColumnsAsync(databasePath, report, progress, cancellationToken);
     await EnsureDefaultDataAsync(databasePath, report, progress, cancellationToken);
 

@@ -168,7 +168,7 @@ namespace UI.Controls.Settings.UserInterface
 
       try
       {
-        RunnerLayoutStore.DeleteCurrentAvalonLayout();
+        new RunnerWorkspaceLayoutPersistence().Reset(role.Value);
         EventAggregator.Publish(new ExecutionEvents.RunnerLayoutResetRequested(role.Value));
       }
       catch (Exception exception)

@@ -3561,8 +3561,11 @@ Call chain: `RunControl` constructor → `InitializeWorkspaceDocuments`
 `SourceDocument` и итоговый протокол подключаются тем же путём. Выбор при старте и
 переходе из ошибок: `SelectRunnerDocument → ActivatePane`.
 
-`RunControl.LayoutPersistence.cs` сохраняет JSON отдельно для роли по пути
-`RunnerLayoutStore.GetCurrentPath()` с расширением `.avalondock.json`.
+`RunControl.LayoutPersistence.cs` через `RunnerWorkspaceLayoutPersistence` хранит
+раскладку в `Resources/app.db`, таблица `UiLayouts`, ключ `("runner", роль)`.
+Если записи ещё нет, импортируется читаемый `<role>.avalondock.json` из
+`%LocalAppData%/AskMkiM/runner-layout` вместе с `.display.xml`, если он есть.
+Старые файлы остаются на месте и не обновляются.
 `JsonLayoutSerializer` хранит геометрию, вкладки и floating windows; содержимое
 повторно связывается по постоянным `ContentId`. Повреждённая/неполная раскладка
 заменяется исходной. При закрытии внешнего `DockItem`, содержащего `RunControl`,
@@ -3573,13 +3576,14 @@ Call chain: `RunControl` constructor → `InitializeWorkspaceDocuments`
 `LayoutAnchorable`, после чего вся сохранённая раскладка ошибочно считалась неполной.
 После индексации sentinel снимается, а скрытое состояние панели сохраняется.
 
-`FloatingWindowPlacementStore` сохраняет рядом файл `.display.xml` с координатами
-и размерами каждого floating window в долях рабочей области его монитора. При
+`FloatingWindowPlacementStore` сериализует координаты и размеры каждого floating
+window в долях рабочей области его монитора. XML сохраняется вместе с JSON одной
+записью SQLite. При
 восстановлении монитор ищется по системному имени; если он недоступен, используется
 монитор окна приложения. Относительная геометрия пересчитывается под текущую рабочую
 область и DPI, ограничивается её границами и минимальным размером. Поэтому раскладка
 одной роли сохраняет пропорции при переходе между мониторами разного размера и
-масштаба. Отсутствующий или повреждённый companion-файл не отменяет основную
+масштаба. Отсутствующий или повреждённый XML не отменяет основную
 AvalonDock-раскладку.
 
 `RunnerSourceStyle` содержит общую панель исходника: открыть, показать в папке,
@@ -3591,12 +3595,12 @@ AvalonDock-раскладку.
 заголовком AvalonDock через `DependencyPropertyDescriptor`.
 Сброс раскладки находится в `Настройки → Интерфейс`:
 `UiSettingsControl.ResetRunnerLayoutButton_Click` → подтверждение
-→ `RunnerLayoutStore.DeleteCurrentAvalonLayout` удаляет JSON и companion-файл
-текущей роли → `ExecutionEvents.RunnerLayoutResetRequested(RoleType)`.
-Активные `RunControl` только этой роли получают событие, вызывают
-`ExecutionWorkspaceControl.ResetLayout`, повторно связывают документы, активируют
-транслированную программу и сохраняют стандартную раскладку. Если исполнитель не
-открыт, отсутствие файлов даёт стандартную раскладку при следующем запуске.
+→ `RunnerWorkspaceLayoutPersistence.Reset` сохраняет запись без данных раскладки
+для текущей роли → `ExecutionEvents.RunnerLayoutResetRequested(RoleType)`.
+Активные `RunControl` этой роли возвращаются к стандартной раскладке и повторно
+связывают документы. Если исполнитель не открыт, стандартная раскладка применяется
+при следующем открытии. Наличие записи после сброса исключает повторный импорт
+старых файлов.
 Высотой панели ошибок управляет AvalonDock; `RunControl` не подписывается на
 `ErrorListControl.DesiredHeightChanged`, чтобы не создавать цикл
 `RefreshCurrentPage → DesiredHeightChanged → RefreshLayoutFromHost`.

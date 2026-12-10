@@ -17,12 +17,6 @@ internal static class FloatingWindowPlacementStore
 
     internal static void Save(string path, IEnumerable<LayoutFloatingWindowControl> windows)
     {
-        var placements = windows
-            .Select(Capture)
-            .Where(item => item is not null)
-            .Cast<FloatingPlacement>()
-            .ToArray();
-
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
@@ -31,8 +25,7 @@ internal static class FloatingWindowPlacementStore
         try
         {
             using (var stream = File.Create(temporaryPath))
-                new XmlSerializer(typeof(FloatingPlacementSnapshot)).Serialize(
-                    stream, new FloatingPlacementSnapshot { Placements = placements });
+                Save(stream, windows);
             File.Move(temporaryPath, path, true);
         }
         finally
@@ -42,19 +35,25 @@ internal static class FloatingWindowPlacementStore
         }
     }
 
+    internal static void Save(Stream stream, IEnumerable<LayoutFloatingWindowControl> windows)
+    {
+        var placements = windows
+            .Select(Capture)
+            .OfType<FloatingPlacement>()
+            .ToArray();
+        new XmlSerializer(typeof(FloatingPlacementSnapshot)).Serialize(
+            stream, new FloatingPlacementSnapshot { Placements = placements });
+    }
+
     internal static void Restore(
-        string path,
+        Stream stream,
         LayoutRoot layout,
         IEnumerable<LayoutFloatingWindowControl> windows,
         nint ownerHandle)
     {
-        if (!File.Exists(path))
-            return;
-
         FloatingPlacementSnapshot? snapshot;
         try
         {
-            using var stream = File.OpenRead(path);
             snapshot = new XmlSerializer(typeof(FloatingPlacementSnapshot)).Deserialize(stream)
                 as FloatingPlacementSnapshot;
         }
