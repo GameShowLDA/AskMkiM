@@ -968,10 +968,12 @@ namespace MainWindowProgram.Services
     }
 
     internal Func<string, string, Task>? TranslateReviewProgramAsync { get; set; }
+    internal Func<string, string, string, bool, bool, Task>? RunArchivedProgramAsync { get; set; }
 
     private ArchiveControl CreateArchiveControl() => new()
     {
       TranslateReviewProgramAsync = TranslateReviewProgramAsync,
+      RunArchivedProgramAsync = RunArchivedProgramAsync,
     };
 
     private void OpenArchiveControlAndArchive(string archivePath)

@@ -50,8 +50,10 @@ public sealed class ExecutionRunGuard : IExecutionRunGuard
       _activeOwner = owner;
       _activeProcessName = processName;
       activeProcessName = string.Empty;
-      return true;
     }
+
+    RefreshCommandAvailability();
+    return true;
   }
 
   /// <inheritdoc />
@@ -68,5 +70,15 @@ public sealed class ExecutionRunGuard : IExecutionRunGuard
       _activeOwner = null;
       _activeProcessName = string.Empty;
     }
+
+    RefreshCommandAvailability();
+  }
+
+  private static void RefreshCommandAvailability()
+  {
+    var dispatcher = System.Windows.Application.Current?.Dispatcher;
+    dispatcher?.BeginInvoke(
+      System.Windows.Threading.DispatcherPriority.Input,
+      (Action)System.Windows.Input.CommandManager.InvalidateRequerySuggested);
   }
 }
