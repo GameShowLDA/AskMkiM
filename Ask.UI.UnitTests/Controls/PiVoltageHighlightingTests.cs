@@ -432,14 +432,165 @@ public sealed class PiVoltageHighlightingTests
       Assert.Equal("ChainPoint", colors[line.IndexOf(token, StringComparison.Ordinal)]);
   }
 
+  [Theory]
+  [InlineData("Dark")]
+  [InlineData("Light")]
+  public void TranslatedDocumentSharesSourceColorsAndKeepsMetadataNeutral(string theme)
+  {
+    var pk = Load(theme, "PK");
+    var opkw = Load(theme, "OPKW");
+    foreach (var role in new[] { "CommandNumber", "Mnemonic", "CommandText", "Comment",
+      "Resistance", "Voltage", "VoltageOptions", "Time", "ChainPoint", "ChainDelimiter", "RmObjectAddress" })
+    {
+      Assert.Equal(pk.GetNamedColor(role).Foreground.GetColor(null), opkw.GetNamedColor(role).Foreground.GetColor(null));
+    }
+
+    var document = new TextDocument(
+      "40 ЦУ\n\tТип сообщения: Information\n\tТекст сообщения:\n\t\tПодключить кабель 100 В!\n\tКомментарии:\n\t\t{ проверка }\n\t\tКомментарий без скобок\n\n80 ЭТ\n\tВерхний порог сопротивления: 0.15 Ом\n\tПроверяемые точки:\n\t\t1. *К1/11[1.6.111],К1/12[1.6.112]#К1/13[1.6.113]\n\n90 РМ\n\tК1/11 = 1.6.111(1.7.111)");
+    using var h = new DocumentHighlighter(document, opkw);
+    AssertToken(1, "40", "CommandNumber");
+    AssertToken(1, "ЦУ", "Mnemonic");
+    AssertToken(2, "Тип сообщения: Information", null);
+    AssertToken(3, "Текст сообщения:", null);
+    AssertToken(4, "Подключить кабель 100 В!", "CommandText");
+    AssertToken(5, "Комментарии:", null);
+    AssertToken(6, "{ проверка }", "Comment");
+    AssertToken(7, "Комментарий без скобок", "Comment");
+    AssertToken(9, "ЭТ", "Mnemonic");
+    AssertToken(10, "Верхний порог сопротивления:", null);
+    AssertToken(10, "0.15 Ом", "Resistance");
+    AssertToken(11, "Проверяемые точки:", null);
+    AssertToken(12, "1. ", null);
+    AssertToken(12, "*", "ChainDelimiter");
+    AssertToken(12, "К1/11", "ChainPoint");
+    AssertToken(12, "К1/12", "ChainPoint");
+    AssertToken(12, "К1/13", "ChainPoint");
+    AssertToken(12, "#", "ChainDelimiter");
+    AssertToken(12, "[1.6.111]", null);
+    AssertToken(15, "К1/11", "RmObjectAddress");
+    AssertToken(15, "=", "ChainDelimiter");
+    AssertToken(15, "1.6.111(1.7.111)", null);
+
+    void AssertToken(int line, string token, string? role)
+    {
+      var text = document.GetText(document.GetLineByNumber(line));
+      int start = document.GetLineByNumber(line).Offset + text.IndexOf(token, StringComparison.Ordinal);
+      Assert.Contains(token, text);
+      var sections = h.HighlightLine(line).Sections;
+      foreach (int offset in Enumerable.Range(start, token.Length))
+        Assert.Equal(role, sections.LastOrDefault(s => s.Offset <= offset && offset < s.Offset + s.Length)?.Color.Name);
+    }
+  }
+
+  [Theory]
+  [InlineData("Dark")]
+  [InlineData("Light")]
+  public void TranslatedCommandKeysUseMnemonicColorWithoutColoringTheCaption(string theme)
+  {
+    const string caption = "\tКлючи команды: ";
+    var keys = Enum.GetNames<Ask.Core.Shared.Metadata.Enums.TranslationEnums.AlgorithmKey>();
+    var definition = Load(theme, "OPKW");
+    var line = caption + string.Join(", ", keys);
+    var colors = Colors(definition, line);
+    Assert.All(colors.Take(caption.Length), color => Assert.Null(color));
+
+    int offset = caption.Length;
+    foreach (var key in keys)
+    {
+      Assert.All(colors.Skip(offset).Take(key.Length), color => Assert.Equal("Mnemonic", color));
+      offset += key.Length;
+      Assert.All(colors.Skip(offset).Take(2), color => Assert.Null(color));
+      offset += 2;
+    }
+
+    Assert.Equal("Mnemonic", Colors(definition, "40 ЦУ Д")[^1]);
+    Assert.Null(Colors(definition, "\tОписание: ЗР")[^1]);
+  }
+
+  [Theory]
+  [InlineData("Dark", "∞ Ом")]
+  [InlineData("Light", "∞ Ом")]
+  [InlineData("Dark", "∞\u00A0Ом")]
+  [InlineData("Light", "∞\u00A0Ом")]
+  public void TranslatedInfiniteResistanceLimitUsesTheSameColorAsANumber(string theme, string limit)
+  {
+    const string caption = "\tВерхний порог сопротивления: ";
+    var colors = Colors(Load(theme, "OPKW"), caption + limit);
+    Assert.All(colors.Take(caption.Length), color => Assert.Null(color));
+    Assert.All(colors.Skip(caption.Length), color => Assert.Equal("Resistance", color));
+  }
+
+  [Theory]
+  [InlineData("Dark", "98<R<104")]
+  [InlineData("Light", "98<R<104")]
+  [InlineData("Dark", "0,5 Ом < R < 1.25 Ом")]
+  [InlineData("Light", "0,5 Ом < Р < 1.25 Ом")]
+  public void SourceResistanceRangeWithRUsesResistanceColor(string theme, string range)
+  {
+    const string prefix = "250 ПР ЗР ";
+    var line = prefix + range + " *К1/35,К1/40*";
+    var definition = Load(theme, "PK");
+    var colors = Colors(definition, line);
+    Assert.All(colors.Skip(prefix.Length).Take(range.Length), color => Assert.Equal("Resistance", color));
+    Assert.Equal("ChainDelimiter", colors[line.IndexOf('*')]);
+    Assert.Equal("ChainPoint", colors[line.IndexOf("К1/35", StringComparison.Ordinal)]);
+    Assert.Equal("CommandText", Colors(definition, "40 ЦУ Проверить " + range)[^1]);
+  }
+
+  [Theory]
+  [InlineData("Dark")]
+  [InlineData("Light")]
+  public void TranslatedOkAndSpUseSourceTextAndDelimiterRoles(string theme)
+  {
+    var document = new TextDocument(
+      "10 ОК СТ6737.000.000 * ТЕСТ РЕЖИМОВ КОНТРОЛЯ\n" +
+      "\tКД=СТ6737.000.000РЭ * изм.00 { комментарий }\n" +
+      "20 СП ВСЕГО КАБЕЛЕЙ\n\tСТ6700.108.000\n\tНаборы резисторов: НР-1\n" +
+      "30 РМ\n\tК1/11 = 1.6.111\n40 ЦУ\n\tТип сообщения: Information");
+    using var h = new DocumentHighlighter(document, Load(theme, "OPKW"));
+
+    AssertRole(1, "10", "CommandNumber");
+    AssertRole(1, "ОК", "Mnemonic");
+    AssertRole(1, "СТ6737.000.000", null);
+    AssertRole(1, "*", "ChainDelimiter");
+    AssertRole(1, "ТЕСТ РЕЖИМОВ КОНТРОЛЯ", "CommandText");
+    AssertRole(2, "КД", "OkParam");
+    AssertRole(2, "=", "ChainDelimiter");
+    AssertRole(2, "*", "ChainDelimiter");
+    AssertRole(2, "изм.00", "CommandText");
+    AssertRole(2, "{ комментарий }", "Comment");
+    AssertRole(3, "СП", "Mnemonic");
+    AssertRole(3, "ВСЕГО КАБЕЛЕЙ", "CommandText");
+    AssertRole(4, "СТ6700.108.000", "CommandText");
+    AssertRole(5, "Наборы резисторов: НР-1", "CommandText");
+    AssertRole(6, "РМ", "Mnemonic");
+    AssertRole(7, "1.6.111", null);
+    AssertRole(9, "Тип сообщения: Information", null);
+
+    void AssertRole(int lineNumber, string token, string? role)
+    {
+      var line = document.GetLineByNumber(lineNumber);
+      var text = document.GetText(line);
+      int index = text.IndexOf(token, StringComparison.Ordinal);
+      Assert.True(index >= 0);
+      var sections = h.HighlightLine(lineNumber).Sections;
+      for (int offset = line.Offset + index; offset < line.Offset + index + token.Length; offset++)
+        Assert.Equal(role, sections.LastOrDefault(s => s.Offset <= offset && offset < s.Offset + s.Length)?.Color.Name);
+    }
+  }
+
   private static IHighlightingDefinition Load(string theme, string type)
   {
     var assembly = typeof(TextEditorUI).Assembly;
     using var resources = new ResourceReader(assembly.GetManifestResourceStream("Ask.UI.g.resources")!);
     var key = $"resources/assets/syntaxhighlighting/{theme}/MKI_{type}.xshd".ToLowerInvariant();
-    var entries = resources.Cast<DictionaryEntry>();
-    using var stream = Assert.IsAssignableFrom<Stream>(entries.Single(entry => Equals(entry.Key, key)).Value);
-    using var xml = XmlReader.Create(stream);
+    var entries = resources.Cast<DictionaryEntry>().ToDictionary(entry => (string)entry.Key, entry => entry.Value);
+    using var stream = Assert.IsAssignableFrom<Stream>(entries[key]);
+    using var source = type == "OPKW"
+      ? Assert.IsAssignableFrom<Stream>(entries[key.Replace("mki_opkw.xshd", "mki_pk.xshd")])
+      : null;
+    using var withPalette = source is null ? null : SyntaxHighlightingResources.UseSourcePalette(stream, source);
+    using var xml = XmlReader.Create(withPalette ?? stream);
     return HighlightingLoader.Load(xml, HighlightingManager.Instance);
   }
 
