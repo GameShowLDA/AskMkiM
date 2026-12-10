@@ -579,6 +579,59 @@ public sealed class PiVoltageHighlightingTests
     }
   }
 
+  [Theory]
+  [InlineData("Dark", "PK")]
+  [InlineData("Light", "PK")]
+  [InlineData("Dark", "OPKW")]
+  [InlineData("Light", "OPKW")]
+  public void HighlightsJumpTargetsTimesAndResistanceSyntax(string theme, string type)
+  {
+    var definition = Load(theme, type);
+
+    foreach (var (prefix, target, suffix) in new[]
+    {
+      ("60 УП ", "70", " // комментарий 80"),
+      ("\t60 \tуп\t", "+070", " { комментарий 80 }"),
+    })
+      AssertToken(prefix, target, suffix, "CommandNumber");
+
+    if (type == "PK")
+    {
+      var jump = new TextDocument("60 УП\n\t070 // 80\n90 КЦ");
+      using var highlighter = new DocumentHighlighter(jump, definition);
+      var target = Assert.Single(highlighter.HighlightLine(2).Sections, s => s.Color.Name == "CommandNumber");
+      Assert.Equal("070", jump.GetText(target.Offset, target.Length));
+      AssertToken("40 ЦУ Проверка ", "R<10 Ом", "", "CommandText");
+      AssertToken("40 ПР ", "\"1с\"", "", "Comment");
+    }
+
+    foreach (var value in new[] { "1с", "1 с", "1\tС", "0,5с", "0.5 c", "200мс", "200 МС", "200мc", "200ms", "200 MS" })
+    {
+      AssertToken("65 ПИ 100В,", value, "", "Time");
+      AssertToken("\tВремя выдержки: ", value, "", "Time");
+    }
+
+    foreach (var value in new[]
+    {
+      "R<10 Ом", "R > 20МОм", "R<=10Ом", "Р ≥ 2,5 кОм", "10 Ом > R",
+      "10Ом<=Р", "98<R<104", "98 Ом < R < 104 Ом", "0,1<Ом<2", "0,1 ≤ Ом < 2",
+      "Ом<40", "кОм >= 10", "15<Ом", "20 ≤ МОм", "94 < кОм < 106", "1<нФ<2"
+    })
+      AssertToken("40 ПР ", value, "", "Resistance");
+
+    AssertToken("40 ПР ", "Р", " = 20 Ом", "Resistance");
+    AssertToken("40 ПР Р ", "=", " 20 Ом", "ChainDelimiter");
+    AssertToken("40 ПР Р = ", "20 Ом", "", "Resistance");
+    AssertToken("40 ПР ", "X1с", "", null);
+
+    void AssertToken(string prefix, string token, string suffix, string? role)
+    {
+      var colors = Colors(definition, prefix + token + suffix);
+      Assert.True(colors.Skip(prefix.Length).Take(token.Length).All(color => color == role),
+        $"{theme}/{type}: {prefix}[{token}]{suffix}: expected {role}, got {string.Join(",", colors.Skip(prefix.Length).Take(token.Length))}");
+    }
+  }
+
   private static IHighlightingDefinition Load(string theme, string type)
   {
     var assembly = typeof(TextEditorUI).Assembly;
