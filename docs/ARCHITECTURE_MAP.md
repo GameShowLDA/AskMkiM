@@ -1763,6 +1763,13 @@ buttons в `Ask.UI/Controls/ProtocolNew/ProtocolUI.xaml.cs` печатают exe
 
 ### Archive and legacy file conversion
 
+Перепроверка всего пакета в «Архивах на проверке» повторно транслирует все
+`.pk/.pkw` из каталога. При наличии права создания архива и отсутствии ошибок
+`ReviewedArchivePublisher` собирает и проверяет `.apkw` во временном каталоге,
+затем публикует его без перезаписи одноимённого файла. Исходный каталог сохраняется
+в `Archives/ConversionReviewPublished` только после публикации. Перепроверка одного
+файла меняет его статус, но не публикует весь пакет.
+
 APK/APKW archive UI находится в `Ask.UI/Features/Archive`. Форматные операции:
 `Ask.Core/Services/FileFormats/Apk/`, `Opk/`; shell conversion commands —
 `MainWindow/Services/Conversion/`. Архивные permissions/integrity/logging/operation
