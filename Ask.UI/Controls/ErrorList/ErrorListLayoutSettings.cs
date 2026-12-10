@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using Ask.Core.Shared.Metadata.Enums.RoleEnums;
 using System.Text.Json;
 using System.Windows;
 
@@ -17,9 +18,9 @@ public static class ErrorListLayoutSettings
     "AskMkiM",
     FileName);
 
-  public static double GetInitialHeight()
+  public static double GetInitialHeight(RoleType? role)
   {
-    var savedHeight = LoadHeight();
+    var savedHeight = LoadHeight(role);
     if (savedHeight.HasValue)
       return ClampHeight(savedHeight.Value);
 
@@ -44,13 +45,13 @@ public static class ErrorListLayoutSettings
     return Math.Clamp(height, MinHeight, MaxHeight);
   }
 
-  public static void SaveHeight(double height)
+  public static void SaveHeight(double height, RoleType? role)
   {
     try
     {
       Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
       var payload = new ErrorListLayoutSettingsDto { Height = ClampHeight(height) };
-      File.WriteAllText(SettingsPath, JsonSerializer.Serialize(payload));
+      File.WriteAllText(GetRolePath(role), JsonSerializer.Serialize(payload));
     }
     catch
     {
@@ -58,15 +59,22 @@ public static class ErrorListLayoutSettings
     }
   }
 
-  private static double? LoadHeight()
+  private static string GetRolePath(RoleType? role) => role is null
+    ? SettingsPath
+    : Path.ChangeExtension(SettingsPath, $".{role}.json");
+
+  private static double? LoadHeight(RoleType? role)
   {
     try
     {
-      if (!File.Exists(SettingsPath))
+      var path = GetRolePath(role);
+      if (!File.Exists(path))
+        path = SettingsPath;
+      if (!File.Exists(path))
         return null;
 
       var payload = JsonSerializer.Deserialize<ErrorListLayoutSettingsDto>(
-        File.ReadAllText(SettingsPath));
+        File.ReadAllText(path));
 
       return payload?.Height;
     }

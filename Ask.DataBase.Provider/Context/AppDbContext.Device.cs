@@ -19,6 +19,7 @@ namespace Ask.DataBase.Provider.Context
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
       base.OnModelCreating(modelBuilder);
+      ConfigureSettingsKeys(modelBuilder);
       var converter = new ValueConverter<VoltageRange, string>(
         range => JsonSerializer.Serialize(range, (JsonSerializerOptions?)null),
         json => JsonSerializer.Deserialize<VoltageRange>(json, (JsonSerializerOptions?)null)!);
