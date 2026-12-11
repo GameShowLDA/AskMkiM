@@ -526,7 +526,7 @@ namespace MainWindowProgram.Services
     /// <summary>
     /// Запускает конвертацию старого APK-архива в новый APKW-архив.
     /// </summary>
-    public async void ConvertApkToApkw()
+    public async Task ConvertApkToApkwAsync()
     {
       if (_isLockedProvider())
       {
@@ -552,16 +552,21 @@ namespace MainWindowProgram.Services
         _mainWindow.Effect = null;
       }
 
-      var result = await RunApkToApkwConversionAsync(dialog.InputFilePath);
+      await ConvertAndOpenArchiveAsync(dialog.InputFilePath);
+    }
+
+    private async Task ConvertAndOpenArchiveAsync(string inputFilePath)
+    {
+      var result = await RunApkToApkwConversionAsync(inputFilePath);
       if (!result.Success)
       {
-        ShowApkToApkwFailure(result);
+        await ShowApkToApkwFailureAsync(result);
         return;
       }
 
       if (!string.IsNullOrWhiteSpace(result.CreatedArchivePath))
       {
-        OpenArchiveControlAndArchive(result.CreatedArchivePath);
+        await OpenArchiveControlAndArchiveAsync(result.CreatedArchivePath);
       }
 
       ShowApkToApkwSummary(result);
@@ -608,6 +613,65 @@ namespace MainWindowProgram.Services
 
     /// <summary>
     /// Открывает интерфейс работы с архивами.
+    /// </summary>
+    public async Task OpenArchiveFromDialogAsync()
+    {
+      if (_isLockedProvider())
+      {
+        OpenArchive();
+        return;
+      }
+
+      if (_multiWindow.GetActiveWorkspaceControl() is not ArchiveControl)
+      {
+        OpenArchive();
+      }
+
+      var dialog = new OpenFileDialog
+      {
+        Title = "Открыть архив",
+        Filter = "Архивы АСК (*.apkw;*.apk)|*.apkw;*.apk|Архивы APKW (*.apkw)|*.apkw|Архивы APK (*.apk)|*.apk",
+        CheckFileExists = true,
+        Multiselect = false,
+      };
+
+      if (dialog.ShowDialog(_mainWindow) != true)
+      {
+        return;
+      }
+
+      await OpenSelectedArchiveAsync(dialog.FileName);
+    }
+
+    private async Task OpenSelectedArchiveAsync(string archivePath)
+    {
+      if (_isLockedProvider())
+      {
+        OpenArchive();
+        return;
+      }
+
+      var extension = Path.GetExtension(archivePath);
+      if (string.Equals(extension, ".apk", StringComparison.OrdinalIgnoreCase))
+      {
+        await ConvertAndOpenArchiveAsync(archivePath);
+      }
+      else if (string.Equals(extension, ".apkw", StringComparison.OrdinalIgnoreCase))
+      {
+        await OpenArchiveControlAndArchiveAsync(archivePath);
+      }
+      else
+      {
+        Message.MessageBoxCustom.Show(
+          "Выберите архив в формате APK или APKW.",
+          "Открыть архив",
+          MessageBoxButton.OK,
+          MessageBoxImage.Warning);
+      }
+    }
+
+    /// <summary>
+    /// Открывает рабочую вкладку архивов без выбора файла.
     /// </summary>
     public void OpenArchive()
     {
@@ -976,7 +1040,7 @@ namespace MainWindowProgram.Services
       RunArchivedProgramAsync = RunArchivedProgramAsync,
     };
 
-    private void OpenArchiveControlAndArchive(string archivePath)
+    private async Task OpenArchiveControlAndArchiveAsync(string archivePath)
     {
       if (_multiWindow.GetActiveWorkspaceControl() is not ArchiveControl archiveControl)
       {
@@ -991,13 +1055,13 @@ namespace MainWindowProgram.Services
 
       if (File.Exists(archivePath))
       {
-        _ = archiveControl.OpenArchivePathAsync(archivePath);
+        await archiveControl.OpenArchivePathAsync(archivePath);
         return;
       }
 
       if (Directory.Exists(archivePath))
       {
-        _ = archiveControl.OpenReviewArchivePathAsync(archivePath);
+        await archiveControl.OpenReviewArchivePathAsync(archivePath);
       }
     }
 
@@ -1041,7 +1105,7 @@ namespace MainWindowProgram.Services
         MessageBoxImage.Error);
     }
 
-    private void ShowApkToApkwFailure(ApkToApkwConversionResult result)
+    private async Task ShowApkToApkwFailureAsync(ApkToApkwConversionResult result)
     {
       var message = result.ErrorMessage ?? "Не удалось выполнить конвертацию APK в APKW.";
       var hasIntermediateDirectory = !string.IsNullOrWhiteSpace(result.IntermediateDirectoryPath)
@@ -1049,7 +1113,7 @@ namespace MainWindowProgram.Services
 
       if (hasIntermediateDirectory)
       {
-        OpenArchiveControlAndArchive(result.IntermediateDirectoryPath!);
+        await OpenArchiveControlAndArchiveAsync(result.IntermediateDirectoryPath!);
       }
 
       if (hasIntermediateDirectory)

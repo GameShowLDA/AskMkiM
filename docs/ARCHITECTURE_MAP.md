@@ -1789,6 +1789,12 @@ buttons в `Ask.UI/Controls/ProtocolNew/ProtocolUI.xaml.cs` печатают exe
 используют тот же выбранный файл: «Запуск» транслирует его заново и передаёт
 конкретный результат исполнителю.
 
+«Архив → Открыть архив» показывает вкладку архивов и предлагает выбрать файл. Если
+закрыть диалог, вкладка остаётся для просмотра списка. `.apkw` открывается напрямую,
+а для `.apk` используется тот же
+сценарий, что и у команды «APK в APKW»: успешный результат открывается в «Архиве»,
+а ошибки проверки показывают архив на проверке, если он был создан.
+
 APK/APKW archive UI находится в `Ask.UI/Features/Archive`. Форматные операции:
 `Ask.Core/Services/FileFormats/Apk/`, `Opk/`; shell conversion commands —
 `MainWindow/Services/Conversion/`. Архивные permissions/integrity/logging/operation
