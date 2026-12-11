@@ -1,4 +1,5 @@
 using Ask.Core.Services.Config.Base;
+using Ask.Core.Services.EventCore.Adapters;
 using Ask.Core.Services.EventCore.Events;
 using Ask.Core.Services.EventCore.Services;
 using Ask.Core.Shared.Metadata.Enums.FileEnums;
@@ -22,6 +23,8 @@ public sealed class LiveDiagnosticsController
   private CancellationTokenSource? _pending;
   private bool _enabled;
   private bool _settingsSubscribed;
+  private bool _needsAnalysis = true;
+  private long _environmentVersion = -1;
   private DiagnosticSnapshot _diagnostics = DiagnosticSnapshot.Empty;
 
   public LiveDiagnosticsController(TextEditor editor)
@@ -66,15 +69,26 @@ public sealed class LiveDiagnosticsController
 
   public void Refresh()
   {
-    CancelPending();
-    if (!_enabled || _editor.IsReadOnly || !_editor.IsLoaded || !_editor.IsVisible || _editor.Document == null) return;
-    if (!UserInterfaceConfig.GetSyntaxErrorUnderlining() && !UserInterfaceConfig.GetStyleErrorUnderlining()) return;
+    long version = SystemStateEventAdapter.AnalysisEnvironmentVersion;
+    if (_environmentVersion != version)
+    {
+      InvalidateDiagnostics();
+      _environmentVersion = version;
+    }
+    ApplyDiagnosticVisibility();
+    if (!_enabled || _editor.IsReadOnly || !_editor.IsLoaded || !_editor.IsVisible || _editor.Document == null
+      || (!UserInterfaceConfig.GetSyntaxErrorUnderlining() && !UserInterfaceConfig.GetStyleErrorUnderlining()))
+    {
+      CancelPending();
+      return;
+    }
+    if (!_needsAnalysis || _pending != null) return;
     var cancellation = new CancellationTokenSource();
     _pending = cancellation;
-    _ = AnalyzeAsync(cancellation);
+    _ = AnalyzeAsync(cancellation, version);
   }
 
-  private async Task AnalyzeAsync(CancellationTokenSource cancellation)
+  private async Task AnalyzeAsync(CancellationTokenSource cancellation, long environmentVersion)
   {
     var token = cancellation.Token;
     try
@@ -96,7 +110,15 @@ public sealed class LiveDiagnosticsController
 
       if (!token.IsCancellationRequested && ReferenceEquals(_pending, cancellation)
         && ReferenceEquals(_editor.Document, document) && _editor.IsLoaded && !_editor.IsReadOnly)
+      {
+        if (environmentVersion != SystemStateEventAdapter.AnalysisEnvironmentVersion)
+        {
+          Refresh();
+          return;
+        }
+        _needsAnalysis = false;
         SetDiagnostics(diagnostics);
+      }
     }
     catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     catch (Exception ex)
@@ -124,8 +146,14 @@ public sealed class LiveDiagnosticsController
   {
     _pending?.Cancel();
     _pending = null;
-    SetDiagnostics(DiagnosticSnapshot.Empty);
     _hoverPopup.Close();
+  }
+
+  private void InvalidateDiagnostics()
+  {
+    CancelPending();
+    _needsAnalysis = true;
+    SetDiagnostics(DiagnosticSnapshot.Empty);
   }
 
   private void SetDiagnostics(DiagnosticSnapshot diagnostics)
@@ -139,7 +167,7 @@ public sealed class LiveDiagnosticsController
     _hoverPopup.Close();
     bool showErrors = UserInterfaceConfig.GetSyntaxErrorUnderlining();
     bool showWarnings = UserInterfaceConfig.GetStyleErrorUnderlining();
-    _renderer.SetDiagnostics(_diagnostics, showErrors, showWarnings);
+    _renderer.SetDiagnostics(_enabled && !_editor.IsReadOnly ? _diagnostics : DiagnosticSnapshot.Empty, showErrors, showWarnings);
   }
 
   private void SubscribeToSettings()
@@ -173,18 +201,13 @@ public sealed class LiveDiagnosticsController
     });
   }
 
-  // Cached tab hosts can hide editors without unloading them. Cancel stale work
-  // when hidden and analyze against the current environment when shown again.
+  // Preserve completed diagnostics across tab switches; Refresh checks whether
+  // the environment changed, including while the editor was unloaded.
   private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => Refresh();
 
   private void RefreshVisibility()
   {
-    if (!UserInterfaceConfig.GetSyntaxErrorUnderlining() && !UserInterfaceConfig.GetStyleErrorUnderlining())
-      CancelPending();
-    else if (ReferenceEquals(_diagnostics, DiagnosticSnapshot.Empty) && _pending == null)
-      Refresh();
-    else
-      ApplyDiagnosticVisibility();
+    Refresh();
   }
 
   private void OnLoaded(object sender, RoutedEventArgs e)
@@ -204,7 +227,11 @@ public sealed class LiveDiagnosticsController
     _settingsSubscribed = false;
   }
 
-  private void OnTextChanged(object? sender, EventArgs e) => Refresh();
+  private void OnTextChanged(object? sender, EventArgs e)
+  {
+    InvalidateDiagnostics();
+    Refresh();
+  }
 
   private void OnPreviewKeyDown(object sender, KeyEventArgs e)
   {
