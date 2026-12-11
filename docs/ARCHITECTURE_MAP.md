@@ -597,7 +597,7 @@ PreStartupInitializer.Initialize()
   → DbPathResolver.Resolve()
   → SQLite integrity_check
   → migrate / adopt schema only when migration history is absent / EnsureCreated fallback
-  → compatibility columns and legacy profile storage
+  → compatibility columns
   → default settings rows + hotkeys
 → WarmUpDeviceCachesAsync()
   → DeviceRuntime.ClearCache()
@@ -1778,9 +1778,22 @@ buttons в `Ask.UI/Controls/ProtocolNew/ProtocolUI.xaml.cs` печатают exe
 Перепроверка всего пакета в «Архивах на проверке» повторно транслирует все
 `.pk/.pkw` из каталога. При наличии права создания архива и отсутствии ошибок
 `ReviewedArchivePublisher` собирает и проверяет `.apkw` во временном каталоге,
-затем публикует его без перезаписи одноимённого файла. Исходный каталог сохраняется
+затем публикует его без перезаписи одноимённого файла. Вложенные `.opkw` содержат
+исходный текст в UTF-8 без служебной шапки с ошибками, а не отчёт транслятора.
+Шифруется архив `.apkw`; программы `.opkw` открываются только для чтения.
+Исходный каталог сохраняется
 в `Archives/ConversionReviewPublished` только после публикации. Перепроверка одного
-файла меняет его статус, но не публикует весь пакет.
+файла меняет его статус, но не публикует весь пакет. Зелёная кнопка «Трансляция»
+у выбранного файла со статусом «ОК» открывает штатный транслятор без запуска
+исполнителя и не изменяет файлы очереди проверки. Меню «Выполнение» и горячие клавиши
+используют тот же выбранный файл: «Запуск» транслирует его заново и передаёт
+конкретный результат исполнителю.
+
+«Архив → Открыть архив» показывает вкладку архивов и предлагает выбрать файл. Если
+закрыть диалог, вкладка остаётся для просмотра списка. `.apkw` открывается напрямую,
+а для `.apk` используется тот же
+сценарий, что и у команды «APK в APKW»: успешный результат открывается в «Архиве»,
+а ошибки проверки показывают архив на проверке, если он был создан.
 
 APK/APKW archive UI находится в `Ask.UI/Features/Archive`. Форматные операции:
 `Ask.Core/Services/FileFormats/Apk/`, `Opk/`; shell conversion commands —
@@ -3220,6 +3233,11 @@ SetWarningMessage / SetInfoMessage / ClearMessage → SetMessage → Dispatcher 
 ApplyMessage → InfoBlock.Text/Foreground`. `GuiInitializer.Apply` связывает
 `MainWindow._infoBlock` с именованным TextBlock; автоматическое исчезновение выполняет
 прежний `MessageHandler.Timer_Elapsed`. Цвета ошибок/предупреждений не изменены.
+Масштаб текста редактируемых ПК отображается и вводится в `StatusBarControl`.
+`TextEditorUI.Zoom` синхронизирует открытые редакторы, а `EditorZoomSettings` хранит
+последнее значение в `UiLayouts` с ключом `("control-program-editor-zoom", роль)`.
+100% соответствует штатному размеру текста; Ctrl+колесо использует прежний шаг.
+
 Сведения редактора отображает `UI/Controls/StatusBarControl.xaml`: строка, столбец и число
 строк разделены тонкими линиями, подписи приглушены, значения выделены. DataContext —
 `MainWindowProgram.ViewModels.TextEditorStatusViewModel`; `UiEventsBinder.OnTextEditorActivated`
@@ -3843,6 +3861,13 @@ RunControl без сохранения и потери правок. Выпол�
 правки исходника вступают в выполнение после новой трансляции.
 RunAsync отклоняет замену исполнителя при активном выполнении или передаче исходника.
 PrepareSourceForRunAsync отклоняет запуск во время трансляции до показа YesNo.
+Меню «Выполнение» и горячие клавиши используют CanExecute команд TranslationViewModel.
+TranslationServices проверяет активную вкладку и формат исходной программы;
+фоновый редактор не участвует. В архиве на проверке доступен только выбранный файл
+со статусом OK. В основном архиве доступен только «Запуск»: меню и кнопка
+предпросмотра передают выбранный файл в один путь запуска без перехода через хоткей.
+У активного исполнителя доступен повторный запуск, но не трансляция
+из общего меню. Недоступные пункты показывают замок вместо сочетания клавиш.
 
 Снимок последнего транслированного текста хранится отдельно от SavedTextSnapshot:
 CreateNewTranslator/EditExistingTranslator устанавливают TranslatorItem.TranslatedSourceText;
@@ -4600,7 +4625,7 @@ Provider: EF Core 9 + SQLite. Database path is
 
 `AppDbContext` partials:
 
-- `Ask.DataBase.Provider/Context/AppDbContext.Device.cs`: chassis, legacy profiles, relay modules, sources,
+- `Ask.DataBase.Provider/Context/AppDbContext.Device.cs`: chassis, relay modules, sources,
   switching devices, meters, breakdown testers, racks, UPS;
 - `Ask.DataBase.Provider/Context/AppDbContext.Settings.cs`: protocol, execution, hotkeys, UI and device-display
   settings.
@@ -4646,7 +4671,6 @@ provider error and cancellation; a later query builds a fresh runtime instance f
 | `LanguageSettings` | application settings/resources | startup | localization |
 | `RoleAuthorizationConfig` | role/credential files | login/configurator | current session role, menu/archive permissions and Debug derivation |
 | `DebugAccessConfig` | derived session state | `RoleAuthorizationConfig.CurrentRole` | protocol debug source and ErrorList DEBUG-column visibility |
-| `LegacyMkiConfig` | legacy hardware profile/config file + DB storage | LegacyMki services | compatibility execution |
 | `AppDelays` | `DelaySettings` / `Settings/delaySettings.yaml` | `DelaySettingsFileService`, `YamlService<DelaySettings>` | задержка после испытания ППУ; зарезервированные задержки до/после команды МКР |
 
 Config managers are static global state. Their save events are subscribed once in

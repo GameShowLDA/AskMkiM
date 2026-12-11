@@ -384,15 +384,6 @@ namespace Ask.UI.Resources.Localization.Language {
         }
         
         /// <summary>
-        ///   Ищет локализованную строку, похожую на Выполнение АСК-МКИ(OLD).
-        /// </summary>
-        internal static string menu_file_runAskMki {
-            get {
-                return ResourceManager.GetString("menu.file.runAskMki", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Ищет локализованную строку, похожую на Сохранить.
         /// </summary>
         internal static string menu_file_save {
@@ -956,51 +947,6 @@ namespace Ask.UI.Resources.Localization.Language {
         internal static string protocol_tooltip_stop {
             get {
                 return ResourceManager.GetString("protocol.tooltip.stop", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Ищет локализованную строку, похожую на Очистить.
-        /// </summary>
-        internal static string settings_askMki_config_clearMki {
-            get {
-                return ResourceManager.GetString("settings.askMki.config.clearMki", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Ищет локализованную строку, похожую на Выберите исполняемый файл старой программы АСК-МКИ. Этот путь будет использоваться при запуске выполнения АСК-МКИ OLD..
-        /// </summary>
-        internal static string settings_askMki_config_mkiPath_description {
-            get {
-                return ResourceManager.GetString("settings.askMki.config.mkiPath.description", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Ищет локализованную строку, похожую на Путь к mkiw.exe.
-        /// </summary>
-        internal static string settings_askMki_config_mkiPath_title {
-            get {
-                return ResourceManager.GetString("settings.askMki.config.mkiPath.title", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Ищет локализованную строку, похожую на Выбрать.
-        /// </summary>
-        internal static string settings_askMki_config_selectMki {
-            get {
-                return ResourceManager.GetString("settings.askMki.config.selectMki", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Ищет локализованную строку, похожую на Конфигурация АСК-МКИ.
-        /// </summary>
-        internal static string settings_askMki_config_title {
-            get {
-                return ResourceManager.GetString("settings.askMki.config.title", resourceCulture);
             }
         }
         

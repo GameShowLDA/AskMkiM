@@ -153,6 +153,9 @@ namespace Ask.UI.Features.Archive.Contracts
     /// <returns>Асинхронная задача запуска.</returns>
     Task RunSelectedFileInExecutorAsync();
 
+    /// <summary>Транслирует выбранный файл со статусом ОК без запуска исполнителя.</summary>
+    Task TranslateSelectedReviewFileAsync();
+
     /// <summary>
     /// Выполняет повторную проверку выбранного файла на проверке.
     /// </summary>

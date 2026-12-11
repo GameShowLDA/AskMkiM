@@ -913,6 +913,15 @@
                                 <askUiIcons:ExecutionPlayCircleIcon Size="16"
                                                                     Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" />
                             </Button>
+                            <Button x:Name="TranslateReviewFileButton"
+                                    Style="{StaticResource ArchiveToolbarAccentIconButtonStyle}"
+                                    ToolTip="Транслировать файл"
+                                    AutomationProperties.Name="Транслировать файл"
+                                    Visibility="{Binding TranslateReviewFileVisibility}"
+                                    Command="{Binding TranslateSelectedReviewFileCommand}">
+                                <askUiIcons:ExecutionPlayCircleIcon Size="16"
+                                                                    Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" />
+                            </Button>
                             <Button x:Name="DeleteArchiveFileButton"
                                     Style="{StaticResource ArchiveToolbarDeleteIconButtonStyle}"
                                     ToolTip="Удалить файл"

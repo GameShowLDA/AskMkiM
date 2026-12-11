@@ -12,12 +12,31 @@ namespace MainWindowProgram.ViewModels
   /// <summary>
   /// ViewModel для нижней панели редактора.
   /// </summary>
-  public class TextEditorStatusViewModel : INotifyPropertyChanged, ICommandProvider
+  public class TextEditorStatusViewModel : INotifyPropertyChanged, ICommandProvider, IZoomInput
   {
     private int _line;
     private int _column;
     private int _lineCount;
     private string _encodingName = "UTF-8";
+    private TextEditorUI? _zoomEditor;
+
+    public bool ShowZoom => _zoomEditor?.HasPersistentZoom == true;
+    public string ZoomPercent => _zoomEditor?.ZoomPercentText ?? "100";
+
+    internal void SetZoomEditor(TextEditorUI? editor)
+    {
+      if (ReferenceEquals(_zoomEditor, editor)) return;
+      if (_zoomEditor != null) _zoomEditor.ZoomPercentChanged -= OnZoomPercentChanged;
+      _zoomEditor = editor;
+      if (_zoomEditor != null) _zoomEditor.ZoomPercentChanged += OnZoomPercentChanged;
+      OnPropertyChanged(nameof(ShowZoom));
+      OnPropertyChanged(nameof(ZoomPercent));
+    }
+
+    private void OnZoomPercentChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(ZoomPercent));
+
+    public void ApplyZoom(string text) => _zoomEditor?.ApplyZoomText(text);
+    public void FocusZoomEditor() => _zoomEditor?.TextArea.Focus();
 
     /// <summary>
     /// Номер строки, на которой находдится каретка.

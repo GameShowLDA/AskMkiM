@@ -77,6 +77,9 @@ namespace Ask.UI.Features.Archive.Views
     private readonly ArchiveManager _archiveManager = new ArchiveManager();
     private bool _reviewRecheckInProgress;
 
+    public Func<string, string, Task>? TranslateReviewProgramAsync { get; init; }
+    public Func<string, string, string, bool, bool, Task>? RunArchivedProgramAsync { get; init; }
+
     private readonly IArchiveOperationService _archiveOperations = ArchiveOperationServices.Current;
 
     /// <summary>
@@ -1502,35 +1505,44 @@ namespace Ask.UI.Features.Archive.Views
     /// <param name="filePath">Путь к файлу.</param>
     /// <param name="fileType">Тип файла.</param>
     /// <returns>Нормализованный текст файла.</returns>
-    private static string ReadReviewFileText(string filePath, FileType fileType)
+    private static string ReadReviewFileText(string filePath, FileType fileType) =>
+      NormalizeReviewSource(ReadReviewFileRawText(filePath, fileType, out _));
+
+    private static string ReadReviewFileRawText(string filePath, FileType fileType, out Encoding sourceEncoding)
     {
       Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-      var encoding = FileTypeResolver.UsesUtf8Encoding(fileType)
-        ? Encoding.UTF8
+      var fallbackEncoding = FileTypeResolver.UsesUtf8Encoding(fileType)
+        ? new UTF8Encoding(false)
         : Encoding.GetEncoding(866);
 
-      return CommandTranslationManager.NormalizeCommandMnemonics(
-          TextSanitizer.RemoveLegacyControlChars(File.ReadAllText(filePath, encoding)))
+      using var reader = new StreamReader(filePath, fallbackEncoding, detectEncodingFromByteOrderMarks: true);
+      var text = reader.ReadToEnd();
+      sourceEncoding = reader.CurrentEncoding;
+      return text;
+    }
+
+    private static string NormalizeReviewSource(string sourceText) =>
+      CommandTranslationManager.NormalizeCommandMnemonics(TextSanitizer.RemoveLegacyControlChars(sourceText))
         .Replace("\r\n", "\n")
         .Replace('\r', '\n');
-    }
 
     /// <summary>
     /// Выполняет повторную проверку файла: пересчитывает ошибки и обновляет связанные файлы.
     /// </summary>
     /// <param name="filePath">Путь к файлу.</param>
     /// <returns>Результат повторной проверки.</returns>
-    internal static ReviewedArchivePublisher.CheckedFile CheckReviewFileForPublication(string filePath)
+    internal static ReviewedArchivePublisher.CheckedFile CheckReviewFileForPublication(string filePath,
+      Func<string, int>? countTranslationErrors = null)
     {
       ReviewedArchivePublisher.RejectLink(filePath);
       var output = Path.ChangeExtension(filePath, ".opkw");
       if (File.Exists(output))
         ReviewedArchivePublisher.RejectLink(output);
-      return ReviewedArchivePublisher.CaptureResult(filePath, RecheckReviewFile(filePath).ErrorCount);
+      return ReviewedArchivePublisher.CaptureResult(filePath, RecheckReviewFile(filePath, countTranslationErrors).ErrorCount);
     }
 
-    private static RecheckReviewFileResult RecheckReviewFile(string filePath)
+    private static RecheckReviewFileResult RecheckReviewFile(string filePath, Func<string, int>? countTranslationErrors = null)
     {
       if (string.IsNullOrWhiteSpace(filePath))
       {
@@ -1549,19 +1561,18 @@ namespace Ask.UI.Features.Archive.Views
         throw new InvalidOperationException("Повторная проверка поддерживается только для PK/PKW-файлов.");
       }
 
-      var sourceText = ReadReviewFileText(fullFilePath, fileType);
-      var normalizedSourceText = RemoveExistingReviewErrorHeader(sourceText);
+      var originalText = ReadReviewFileRawText(fullFilePath, fileType, out var sourceEncoding);
+      var sourceText = RemoveExistingReviewErrorHeader(originalText);
+      var normalizedSourceText = NormalizeReviewSource(sourceText);
       if (string.IsNullOrWhiteSpace(normalizedSourceText))
         throw new InvalidDataException($"Программа «{Path.GetFileName(fullFilePath)}» пуста.");
 
-      var manager = new CommandTranslationManager();
-      var translation = manager.BuildTranslation(normalizedSourceText);
-      var errorCount = translation.Models.Sum(model => model.Errors?.Count ?? 0);
+      var errorCount = (countTranslationErrors ?? CountReviewTranslationErrors)(normalizedSourceText);
 
-      WriteReviewFileText(
-        fullFilePath,
-        errorCount > 0 ? BuildReviewErrorAnnotatedText(normalizedSourceText, errorCount) : normalizedSourceText,
-        fileType);
+      if (errorCount > 0)
+        File.WriteAllText(fullFilePath, BuildReviewErrorAnnotatedText(sourceText, errorCount), sourceEncoding);
+      else if (!string.Equals(sourceText, originalText, StringComparison.Ordinal))
+        File.WriteAllText(fullFilePath, sourceText, sourceEncoding);
 
       var opkwPath = Path.ChangeExtension(fullFilePath, ".opkw");
       if (errorCount > 0)
@@ -1570,7 +1581,7 @@ namespace Ask.UI.Features.Archive.Views
       }
       else
       {
-        File.WriteAllText(opkwPath, translation.FormattedText, new UTF8Encoding(false));
+        File.WriteAllText(opkwPath, sourceText, new UTF8Encoding(false));
       }
 
       return new RecheckReviewFileResult
@@ -1580,37 +1591,20 @@ namespace Ask.UI.Features.Archive.Views
       };
     }
 
+    private static int CountReviewTranslationErrors(string text)
+    {
+      var translation = new CommandTranslationManager().BuildTranslation(text);
+      return translation.Models.Sum(model => model.Errors?.Count ?? 0);
+    }
+
     /// <summary>
     /// Удаляет заголовок с информацией об ошибках из текста файла на проверке.
     /// </summary>
     /// <param name="text">Исходный текст.</param>
     /// <returns>Текст без заголовка ошибок.</returns>
-    private static string RemoveExistingReviewErrorHeader(string text)
-    {
-      if (string.IsNullOrWhiteSpace(text))
-      {
-        return string.Empty;
-      }
-
-      var lines = text
-        .Replace("\r\n", "\n")
-        .Replace('\r', '\n')
-        .Split('\n')
-        .ToList();
-
-      if (lines.Count == 0 || !Regex.IsMatch(lines[0], @"^\s*//=======\s*НАЙДЕНО\s+\d+\s+ОШИБ", RegexOptions.IgnoreCase))
-      {
-        return string.Join("\n", lines);
-      }
-
-      lines.RemoveAt(0);
-      if (lines.Count > 0 && string.IsNullOrWhiteSpace(lines[0]))
-      {
-        lines.RemoveAt(0);
-      }
-
-      return string.Join("\n", lines);
-    }
+    private static string RemoveExistingReviewErrorHeader(string text) =>
+      Regex.Replace(text, @"\A[^\S\r\n]*//=======[^\S\r\n]*НАЙДЕНО[^\S\r\n]+\d+[^\S\r\n]+ОШИБ[^\r\n]*(?:\r\n|\r|\n|$)(?:[^\S\r\n]*(?:\r\n|\r|\n))?",
+        string.Empty, RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Создает текст с аннотациями об ошибках для файла на проверке.
@@ -1626,32 +1620,7 @@ namespace Ask.UI.Features.Archive.Views
         return header + "\r\n";
       }
 
-      return header + "\r\n\r\n" + sourceText.Replace("\n", "\r\n");
-    }
-
-    /// <summary>
-    /// Записывает текст в файл на проверке.
-    /// </summary>
-    /// <param name="filePath">Путь к файлу.</param>
-    /// <param name="text">Текст для записи.</param>
-    /// <param name="fileType">Тип файла.</param>
-    private static void WriteReviewFileText(string filePath, string text, FileType fileType)
-    {
-      Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-
-      var encoding = FileTypeResolver.UsesUtf8Encoding(fileType)
-        ? Encoding.UTF8
-        : Encoding.GetEncoding(866);
-
-      var normalizedText = text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
-
-      if (encoding == Encoding.UTF8)
-      {
-        File.WriteAllText(filePath, normalizedText, new UTF8Encoding(false));
-        return;
-      }
-
-      File.WriteAllText(filePath, normalizedText, encoding);
+      return header + "\r\n\r\n" + sourceText;
     }
 
     /// <summary>
@@ -1887,7 +1856,9 @@ namespace Ask.UI.Features.Archive.Views
         _lastSelectedIsReviewEntry,
         hasClipboardEntry,
         _archiveOperations.CanEditArchives,
-        IsReviewArchivePath);
+        IsReviewArchivePath,
+        TranslateReviewProgramAsync == null ? null : GetSelectedReviewEntry()?.ErrorCount);
+      System.Windows.Input.CommandManager.InvalidateRequerySuggested();
     }
 
     /// <summary>
@@ -3570,19 +3541,19 @@ namespace Ask.UI.Features.Archive.Views
       FileInteractionEventAdapter.RaiseOpenFileInEditorAgain(_lastSelectedReviewFilePath);
     }
 
-    /// <summary>
-    /// Обрабатывает нажатие кнопки запуска файла в исполнителе.
-    /// </summary>
-    /// <param name="sender">Источник события.</param>
-    /// <param name="e">Аргументы события.</param>
-    public async Task RunSelectedFileInExecutorAsync()
+    public bool CanRunSelectedArchiveFile =>
+      RunArchivedProgramAsync != null &&
+      !_lastSelectedIsReviewEntry &&
+      !string.IsNullOrWhiteSpace(_lastSelectedArchivePath) &&
+      !IsReviewArchivePath(_lastSelectedArchivePath) &&
+      DeterminePreviewFileType(_lastSelectedEntryName) is FileType.PK or FileType.PKW or FileType.OPK or FileType.OPKW;
+
+    public Task RunSelectedFileInExecutorAsync() => RunSelectedFileInExecutorAsync(false, true);
+
+    public async Task RunSelectedFileInExecutorAsync(bool startStepByStep, bool isStepInto)
     {
-      if (_lastSelectedIsReviewEntry ||
-          string.IsNullOrWhiteSpace(_lastSelectedArchivePath) ||
-          string.IsNullOrWhiteSpace(_lastSelectedEntryName))
-      {
+      if (!CanRunSelectedArchiveFile || RunArchivedProgramAsync is not { } runProgram)
         return;
-      }
 
       try
       {
@@ -3603,51 +3574,12 @@ namespace Ask.UI.Features.Archive.Views
           : Encoding.GetEncoding(866);
 
         await File.WriteAllTextAsync(tempFilePath, text, encoding);
-        FileInteractionEventAdapter.RaiseOpenFileInEditorAgain(tempFilePath, Path.GetFileName(sourceArchivePath));
-
-        await Task.Delay(120);
-        if (!TryExecuteRunCommand())
-        {
-          ShowArchiveNotification(
-            "Запуск в исполнителе",
-            "Файл открыт, но не удалось автоматически запустить исполнитель. Запустите через меню Выполнение -> Запуск.",
-            NotificationType.Warning);
-        }
+        await runProgram(tempFilePath, text, Path.GetFileName(sourceArchivePath), startStepByStep, isStepInto);
       }
       catch (Exception ex)
       {
         ShowArchiveNotification("Запуск в исполнителе", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
       }
-    }
-
-    /// <summary>
-    /// Пытается выполнить команду запуска (RunCommand) из контекста главного окна.
-    /// </summary>
-    /// <returns>true, если команда успешно выполнена; иначе false.</returns>
-    private static bool TryExecuteRunCommand()
-    {
-      var mainWindow = System.Windows.Application.Current?.MainWindow;
-      if (mainWindow?.DataContext == null)
-      {
-        return false;
-      }
-
-      var translationProp = mainWindow.DataContext.GetType().GetProperty("Translation");
-      var translationVm = translationProp?.GetValue(mainWindow.DataContext);
-      if (translationVm == null)
-      {
-        return false;
-      }
-
-      var runCommandProp = translationVm.GetType().GetProperty("RunCommand");
-      var runCommand = runCommandProp?.GetValue(translationVm) as ICommand;
-      if (runCommand == null || !runCommand.CanExecute(null))
-      {
-        return false;
-      }
-
-      runCommand.Execute(null);
-      return true;
     }
 
     /// <summary>
@@ -3710,6 +3642,7 @@ namespace Ask.UI.Features.Archive.Views
       try
       {
         _reviewRecheckInProgress = true;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         var reviewArchivePath = Path.GetFullPath(_lastSelectedArchivePath);
         var canPublish = _archiveOperations.CanEditArchives;
         var knownSources = _currentGridEntries
@@ -3857,6 +3790,7 @@ namespace Ask.UI.Features.Archive.Views
       finally
       {
         _reviewRecheckInProgress = false;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
       }
     }
 
@@ -3880,6 +3814,75 @@ namespace Ask.UI.Features.Archive.Views
         DispatcherPriority.ContextIdle);
     }
 
+    private ArchiveEntryInfo? GetSelectedReviewEntry()
+    {
+      if (!_lastSelectedIsReviewEntry || string.IsNullOrWhiteSpace(_lastSelectedArchivePath) ||
+          string.IsNullOrWhiteSpace(_lastSelectedEntryName) || string.IsNullOrWhiteSpace(_lastSelectedReviewFilePath))
+      {
+        return null;
+      }
+
+      var entry = FindReviewGridEntry(_lastSelectedArchivePath, _lastSelectedEntryName);
+      return string.Equals(entry?.SourceFilePath, _lastSelectedReviewFilePath, StringComparison.OrdinalIgnoreCase)
+        ? entry
+        : null;
+    }
+
+    public async Task TranslateSelectedReviewFileAsync()
+    {
+      if (TranslateReviewProgramAsync is not { } translate ||
+          await ReadSelectedReviewProgramAsync() is not { } reviewProgram)
+        return;
+
+      try
+      {
+        await translate(reviewProgram.Path, reviewProgram.Text);
+      }
+      catch (Exception ex)
+      {
+        ShowArchiveNotification("Трансляция", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
+      }
+    }
+
+    public bool CanReadSelectedReviewProgram => GetReviewProgramForExecution() != null;
+
+    private ArchiveEntryInfo? GetReviewProgramForExecution() =>
+      !_reviewRecheckInProgress &&
+      GetSelectedReviewEntry() is { ErrorCount: 0, SourceFilePath: { } path } entry &&
+      IsSupportedReviewFilePath(path) ? entry : null;
+
+    public async Task<(string Path, string Text)?> ReadSelectedReviewProgramAsync()
+    {
+      if (GetReviewProgramForExecution() is not { SourceFilePath: { } path } entry)
+      {
+        ShowArchiveNotification("Выполнение", "Выберите файл со статусом «ОК» в архиве на проверке.", NotificationType.Warning);
+        return null;
+      }
+
+      try
+      {
+        var source = await Task.Run(() => ReadReviewFileText(path, entry.FileType));
+        var errorCount = ExtractErrorCount(source);
+        if (errorCount > 0)
+        {
+          UpdateReviewStateInPlace(entry.ArchivePath, entry.EntryName, errorCount);
+          UpdateActionButtons();
+        }
+        if (errorCount > 0 || string.IsNullOrWhiteSpace(source))
+        {
+          ShowArchiveNotification("Выполнение", "Файл изменился. Сначала перепроверьте его.", NotificationType.Warning);
+          return null;
+        }
+
+        return (path, source);
+      }
+      catch (Exception ex)
+      {
+        ShowArchiveNotification("Выполнение", GetUserFriendlyArchiveErrorMessage(ex), NotificationType.Error);
+        return null;
+      }
+    }
+
     public async Task RecheckSelectedReviewFileAsync()
     {
       if (_reviewRecheckInProgress || string.IsNullOrWhiteSpace(_lastSelectedReviewFilePath) ||
@@ -3892,6 +3895,7 @@ namespace Ask.UI.Features.Archive.Views
       try
       {
         _reviewRecheckInProgress = true;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         var reviewArchivePath = _lastSelectedArchivePath;
         var entryName = _lastSelectedEntryName;
         var reviewFilePath = _lastSelectedReviewFilePath;
@@ -3941,6 +3945,7 @@ namespace Ask.UI.Features.Archive.Views
       finally
       {
         _reviewRecheckInProgress = false;
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
       }
     }
 

@@ -1,4 +1,4 @@
-namespace Ask.DataBase.Provider.Services.Devices;
+namespace Ask.DataBase.Provider.Migrations;
 
 /// <summary>
 /// Содержит SQL-описание хранилища legacy-профилей аппаратуры АСК-МКИ.

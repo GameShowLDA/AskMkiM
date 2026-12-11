@@ -526,7 +526,7 @@ namespace MainWindowProgram.Services
     /// <summary>
     /// Запускает конвертацию старого APK-архива в новый APKW-архив.
     /// </summary>
-    public async void ConvertApkToApkw()
+    public async Task ConvertApkToApkwAsync()
     {
       if (_isLockedProvider())
       {
@@ -552,16 +552,21 @@ namespace MainWindowProgram.Services
         _mainWindow.Effect = null;
       }
 
-      var result = await RunApkToApkwConversionAsync(dialog.InputFilePath);
+      await ConvertAndOpenArchiveAsync(dialog.InputFilePath);
+    }
+
+    private async Task ConvertAndOpenArchiveAsync(string inputFilePath)
+    {
+      var result = await RunApkToApkwConversionAsync(inputFilePath);
       if (!result.Success)
       {
-        ShowApkToApkwFailure(result);
+        await ShowApkToApkwFailureAsync(result);
         return;
       }
 
       if (!string.IsNullOrWhiteSpace(result.CreatedArchivePath))
       {
-        OpenArchiveControlAndArchive(result.CreatedArchivePath);
+        await OpenArchiveControlAndArchiveAsync(result.CreatedArchivePath);
       }
 
       ShowApkToApkwSummary(result);
@@ -609,6 +614,65 @@ namespace MainWindowProgram.Services
     /// <summary>
     /// Открывает интерфейс работы с архивами.
     /// </summary>
+    public async Task OpenArchiveFromDialogAsync()
+    {
+      if (_isLockedProvider())
+      {
+        OpenArchive();
+        return;
+      }
+
+      if (_multiWindow.GetActiveWorkspaceControl() is not ArchiveControl)
+      {
+        OpenArchive();
+      }
+
+      var dialog = new OpenFileDialog
+      {
+        Title = "Открыть архив",
+        Filter = "Архивы АСК (*.apkw;*.apk)|*.apkw;*.apk|Архивы APKW (*.apkw)|*.apkw|Архивы APK (*.apk)|*.apk",
+        CheckFileExists = true,
+        Multiselect = false,
+      };
+
+      if (dialog.ShowDialog(_mainWindow) != true)
+      {
+        return;
+      }
+
+      await OpenSelectedArchiveAsync(dialog.FileName);
+    }
+
+    private async Task OpenSelectedArchiveAsync(string archivePath)
+    {
+      if (_isLockedProvider())
+      {
+        OpenArchive();
+        return;
+      }
+
+      var extension = Path.GetExtension(archivePath);
+      if (string.Equals(extension, ".apk", StringComparison.OrdinalIgnoreCase))
+      {
+        await ConvertAndOpenArchiveAsync(archivePath);
+      }
+      else if (string.Equals(extension, ".apkw", StringComparison.OrdinalIgnoreCase))
+      {
+        await OpenArchiveControlAndArchiveAsync(archivePath);
+      }
+      else
+      {
+        Message.MessageBoxCustom.Show(
+          "Выберите архив в формате APK или APKW.",
+          "Открыть архив",
+          MessageBoxButton.OK,
+          MessageBoxImage.Warning);
+      }
+    }
+
+    /// <summary>
+    /// Открывает рабочую вкладку архивов без выбора файла.
+    /// </summary>
     public void OpenArchive()
     {
       if (_isLockedProvider())
@@ -617,7 +681,7 @@ namespace MainWindowProgram.Services
       }
       else
       {
-        _multiWindow.WorkspaceService.AddControl("Архив", new ArchiveControl(), TypeWindow.Files);
+        _multiWindow.WorkspaceService.AddControl("Архив", CreateArchiveControl(), TypeWindow.Files);
       }
     }
 
@@ -967,11 +1031,20 @@ namespace MainWindowProgram.Services
         DispatcherPriority.ContextIdle);
     }
 
-    private void OpenArchiveControlAndArchive(string archivePath)
+    internal Func<string, string, Task>? TranslateReviewProgramAsync { get; set; }
+    internal Func<string, string, string, bool, bool, Task>? RunArchivedProgramAsync { get; set; }
+
+    private ArchiveControl CreateArchiveControl() => new()
+    {
+      TranslateReviewProgramAsync = TranslateReviewProgramAsync,
+      RunArchivedProgramAsync = RunArchivedProgramAsync,
+    };
+
+    private async Task OpenArchiveControlAndArchiveAsync(string archivePath)
     {
       if (_multiWindow.GetActiveWorkspaceControl() is not ArchiveControl archiveControl)
       {
-        _multiWindow.WorkspaceService.AddControl("Архив", new ArchiveControl(), TypeWindow.Files);
+        _multiWindow.WorkspaceService.AddControl("Архив", CreateArchiveControl(), TypeWindow.Files);
         archiveControl = _multiWindow.GetActiveWorkspaceControl() as ArchiveControl;
       }
 
@@ -982,13 +1055,13 @@ namespace MainWindowProgram.Services
 
       if (File.Exists(archivePath))
       {
-        _ = archiveControl.OpenArchivePathAsync(archivePath);
+        await archiveControl.OpenArchivePathAsync(archivePath);
         return;
       }
 
       if (Directory.Exists(archivePath))
       {
-        _ = archiveControl.OpenReviewArchivePathAsync(archivePath);
+        await archiveControl.OpenReviewArchivePathAsync(archivePath);
       }
     }
 
@@ -1032,7 +1105,7 @@ namespace MainWindowProgram.Services
         MessageBoxImage.Error);
     }
 
-    private void ShowApkToApkwFailure(ApkToApkwConversionResult result)
+    private async Task ShowApkToApkwFailureAsync(ApkToApkwConversionResult result)
     {
       var message = result.ErrorMessage ?? "Не удалось выполнить конвертацию APK в APKW.";
       var hasIntermediateDirectory = !string.IsNullOrWhiteSpace(result.IntermediateDirectoryPath)
@@ -1040,7 +1113,7 @@ namespace MainWindowProgram.Services
 
       if (hasIntermediateDirectory)
       {
-        OpenArchiveControlAndArchive(result.IntermediateDirectoryPath!);
+        await OpenArchiveControlAndArchiveAsync(result.IntermediateDirectoryPath!);
       }
 
       if (hasIntermediateDirectory)
@@ -1088,335 +1161,5 @@ namespace MainWindowProgram.Services
     }
     internal void OpenFolder() => _multiWindow.EditorDocumentService.OpenFolder();
 
-    /// <summary>
-    /// Запускает выполнение программы контроля через внешнюю старую программу АСК-МКИ.
-    /// Пользователь выбирает путь к mkiw.exe и файл программы контроля (*.acs, *.pk)
-    /// в отдельном окне параметров. После завершения выполнения метод ищет последний
-    /// сформированный протокол в папке HISTORY рядом с mkiw.exe и открывает его
-    /// во внутреннем редакторе приложения.
-    /// </summary>
-    public async Task RunAskMkiAsync()
-    {
-      if (_isLockedProvider())
-      {
-        Message.MessageBoxCustom.Show(
-          "В данный момент идёт работа с аппаратурой! Пожалуйста завершите выполнение!",
-          "Ошибка!",
-          MessageBoxButton.OK);
-
-        return;
-      }
-
-      var dialog = new RunAskMkiWindow
-      {
-        Owner = _mainWindow
-      };
-
-      try
-      {
-        _mainWindow.Effect = new BlurEffect { Radius = 8 };
-
-        if (dialog.ShowDialog() != true)
-        {
-          return;
-        }
-      }
-      finally
-      {
-        _mainWindow.Effect = null;
-      }
-
-      try
-      {
-        var protocolPath = await RunMkiAndGetProtocolWithProgressAsync(dialog.MkiPath, dialog.ProgramPath);
-
-        OpenFileAsync(protocolPath);
-      }
-      catch (Exception ex)
-      {
-        Message.MessageBoxCustom.Show(
-          ex.Message,
-          "Ошибка выполнения АСК-МКИ",
-          MessageBoxButton.OK,
-          MessageBoxImage.Error);
-      }
-    }
-
-    /// <summary>
-    /// Выполняет запуск mkiw.exe в скрытом режиме с аргументом /runheadless
-    /// и возвращает путь к последнему сформированному протоколу.
-    /// </summary>
-    /// <param name="mkiPath">Полный путь к исполняемому файлу mkiw.exe.</param>
-    /// <param name="programPath">Полный путь к программе контроля (*.acs или *.pk).</param>
-    /// <param name="timeoutSeconds">Максимальное время ожидания завершения процесса в секундах.</param>
-    /// <returns>Полный путь к найденному файлу протокола.</returns>
-    /// <exception cref="FileNotFoundException">
-    /// Возникает, если mkiw.exe, программа контроля или сформированный протокол не найдены.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// Возникает, если не удалось запустить процесс или mkiw.exe завершилась с ошибкой.
-    /// </exception>
-    /// <exception cref="TimeoutException">
-    /// Возникает, если mkiw.exe выполнялась дольше заданного времени ожидания.
-    /// </exception>
-    private static async Task<string> RunMkiAndGetProtocolAsync(
-      string mkiPath,
-      string programPath,
-      int timeoutSeconds = 30)
-    {
-      if (!File.Exists(mkiPath))
-        throw new FileNotFoundException($"mkiw.exe не найден: {mkiPath}", mkiPath);
-
-      if (!File.Exists(programPath))
-        throw new FileNotFoundException($"Программа контроля не найдена: {programPath}", programPath);
-
-      var mkiDir = Path.GetDirectoryName(mkiPath);
-
-      if (string.IsNullOrWhiteSpace(mkiDir))
-        throw new InvalidOperationException("Не удалось определить папку mkiw.exe.");
-
-      var historyRoot = Path.Combine(mkiDir, "HISTORY");
-
-      var startedUtc = DateTime.UtcNow.AddSeconds(-2);
-
-      using var process = new Process();
-
-      process.StartInfo = new ProcessStartInfo
-      {
-        FileName = mkiPath,
-        WorkingDirectory = mkiDir,
-        UseShellExecute = false,
-        CreateNoWindow = true,
-        WindowStyle = ProcessWindowStyle.Hidden
-      };
-
-      process.StartInfo.ArgumentList.Add("/runheadless");
-      process.StartInfo.ArgumentList.Add(programPath);
-
-      if (!process.Start())
-        throw new InvalidOperationException("Не удалось запустить mkiw.exe.");
-
-      using var cancellationTokenSource = new CancellationTokenSource(
-        TimeSpan.FromSeconds(timeoutSeconds));
-
-      try
-      {
-        await process.WaitForExitAsync(cancellationTokenSource.Token);
-      }
-      catch (OperationCanceledException)
-      {
-        try
-        {
-          if (!process.HasExited)
-            process.Kill(entireProcessTree: true);
-        }
-        catch
-        {
-          // Ошибку принудительного завершения процесса игнорируем.
-        }
-
-        throw new TimeoutException($"mkiw.exe работала больше {timeoutSeconds} секунд.");
-      }
-
-      if (process.ExitCode != 0)
-        throw new InvalidOperationException($"mkiw.exe завершилась с кодом {process.ExitCode}.");
-
-      var protocolPath = FindLatestProtocol(historyRoot, startedUtc);
-
-      if (protocolPath == null)
-        throw new FileNotFoundException($"Протокол не найден в папке: {historyRoot}");
-
-      return protocolPath;
-    }
-
-    /// <summary>
-    /// Находит последний сформированный файл протокола в папке HISTORY.
-    /// Сначала ищет файл, изменённый после запуска mkiw.exe,
-    /// затем, если такой файл не найден, возвращает самый свежий файл в HISTORY.
-    /// </summary>
-    /// <param name="historyRoot">Путь к корневой папке HISTORY.</param>
-    /// <param name="startedUtc">Время запуска mkiw.exe в UTC.</param>
-    /// <returns>
-    /// Полный путь к найденному протоколу или <c>null</c>, если подходящих файлов нет.
-    /// </returns>
-    private static string? FindLatestProtocol(string historyRoot, DateTime startedUtc)
-    {
-      if (!Directory.Exists(historyRoot))
-        return null;
-
-      var files = Directory
-        .EnumerateFiles(historyRoot, "*.*", SearchOption.AllDirectories)
-        .Select(path => new
-        {
-          Path = path,
-          LastWriteUtc = File.GetLastWriteTimeUtc(path)
-        })
-        .OrderByDescending(file => file.LastWriteUtc)
-        .ToList();
-
-      var freshFile = files
-        .Where(file => file.LastWriteUtc >= startedUtc)
-        .Select(file => file.Path)
-        .FirstOrDefault();
-
-      if (freshFile != null)
-        return freshFile;
-
-      return files
-        .Select(file => file.Path)
-        .FirstOrDefault();
-    }
-
-    /// <summary>
-    /// Выполняет запуск старой программы АСК-МКИ с отображением окна прогресса.
-    /// Окно показывается на время ожидания завершения mkiw.exe и поиска протокола.
-    /// </summary>
-    /// <param name="mkiPath">Полный путь к mkiw.exe.</param>
-    /// <param name="programPath">Полный путь к программе контроля (*.acs или *.pk).</param>
-    /// <returns>Полный путь к сформированному протоколу.</returns>
-    private async Task<string> RunMkiAndGetProtocolWithProgressAsync(
-      string mkiPath,
-      string programPath)
-    {
-      var owner = Application.Current?.MainWindow;
-      var previousEffect = owner?.Effect;
-      ProgressWindow? progressWindow = null;
-
-      try
-      {
-        progressWindow = new ProgressWindow
-        {
-          Owner = owner,
-          WindowStartupLocation = owner == null
-            ? WindowStartupLocation.CenterScreen
-            : WindowStartupLocation.CenterOwner,
-        };
-
-        progressWindow.Configure(
-          "Выполнение АСК-МКИ OLD",
-          "Запуск программы контроля",
-          $"Выполняется файл: {Path.GetFileName(programPath)}");
-
-        if (owner != null)
-        {
-          owner.Effect = new BlurEffect { Radius = 8 };
-        }
-
-        progressWindow.Show();
-
-        await WaitForProgressWindowAsync(progressWindow);
-
-        progressWindow.SetStage(
-          "Ожидание завершения mkiw.exe",
-          "Формирование протокола.");
-
-        var protocolPath = await RunMkiAndGetProtocolAsync(mkiPath, programPath);
-
-        progressWindow.SetStage(
-          "Протокол сформирован",
-          $"Открываем протокол: {Path.GetFileName(protocolPath)}");
-
-        return protocolPath;
-      }
-      finally
-      {
-        progressWindow?.Close();
-
-        if (owner != null)
-        {
-          owner.Effect = previousEffect;
-        }
-      }
-    }
-
-    /// <summary>
-    /// Запускает текущий открытый файл программы контроля через старую программу АСК-МКИ.
-    /// Путь к mkiw.exe берётся из настроек конфигурации АСК-МКИ.
-    /// После выполнения открывает сформированный протокол во внутреннем редакторе приложения.
-    /// </summary>
-    public async Task RunAskMkiActiveFileAsync()
-    {
-      if (_isLockedProvider())
-      {
-        Message.MessageBoxCustom.Show(
-          "В данный момент идёт работа с аппаратурой! Пожалуйста завершите выполнение!",
-          "Ошибка!",
-          MessageBoxButton.OK,
-          MessageBoxImage.Error);
-
-        return;
-      }
-
-      var activeEditor = _multiWindow.GetActiveTextEditor();
-
-      if (activeEditor == null)
-      {
-        Message.MessageBoxCustom.Show(
-          "Нет открытого файла для выполнения.",
-          "Выполнение АСК-МКИ",
-          MessageBoxButton.OK,
-          MessageBoxImage.Warning);
-
-        return;
-      }
-
-      var programPath = activeEditor.TextEditorModel?.FilePath;
-
-      if (string.IsNullOrWhiteSpace(programPath) || !File.Exists(programPath))
-      {
-        Message.MessageBoxCustom.Show(
-          "Текущий файл не найден на диске. Сначала сохраните файл.",
-          "Выполнение АСК-МКИ",
-          MessageBoxButton.OK,
-          MessageBoxImage.Warning);
-
-        return;
-      }
-
-      var extension = Path.GetExtension(programPath);
-
-      if (!string.Equals(extension, ".acs", StringComparison.OrdinalIgnoreCase)
-          && !string.Equals(extension, ".pk", StringComparison.OrdinalIgnoreCase))
-      {
-        Message.MessageBoxCustom.Show(
-          "Через АСК-МКИ OLD можно выполнять только файлы *.acs или *.pk.",
-          "Выполнение АСК-МКИ",
-          MessageBoxButton.OK,
-          MessageBoxImage.Warning);
-
-        return;
-      }
-
-      var mkiPath = LegacyMkiConfig.GetMkiPath();
-
-      if (string.IsNullOrWhiteSpace(mkiPath) || !File.Exists(mkiPath))
-      {
-        Message.MessageBoxCustom.Show(
-          "Путь к mkiw.exe не задан или файл не найден. Укажите путь в параметрах: Конфигурация АСК-МКИ.",
-          "Выполнение АСК-МКИ",
-          MessageBoxButton.OK,
-          MessageBoxImage.Warning);
-
-        return;
-      }
-
-      try
-      {
-        // Чтобы старая программа выполняла актуальную версию файла.
-        _multiWindow.EditorDocumentService.SaveFile();
-
-        var protocolPath = await RunMkiAndGetProtocolWithProgressAsync(mkiPath, programPath);
-
-        OpenFileAsync(protocolPath);
-      }
-      catch (Exception ex)
-      {
-        Message.MessageBoxCustom.Show(
-          ex.Message,
-          "Ошибка выполнения АСК-МКИ",
-          MessageBoxButton.OK,
-          MessageBoxImage.Error);
-      }
-    }
   }
 }
