@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using Ask.UI.Features.Archive.Services;
 using Ask.UI.Features.Archive.Views;
 
@@ -32,6 +33,38 @@ public sealed class ReviewedArchivePublisherTests : IDisposable
     Assert.Equal(new[] { "a.opkw", "b.opkw" }, reader.GetFileList());
     Assert.Equal("First", reader.GetFileText("a.opkw"));
     Assert.Equal("Second", reader.GetFileText("b.opkw"));
+  }
+
+  [Theory]
+  [InlineData(".pk", false)]
+  [InlineData(".pkw", true)]
+  public void SuccessfulRecheckPublishesOriginalSourceInsteadOfFormattedTranslation(string extension, bool withReviewHeader)
+  {
+    Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    const string source = "10 ОК ТЕСТ.1175 * ПУБЛИКАЦИЯ\r\n" +
+                          "30 РМ C9/1 = 1.5.53\r\n" +
+                          "80 ЦУ Проверьте кабель\r\n" +
+                          "   Готово?\r\n" +
+                          "310 КЦ\r\n";
+    var path = Path.Combine(_package, "program" + extension);
+    var encoding = extension == ".pk" ? Encoding.GetEncoding(866) : new UTF8Encoding(false);
+    File.WriteAllText(path, (withReviewHeader ? "//=======НАЙДЕНО 1 ОШИБОК\r\n\r\n" : "") + source, encoding);
+    File.WriteAllText(Path.ChangeExtension(path, ".opkw"), "Старый форматированный результат трансляции");
+
+    var checkedFile = ArchiveControl.CheckReviewFileForPublication(path, checkedText =>
+    {
+      Assert.Contains("Проверьте кабель", checkedText);
+      Assert.DoesNotContain("НАЙДЕНО", checkedText);
+      return 0;
+    });
+    Assert.Equal(0, checkedFile.ErrorCount);
+
+    var published = Publish(checkedFile);
+    Assert.Equal(source, File.ReadAllText(Path.Combine(published.PreservedSourcesPath, Path.GetFileName(path)), encoding));
+    using var reader = new ArchiveOpeningService();
+    reader.Open(published.ArchivePath);
+    Assert.Empty(reader.IntegrityNotifications);
+    Assert.Equal(source, reader.GetFileText("program.opkw"));
   }
 
   [Fact]

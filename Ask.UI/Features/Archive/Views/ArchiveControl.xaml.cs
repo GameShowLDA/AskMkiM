@@ -1505,35 +1505,44 @@ namespace Ask.UI.Features.Archive.Views
     /// <param name="filePath">Путь к файлу.</param>
     /// <param name="fileType">Тип файла.</param>
     /// <returns>Нормализованный текст файла.</returns>
-    private static string ReadReviewFileText(string filePath, FileType fileType)
+    private static string ReadReviewFileText(string filePath, FileType fileType) =>
+      NormalizeReviewSource(ReadReviewFileRawText(filePath, fileType, out _));
+
+    private static string ReadReviewFileRawText(string filePath, FileType fileType, out Encoding sourceEncoding)
     {
       Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-      var encoding = FileTypeResolver.UsesUtf8Encoding(fileType)
-        ? Encoding.UTF8
+      var fallbackEncoding = FileTypeResolver.UsesUtf8Encoding(fileType)
+        ? new UTF8Encoding(false)
         : Encoding.GetEncoding(866);
 
-      return CommandTranslationManager.NormalizeCommandMnemonics(
-          TextSanitizer.RemoveLegacyControlChars(File.ReadAllText(filePath, encoding)))
+      using var reader = new StreamReader(filePath, fallbackEncoding, detectEncodingFromByteOrderMarks: true);
+      var text = reader.ReadToEnd();
+      sourceEncoding = reader.CurrentEncoding;
+      return text;
+    }
+
+    private static string NormalizeReviewSource(string sourceText) =>
+      CommandTranslationManager.NormalizeCommandMnemonics(TextSanitizer.RemoveLegacyControlChars(sourceText))
         .Replace("\r\n", "\n")
         .Replace('\r', '\n');
-    }
 
     /// <summary>
     /// Выполняет повторную проверку файла: пересчитывает ошибки и обновляет связанные файлы.
     /// </summary>
     /// <param name="filePath">Путь к файлу.</param>
     /// <returns>Результат повторной проверки.</returns>
-    internal static ReviewedArchivePublisher.CheckedFile CheckReviewFileForPublication(string filePath)
+    internal static ReviewedArchivePublisher.CheckedFile CheckReviewFileForPublication(string filePath,
+      Func<string, int>? countTranslationErrors = null)
     {
       ReviewedArchivePublisher.RejectLink(filePath);
       var output = Path.ChangeExtension(filePath, ".opkw");
       if (File.Exists(output))
         ReviewedArchivePublisher.RejectLink(output);
-      return ReviewedArchivePublisher.CaptureResult(filePath, RecheckReviewFile(filePath).ErrorCount);
+      return ReviewedArchivePublisher.CaptureResult(filePath, RecheckReviewFile(filePath, countTranslationErrors).ErrorCount);
     }
 
-    private static RecheckReviewFileResult RecheckReviewFile(string filePath)
+    private static RecheckReviewFileResult RecheckReviewFile(string filePath, Func<string, int>? countTranslationErrors = null)
     {
       if (string.IsNullOrWhiteSpace(filePath))
       {
@@ -1552,19 +1561,18 @@ namespace Ask.UI.Features.Archive.Views
         throw new InvalidOperationException("Повторная проверка поддерживается только для PK/PKW-файлов.");
       }
 
-      var sourceText = ReadReviewFileText(fullFilePath, fileType);
-      var normalizedSourceText = RemoveExistingReviewErrorHeader(sourceText);
+      var originalText = ReadReviewFileRawText(fullFilePath, fileType, out var sourceEncoding);
+      var sourceText = RemoveExistingReviewErrorHeader(originalText);
+      var normalizedSourceText = NormalizeReviewSource(sourceText);
       if (string.IsNullOrWhiteSpace(normalizedSourceText))
         throw new InvalidDataException($"Программа «{Path.GetFileName(fullFilePath)}» пуста.");
 
-      var manager = new CommandTranslationManager();
-      var translation = manager.BuildTranslation(normalizedSourceText);
-      var errorCount = translation.Models.Sum(model => model.Errors?.Count ?? 0);
+      var errorCount = (countTranslationErrors ?? CountReviewTranslationErrors)(normalizedSourceText);
 
-      WriteReviewFileText(
-        fullFilePath,
-        errorCount > 0 ? BuildReviewErrorAnnotatedText(normalizedSourceText, errorCount) : normalizedSourceText,
-        fileType);
+      if (errorCount > 0)
+        File.WriteAllText(fullFilePath, BuildReviewErrorAnnotatedText(sourceText, errorCount), sourceEncoding);
+      else if (!string.Equals(sourceText, originalText, StringComparison.Ordinal))
+        File.WriteAllText(fullFilePath, sourceText, sourceEncoding);
 
       var opkwPath = Path.ChangeExtension(fullFilePath, ".opkw");
       if (errorCount > 0)
@@ -1573,7 +1581,7 @@ namespace Ask.UI.Features.Archive.Views
       }
       else
       {
-        File.WriteAllText(opkwPath, translation.FormattedText, new UTF8Encoding(false));
+        File.WriteAllText(opkwPath, sourceText, new UTF8Encoding(false));
       }
 
       return new RecheckReviewFileResult
@@ -1583,37 +1591,20 @@ namespace Ask.UI.Features.Archive.Views
       };
     }
 
+    private static int CountReviewTranslationErrors(string text)
+    {
+      var translation = new CommandTranslationManager().BuildTranslation(text);
+      return translation.Models.Sum(model => model.Errors?.Count ?? 0);
+    }
+
     /// <summary>
     /// Удаляет заголовок с информацией об ошибках из текста файла на проверке.
     /// </summary>
     /// <param name="text">Исходный текст.</param>
     /// <returns>Текст без заголовка ошибок.</returns>
-    private static string RemoveExistingReviewErrorHeader(string text)
-    {
-      if (string.IsNullOrWhiteSpace(text))
-      {
-        return string.Empty;
-      }
-
-      var lines = text
-        .Replace("\r\n", "\n")
-        .Replace('\r', '\n')
-        .Split('\n')
-        .ToList();
-
-      if (lines.Count == 0 || !Regex.IsMatch(lines[0], @"^\s*//=======\s*НАЙДЕНО\s+\d+\s+ОШИБ", RegexOptions.IgnoreCase))
-      {
-        return string.Join("\n", lines);
-      }
-
-      lines.RemoveAt(0);
-      if (lines.Count > 0 && string.IsNullOrWhiteSpace(lines[0]))
-      {
-        lines.RemoveAt(0);
-      }
-
-      return string.Join("\n", lines);
-    }
+    private static string RemoveExistingReviewErrorHeader(string text) =>
+      Regex.Replace(text, @"\A[^\S\r\n]*//=======[^\S\r\n]*НАЙДЕНО[^\S\r\n]+\d+[^\S\r\n]+ОШИБ[^\r\n]*(?:\r\n|\r|\n|$)(?:[^\S\r\n]*(?:\r\n|\r|\n))?",
+        string.Empty, RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Создает текст с аннотациями об ошибках для файла на проверке.
@@ -1629,32 +1620,7 @@ namespace Ask.UI.Features.Archive.Views
         return header + "\r\n";
       }
 
-      return header + "\r\n\r\n" + sourceText.Replace("\n", "\r\n");
-    }
-
-    /// <summary>
-    /// Записывает текст в файл на проверке.
-    /// </summary>
-    /// <param name="filePath">Путь к файлу.</param>
-    /// <param name="text">Текст для записи.</param>
-    /// <param name="fileType">Тип файла.</param>
-    private static void WriteReviewFileText(string filePath, string text, FileType fileType)
-    {
-      Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-
-      var encoding = FileTypeResolver.UsesUtf8Encoding(fileType)
-        ? Encoding.UTF8
-        : Encoding.GetEncoding(866);
-
-      var normalizedText = text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
-
-      if (encoding == Encoding.UTF8)
-      {
-        File.WriteAllText(filePath, normalizedText, new UTF8Encoding(false));
-        return;
-      }
-
-      File.WriteAllText(filePath, normalizedText, encoding);
+      return header + "\r\n\r\n" + sourceText;
     }
 
     /// <summary>
