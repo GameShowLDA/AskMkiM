@@ -57,20 +57,23 @@ namespace Ask.UI.Features.ProtocolNew.Protocol
       string callerName,
       string callerFile,
       int callerLine,
-      Action<string, MessageType?>? addClassifiedError = null)
+      Action<string, MessageType?>? addClassifiedError = null,
+      bool deferDisplay = false)
     {
       AddExecutionTime(message);
       AddDebugSource(message, callerName, callerFile, callerLine);
-      await ApplyDetailedProtocolModeAsync(message);
+      bool replacePrevious = ShouldReplacePrevious(message);
       AccumulateError(message, accumulateErrors, checkType, addError, addClassifiedError);
       ApplyStatusAndHighlighting(message);
 
       if (!CanDisplay(message, ignoreOutputValidation))
       {
+        if (replacePrevious)
+          await _sink.RemoveLastLinesAsync();
         return false;
       }
 
-      await _sink.AppendLineAsync(message, isLastMessage);
+      await _sink.AppendLineAsync(message, isLastMessage, deferDisplay, replacePrevious);
       return true;
     }
 
@@ -108,19 +111,14 @@ namespace Ask.UI.Features.ProtocolNew.Protocol
     }
 
     /// <summary>Удаляет заменяемую запись при отключённом детальном протоколе.</summary>
-    private async Task ApplyDetailedProtocolModeAsync(ShowMessageModel message)
+    private bool ShouldReplacePrevious(ShowMessageModel message)
     {
       if (ProtocolConfig.GetShowDetailedProtocol())
-      {
-        return;
-      }
+        return false;
 
-      if (_lastMessage != null && _lastMessage.CanBeDeleted && !_lastMessage.ExecutionError)
-      {
-        await _sink.RemoveLastLinesAsync();
-      }
-
+      bool replacePrevious = _lastMessage is { CanBeDeleted: true, ExecutionError: false };
       _lastMessage = message;
+      return replacePrevious;
     }
 
     /// <summary>Передаёт текст ошибочной записи существующему накопителю ошибок.</summary>
@@ -182,7 +180,7 @@ namespace Ask.UI.Features.ProtocolNew.Protocol
 
       if (!UserInterfaceConfig.GetSyntaxHighlighting())
       {
-        var color = (Color)Application.Current.Resources["tests.protocol.message.header.foreground"];
+        var color = ShowMessageModel.PlainTextColor;
         message.HeaderColor = color;
         message.MessageColor = color;
         message.TimeColor = color;

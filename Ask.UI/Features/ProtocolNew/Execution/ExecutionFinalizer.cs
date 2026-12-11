@@ -10,6 +10,15 @@ using static Ask.LogLib.LoggerUtility;
 
 namespace Ask.UI.Features.ProtocolNew.Execution;
 
+internal enum ExecutionFinalizationStage
+{
+  None,
+  Finishing,
+  CollectingProtocol,
+  SavingArchive,
+  ArchiveFailed
+}
+
 /// <summary>
 /// Координирует неизменную последовательность остановки, сброса, отображения и сохранения результатов выполнения.
 /// </summary>
@@ -57,10 +66,12 @@ internal sealed class ExecutionFinalizer
     Action<bool>? processingStateChanged)
   {
     await RunMandatoryStepsAsync(
+      ("индикатор завершения", AsAsync(() => protocol.SetFinalizationStage(ExecutionFinalizationStage.Finishing))),
       ("остановка выполняемой задачи", cancelProcessAsync),
       ("сброс состояния исполнителя", AsAsync(resetExecutorState)),
       ("сброс глобального состояния выполнения", _systemResetService.ResetAsync),
       ("финальный сброс использованного оборудования", resetUsedEquipmentAsync),
+      ("индикатор подготовки протокола", AsAsync(() => protocol.SetFinalizationStage(ExecutionFinalizationStage.CollectingProtocol))),
       ("ввод данных итогового протокола", settings.AfterEquipmentResetDelegate ?? (() => Task.CompletedTask)),
       ("печать протокола", AsAsync(
         () => _protocolCompletionService.PrintIfRequired(settings, protocol))),
@@ -72,8 +83,27 @@ internal sealed class ExecutionFinalizer
       ("вывод обязательного финального блока программы контроля",
         () => _protocolCompletionService.AppendControlProgramCompletionAsync(settings, protocol, completionStatus)),
       ("сохранение архива запуска",
-        () => _protocolCompletionService.SaveRunArchiveAsync(settings, protocol, completionStatus)),
+        () => SaveArchiveWithStatusAsync(
+          () => _protocolCompletionService.SaveRunArchiveAsync(settings, protocol, completionStatus),
+          protocol.SetFinalizationStage)),
       ("завершение сбора журнала", AsAsync(protocol.StopLogCapture)));
+  }
+
+  internal static async Task SaveArchiveWithStatusAsync(
+    Func<Task> save,
+    Action<ExecutionFinalizationStage> report)
+  {
+    try
+    {
+      await save();
+    }
+    catch
+    {
+      report(ExecutionFinalizationStage.ArchiveFailed);
+      throw;
+    }
+
+    report(ExecutionFinalizationStage.None);
   }
 
   internal static async Task RunMandatoryStepsAsync(

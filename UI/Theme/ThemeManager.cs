@@ -1,4 +1,5 @@
-﻿using Ask.Core.Services.Config.AppSettings;
+using Ask.Core.Services.Config.AppSettings;
+using Ask.Core.Shared.DTO.Protocol;
 using Ask.Core.Shared.Metadata.Enums.UiEnums;
 using System.Windows;
 using static Ask.LogLib.LoggerUtility;
@@ -26,6 +27,7 @@ namespace UI.Theme
         dictionaries.Add(newThemeDict);
 
       _currentThemeDict = newThemeDict;
+      ShowMessageModel.RefreshThemePalette();
     }
 
     private static Uri GetThemeUri(ThemeMode theme) =>
