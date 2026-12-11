@@ -57,7 +57,7 @@ namespace MainWindowProgram.ViewModels
 
     /// <summary>Команда открытия экрана архива.</summary>
     [RelayCommand]
-    private void OpenArchive() => _fileService.OpenArchive();
+    private Task OpenArchiveAsync() => _fileService.OpenArchiveFromDialogAsync();
 
     /// <summary>Команда создания архива на активной вкладке архива.</summary>
     [RelayCommand]
@@ -89,7 +89,7 @@ namespace MainWindowProgram.ViewModels
 
     /// <summary>Команда конвертации APK в APKW.</summary>
     [RelayCommand]
-    private void ConvertApkToApkw() => _fileService.ConvertApkToApkw();
+    private Task ConvertApkToApkwAsync() => _fileService.ConvertApkToApkwAsync();
 
     /// <summary>Команда конвертации APKW в APK.</summary>
     [RelayCommand]
