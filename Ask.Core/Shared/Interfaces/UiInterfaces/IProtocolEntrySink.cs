@@ -12,7 +12,7 @@ namespace Ask.Core.Shared.Interfaces.UiInterfaces
     /// </summary>
     /// <param name="message">Модель выводимой записи.</param>
     /// <param name="isLastMessage">Признак последней записи текущего блока.</param>
-    Task AppendLineAsync(ShowMessageModel message, bool isLastMessage);
+    Task AppendLineAsync(ShowMessageModel message, bool isLastMessage, bool deferDisplay, bool replacePrevious);
 
     /// <summary>
     /// Удаляет последние строки, заменяемые сокращённым представлением протокола.

@@ -162,35 +162,36 @@
                     </ToggleButton.Template>
                 </ToggleButton>
 
-                <local:ProtocolServiceLogsBox x:Name="ServiceLogsPanel"
-                     Grid.Row="2"
-                     LogText="{Binding ServiceLogText, Mode=OneWay}"
-                     MaxHeight="420"
-                     Margin="18,0,0,0"
-                     IsReadOnly="True"
-                     IsReadOnlyCaretVisible="False"
-                     FontFamily="Consolas"
-                     FontSize="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:ProtocolListBoxUI}}, Path=ProtocolFontSize}"
-                     Foreground="{DynamicResource TextEditorLineNumberBrush}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     Padding="0"
-                     SelectionBrush="#993A78A1"
-                     SelectionTextBrush="White"
-                     Cursor="IBeam"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
-                    <local:ProtocolServiceLogsBox.Style>
-                        <Style TargetType="local:ProtocolServiceLogsBox">
+                <ContentControl Grid.Row="2" Focusable="False"
+                                HorizontalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate>
+                            <local:ProtocolServiceLogsBox
+                                LogSource="{Binding Mode=OneWay}"
+                                MaxHeight="420" Margin="18,0,0,0"
+                                IsReadOnlyCaretVisible="False"
+                                FontFamily="Consolas"
+                                FontSize="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:ProtocolListBoxUI}}, Path=ProtocolFontSize}"
+                                Foreground="{DynamicResource TextEditorLineNumberBrush}"
+                                Background="Transparent" BorderThickness="0" Padding="0"
+                                SelectionBrush="#993A78A1" SelectionTextBrush="White"
+                                Cursor="IBeam"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding AreServiceLogsExpanded}" Value="True">
+                                    <Setter Property="Content" Value="{Binding}"/>
                                     <Setter Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </local:ProtocolServiceLogsBox.Style>
-                </local:ProtocolServiceLogsBox>
+                    </ContentControl.Style>
+                </ContentControl>
 
                 <local:ProtocolSelectableTextBox x:Name="PART_SelectableText"
                      Grid.RowSpan="2"
@@ -407,17 +408,15 @@
             BorderThickness="1">
 
         <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto" MinWidth="30"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Row="1" Grid.Column="0"
+
+            <Border Grid.Column="0"
                 CornerRadius="20,0,0,0">
+              <Grid>
                 <ListBox x:Name="ProtocolListBox"
                      Background="Transparent"
                      BorderThickness="0"
@@ -483,9 +482,13 @@
                         </Style>
                     </ListBox.ItemContainerStyle>
                 </ListBox>
+                <local:DrawingProtocolViewport x:Name="DrawingViewport"
+                     AutomationProperties.Name="Протокол выполнения"
+                     Visibility="Collapsed" PreviewMouseWheel="DrawingViewport_PreviewMouseWheel"/>
+              </Grid>
             </Border>
 
-            <Border x:Name="OverviewTrackHost" Grid.Row="1" Grid.Column="1" Panel.ZIndex="2"
+            <Border x:Name="OverviewTrackHost" Grid.Column="1" Panel.ZIndex="2"
                     BorderThickness="0">
                 <overview:ErrorOverviewBar x:Name="errorOverviewBar"
                                           AutomationProperties.Name="Карта команд и ошибок протокола"
@@ -496,7 +499,7 @@
                                           IsViewportVisible="False"/>
             </Border>
             <ScrollBar x:Name="ProtocolVerticalScrollBar"
-                       Grid.Row="1" Grid.Column="1" Panel.ZIndex="1"
+                       Grid.Column="1" Panel.ZIndex="1"
                        HorizontalAlignment="Center"
                        Margin="0"
                        Background="Transparent"

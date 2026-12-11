@@ -417,6 +417,18 @@
   <data name="protocol.status.stopping" xml:space="preserve">
     <value>Stopping check…</value>
   </data>
+  <data name="protocol.finalization.finishing" xml:space="preserve">
+    <value>Finishing the check</value>
+  </data>
+  <data name="protocol.finalization.collecting" xml:space="preserve">
+    <value>Collecting protocol data</value>
+  </data>
+  <data name="protocol.finalization.saving" xml:space="preserve">
+    <value>Saving the run archive</value>
+  </data>
+  <data name="protocol.finalization.archive_failed" xml:space="preserve">
+    <value>The check has ended, but the archive could not be saved</value>
+  </data>
   <data name="protocol.button.stop" xml:space="preserve">
     <value>Pause (P)</value>
   </data>

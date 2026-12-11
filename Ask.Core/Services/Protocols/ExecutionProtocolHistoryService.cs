@@ -156,7 +156,7 @@ public static class ExecutionProtocolHistoryService
           WriteEntry(archive, sourceEntryName, string.Join(Environment.NewLine, inputParameters));
         }
 
-        var traceEntry = archive.CreateEntry($"{baseName}{ProtocolFileExtensions.Trace}", CompressionLevel.SmallestSize);
+        var traceEntry = archive.CreateEntry($"{baseName}{ProtocolFileExtensions.Trace}", CompressionLevel.Optimal);
         await using (var entryStream = traceEntry.Open())
         await using (var writer = new StreamWriter(entryStream, Utf8NoBom))
         {
