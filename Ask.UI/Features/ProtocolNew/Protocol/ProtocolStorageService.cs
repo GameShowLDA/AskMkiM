@@ -80,26 +80,42 @@ namespace Ask.UI.Features.ProtocolNew.Protocol
         _lastExecutionProtocolPath);
     }
 
-    public async Task<string> SaveRunArchiveAsync(
+    public Task<string> SaveRunArchiveAsync(
       string name,
       ActionSettings settings,
       ExecutionCompletionStatus completionStatus,
-      IReadOnlyList<ShowMessageModel> messages)
+      IReadOnlyList<ShowMessageModel> messages,
+      Action onWritingArchive)
     {
-      return await ExecutionProtocolHistoryService.SaveRunArchiveAsync(
+      var environment = _environmentSnapshot;
+      var logs = LogCapture.Snapshot(messages);
+      var inspectionText = InspectionProtocolText;
+      var checkType = settings.CheckType;
+      var startedAt = settings.StartedAt;
+      var duration = settings.ExecutionDuration;
+      var source = settings.ControlProgramSource;
+      var inputParameters = settings.InputParameters.ToArray();
+      var objectCode = settings.ControlObjectCode;
+      var objectName = settings.ControlObjectName;
+
+      onWritingArchive();
+
+      // Keep serialization, compression and encryption off the WPF dispatcher.
+      // Finalization still awaits the persisted archive before releasing the run.
+      return Task.Run(() => ExecutionProtocolHistoryService.SaveRunArchiveAsync(
         name,
         messages,
-        _environmentSnapshot,
-        LogCapture.Snapshot(messages),
-        InspectionProtocolText,
-        settings.CheckType,
-        settings.StartedAt,
-        settings.ExecutionDuration,
-        settings.ControlProgramSource,
-        settings.InputParameters,
-        settings.ControlObjectCode,
-        settings.ControlObjectName,
-        completionStatus.ToString());
+        environment,
+        logs,
+        inspectionText,
+        checkType,
+        startedAt,
+        duration,
+        source,
+        inputParameters,
+        objectCode,
+        objectName,
+        completionStatus.ToString()));
     }
 
     /// <summary>

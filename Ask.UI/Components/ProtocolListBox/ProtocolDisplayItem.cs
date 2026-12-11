@@ -45,6 +45,8 @@ namespace Ask.UI.Components.ProtocolListBox
     /// </summary>
     public List<string> ServiceLogs { get; } = new();
 
+    internal event Action? ServiceLogAdded;
+
     public bool HasServiceLogs => ServiceLogs.Count > 0;
 
     public string ServiceLogText => string.Join(Environment.NewLine, ServiceLogs);
@@ -68,6 +70,7 @@ namespace Ask.UI.Components.ProtocolListBox
     public void AddServiceLog(string log)
     {
       ServiceLogs.Add(log);
+      ServiceLogAdded?.Invoke();
       if (ServiceLogs.Count == 1)
         OnPropertyChanged(nameof(HasServiceLogs));
       if (AreServiceLogsExpanded)

@@ -318,7 +318,9 @@ namespace Ask.UI.Controls.ProtocolNew
         callerName,
         callerFile,
         callerLine,
-        (error, status) => ActionExecutor.AddError(error, status));
+        (error, status) => ActionExecutor.AddError(error, status),
+        deferDisplay: CanDeferProtocolOutput(showMessageModel, IsBlockStart, LastMessage,
+          StepControlManager.StepMode, ActionExecutor.IsPaused));
 
       if (!wasDisplayed)
       {
@@ -408,11 +410,19 @@ namespace Ask.UI.Controls.ProtocolNew
     }
 
     /// <inheritdoc />
-    Task IProtocolEntrySink.AppendLineAsync(ShowMessageModel message, bool isLastMessage)
+    Task IProtocolEntrySink.AppendLineAsync(ShowMessageModel message, bool isLastMessage,
+      bool deferDisplay, bool replacePrevious)
     {
       _protocolStorage.LogCapture.RecordMessage(message);
-      return protocolTextBox.AppendLineAsync(message, isLastMessage);
+      return protocolTextBox.AppendExecutionLineAsync(message, isLastMessage, deferDisplay, replacePrevious);
     }
+
+    internal static bool CanDeferProtocolOutput(ShowMessageModel message, bool blockStart,
+      bool lastMessage, bool stepMode, bool isPaused)
+      => !blockStart && !lastMessage && !stepMode && !isPaused && !message.ExecutionError &&
+         !message.IsStepModeCheckpoint && message.Status is not (
+           ShowMessageModel.MessageType.Command or ShowMessageModel.MessageType.Error or
+           ShowMessageModel.MessageType.NoResponse);
 
     internal void StartLogCapture() => _protocolStorage.LogCapture.Start();
     internal void StopLogCapture() => _protocolStorage.LogCapture.Dispose();
@@ -509,7 +519,8 @@ namespace Ask.UI.Controls.ProtocolNew
         name,
         settings,
         completionStatus,
-        protocolTextBox.GetMessagesSnapshot());
+        protocolTextBox.GetMessagesSnapshot(),
+        () => SetFinalizationStage(ExecutionFinalizationStage.SavingArchive));
     }
 
     #endregion

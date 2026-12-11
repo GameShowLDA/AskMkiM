@@ -221,6 +221,7 @@ namespace Ask.UI.Features.ProtocolNew.Execution
       try
       {
         _actionSettings = actionSettings;
+        ProtocolSelfCheck.SetFinalizationStage(ExecutionFinalizationStage.None);
         ClearErrors();
         ProtocolSelfCheck.ShowOnlyStopAndFinishButtons();
         ProtocolSelfCheck.HideProtocolManager();

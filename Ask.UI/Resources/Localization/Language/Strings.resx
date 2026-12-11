@@ -417,6 +417,18 @@
   <data name="protocol.status.stopping" xml:space="preserve">
     <value>Останавливаем проверку…</value>
   </data>
+  <data name="protocol.finalization.finishing" xml:space="preserve">
+    <value>Завершение проверки</value>
+  </data>
+  <data name="protocol.finalization.collecting" xml:space="preserve">
+    <value>Сбор данных для протокола</value>
+  </data>
+  <data name="protocol.finalization.saving" xml:space="preserve">
+    <value>Сохранение архива прогона</value>
+  </data>
+  <data name="protocol.finalization.archive_failed" xml:space="preserve">
+    <value>Проверка завершена, но архив не сохранён</value>
+  </data>
   <data name="protocol.button.stop" xml:space="preserve">
     <value>Пауза (P)</value>
   </data>
