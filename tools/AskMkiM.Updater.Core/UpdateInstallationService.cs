@@ -1,5 +1,8 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Text.Json;
 using AskMkiM.Updater.Core.Models;
 
@@ -68,15 +71,17 @@ public sealed class UpdateInstallationService
 
     try
     {
+      var phase = Stopwatch.StartNew();
       progress?.Report("Проверка файлов обновления...");
       Directory.CreateDirectory(stagingDirectory);
-      await ExtractAndVerifyAsync(package, stagingDirectory, progress, cancellationToken);
+      IReadOnlyList<UpdateFileEntry> changedFiles = await VerifyAndStageAsync(
+        package, targetRoot, stagingDirectory, progress, cancellationToken).ConfigureAwait(false);
 
+      cancellationToken.ThrowIfCancellationRequested();
       IReadOnlyList<string> obsoleteFiles = ReadObsoleteManagedFiles(targetRoot, package.Manifest);
-      IReadOnlyList<UpdateFileEntry> changedFiles = package.Manifest.Files
-        .Where(file => IsDifferent(targetRoot, file))
-        .ToArray();
 
+      progress?.Report($"Проверка завершена за {phase.Elapsed.TotalSeconds:F1} с. Файлов к замене: {changedFiles.Count}.");
+      phase.Restart();
       progress?.Report("Создание резервной копии...");
       Directory.CreateDirectory(backupDirectory);
       BackupProtectedData(targetRoot, backupDirectory);
@@ -98,13 +103,16 @@ public sealed class UpdateInstallationService
       string installedManifestPath = Path.Combine(targetRoot, PackageConstants.InstalledManifestName);
       backupRecords[installedManifestPath] = BackupFile(targetRoot, backupDirectory, installedManifestPath);
 
+      progress?.Report($"Резервная копия создана за {phase.Elapsed.TotalSeconds:F1} с.");
+      phase.Restart();
       progress?.Report("Замена программных файлов...");
+      var renameByDirectory = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
       foreach (UpdateFileEntry file in changedFiles)
       {
         cancellationToken.ThrowIfCancellationRequested();
         string sourcePath = PathSafety.CombineInsideRoot(stagingDirectory, file.Path);
         string targetPath = PathSafety.CombineInsideRoot(targetRoot, file.Path);
-        ReplaceFile(sourcePath, targetPath);
+        ReplaceFile(targetRoot, sourcePath, targetPath, renameByDirectory);
         appliedFiles.Add(backupRecords[targetPath]);
         replacedFiles++;
       }
@@ -121,10 +129,11 @@ public sealed class UpdateInstallationService
         }
       }
 
+      cancellationToken.ThrowIfCancellationRequested();
       WriteJsonAtomically(installedManifestPath, package.Manifest);
       appliedFiles.Add(backupRecords[installedManifestPath]);
       WriteBackupMetadata(backupDirectory, currentVersion, package.Manifest, changedFiles, obsoleteFiles);
-      progress?.Report("Обновление установлено.");
+      progress?.Report($"Обновление установлено. Замена файлов: {phase.Elapsed.TotalSeconds:F1} с.");
       return new UpdateInstallationResult(
         currentVersion,
         package.Manifest,
@@ -151,40 +160,76 @@ public sealed class UpdateInstallationService
     }
   }
 
-  private static async Task ExtractAndVerifyAsync(
+  private static async Task<IReadOnlyList<UpdateFileEntry>> VerifyAndStageAsync(
     OpenedUpdatePackage package,
+    string targetRoot,
     string stagingDirectory,
     IProgress<string>? progress,
     CancellationToken cancellationToken)
   {
-    using ZipArchive archive = ZipFile.OpenRead(package.ArchivePath);
-    foreach (UpdateFileEntry file in package.Manifest.Files)
+    using ZipArchive archive = package.OpenArchive();
+    var changed = new List<UpdateFileEntry>();
+    var reportTimer = Stopwatch.StartNew();
+    int verified = 0;
+    byte[] buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
+    try
     {
-      cancellationToken.ThrowIfCancellationRequested();
-      string relativePath = PathSafety.NormalizeRelativePath(file.Path);
-      if (ProtectedPathPolicy.IsProtected(relativePath))
+      foreach (UpdateFileEntry file in package.Manifest.Files)
       {
-        throw new InvalidDataException($"Пакет пытается изменить защищённый файл: {relativePath}");
+        cancellationToken.ThrowIfCancellationRequested();
+        string relativePath = PathSafety.NormalizeRelativePath(file.Path);
+        if (ProtectedPathPolicy.IsProtected(relativePath))
+          throw new InvalidDataException($"Пакет пытается изменить защищённый файл: {relativePath}");
+
+        ZipArchiveEntry entry = archive.GetEntry(relativePath)
+          ?? throw new InvalidDataException($"В пакете отсутствует файл {relativePath}.");
+        if (entry.Length != file.Length)
+          throw new InvalidDataException($"Размер файла {relativePath} не соответствует манифесту.");
+
+        string targetPath = PathSafety.CombineInsideRoot(targetRoot, relativePath);
+        bool needsReplacement = await IsDifferentAsync(targetPath, file, cancellationToken).ConfigureAwait(false);
+        await using Stream input = entry.Open();
+        // Неизменённые файлы тоже проверяются по содержимому ZIP, но не пишутся на диск.
+        await using FileStream? output = needsReplacement ? CreateStagedFile(stagingDirectory, relativePath) : null;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        long remaining = file.Length;
+        while (true)
+        {
+          int read = await input.ReadAsync(buffer.AsMemory(0, 128 * 1024), cancellationToken).ConfigureAwait(false);
+          if (read == 0) break;
+          if (read > remaining) throw new InvalidDataException($"Размер файла {relativePath} не соответствует манифесту.");
+          remaining -= read;
+          hash.AppendData(buffer, 0, read);
+          if (output is not null)
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (remaining != 0 || !Convert.ToHexString(hash.GetHashAndReset()).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
+          throw new InvalidDataException($"Контрольная сумма файла {relativePath} не совпадает.");
+
+        if (needsReplacement) changed.Add(file);
+        verified++;
+        if (reportTimer.ElapsedMilliseconds >= 350)
+        {
+          progress?.Report($"Проверено файлов: {verified}/{package.Manifest.Files.Count}.");
+          reportTimer.Restart();
+        }
       }
 
-      ZipArchiveEntry entry = archive.GetEntry(relativePath)
-        ?? throw new InvalidDataException($"В пакете отсутствует файл {relativePath}.");
-      string destinationPath = PathSafety.CombineInsideRoot(stagingDirectory, relativePath);
-      Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
-      await using (Stream input = entry.Open())
-      await using (FileStream output = new(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-      {
-        await input.CopyToAsync(output, cancellationToken);
-      }
-
-      string hash = HashService.ComputeSha256(destinationPath);
-      if (!string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase))
-      {
-        throw new InvalidDataException($"Контрольная сумма файла {relativePath} не совпадает.");
-      }
-
-      progress?.Report($"Проверен: {relativePath}");
+      return changed;
     }
+    finally
+    {
+      ArrayPool<byte>.Shared.Return(buffer);
+    }
+  }
+
+  private static FileStream CreateStagedFile(string stagingDirectory, string relativePath)
+  {
+    string path = PathSafety.CombineInsideRoot(stagingDirectory, relativePath);
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024,
+      FileOptions.Asynchronous | FileOptions.SequentialScan);
   }
 
   private static IReadOnlyList<string> ReadObsoleteManagedFiles(
@@ -213,12 +258,13 @@ public sealed class UpdateInstallationService
     }
   }
 
-  private static bool IsDifferent(string targetRoot, UpdateFileEntry file)
+  private static async Task<bool> IsDifferentAsync(string targetPath, UpdateFileEntry file, CancellationToken cancellationToken)
   {
-    string targetPath = PathSafety.CombineInsideRoot(targetRoot, file.Path);
-    return !File.Exists(targetPath)
-      || new FileInfo(targetPath).Length != file.Length
-      || !string.Equals(HashService.ComputeSha256(targetPath), file.Sha256, StringComparison.OrdinalIgnoreCase);
+    if (!File.Exists(targetPath) || new FileInfo(targetPath).Length != file.Length) return true;
+    await using var input = new FileStream(targetPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+      128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+    byte[] hash = await SHA256.HashDataAsync(input, cancellationToken).ConfigureAwait(false);
+    return !Convert.ToHexString(hash).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase);
   }
 
   private static BackupRecord BackupFile(
@@ -257,9 +303,25 @@ public sealed class UpdateInstallationService
     }
   }
 
-  private static void ReplaceFile(string sourcePath, string targetPath)
+  private static void ReplaceFile(string targetRoot, string sourcePath, string targetPath,
+    Dictionary<string, bool> renameByDirectory)
   {
-    Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+    string targetDirectory = Path.GetDirectoryName(targetPath)!;
+    Directory.CreateDirectory(targetDirectory);
+    if (!renameByDirectory.TryGetValue(targetDirectory, out bool canRename))
+    {
+      canRename = !HasRedirectedDirectory(targetRoot, targetDirectory)
+        && HaveMatchingDirectoryAccess(targetDirectory, Path.GetDirectoryName(sourcePath)!);
+      renameByDirectory.Add(targetDirectory, canRename);
+    }
+    if (canRename)
+    {
+      // Staging is on the installation volume: rename, rather than recopy, the verified bytes.
+      File.Move(sourcePath, targetPath, true);
+      return;
+    }
+
+    // Preserve the original copy-and-replace behavior for redirected directories or differing ACLs.
     string temporaryPath = targetPath + $".update-{Guid.NewGuid():N}.tmp";
     try
     {
@@ -270,6 +332,41 @@ public sealed class UpdateInstallationService
     {
       if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
     }
+  }
+
+  private static bool HaveMatchingDirectoryAccess(string targetDirectory, string stagingDirectory)
+  {
+    try
+    {
+      const AccessControlSections section = AccessControlSections.Access;
+      string target = new DirectoryInfo(targetDirectory).GetAccessControl(section).GetSecurityDescriptorSddlForm(section);
+      string staged = new DirectoryInfo(stagingDirectory).GetAccessControl(section).GetSecurityDescriptorSddlForm(section);
+      return target.Equals(staged, StringComparison.Ordinal);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+    {
+      // FAT/exFAT do not support persistent ACLs; otherwise fall back to copying.
+      try
+      {
+        string format = new DriveInfo(Path.GetPathRoot(targetDirectory)!).DriveFormat;
+        return format is "FAT" or "FAT32" || format.Equals("exFAT", StringComparison.OrdinalIgnoreCase);
+      }
+      catch (Exception driveError) when (driveError is IOException or UnauthorizedAccessException or ArgumentException)
+      {
+        return false;
+      }
+    }
+  }
+
+  private static bool HasRedirectedDirectory(string targetRoot, string targetDirectory)
+  {
+    for (var directory = new DirectoryInfo(targetDirectory);
+      !directory.FullName.Equals(targetRoot, StringComparison.OrdinalIgnoreCase);
+      directory = directory.Parent ?? throw new IOException("Каталог замены находится вне установки."))
+    {
+      if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) return true;
+    }
+    return false;
   }
 
   private static IReadOnlyList<Exception> Rollback(IEnumerable<BackupRecord> touchedFiles)

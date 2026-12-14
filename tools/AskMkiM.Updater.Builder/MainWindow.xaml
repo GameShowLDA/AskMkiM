@@ -241,7 +241,7 @@
                   AutomationProperties.Name="Развернуть">
             <Rectangle Width="15" Height="15" Stroke="White" StrokeThickness="1.7" RadiusX="1.5" RadiusY="1.5" />
           </Button>
-          <Button Style="{StaticResource WindowCommandButtonStyle}" Click="Close_Click"
+          <Button x:Name="CloseButton" Style="{StaticResource WindowCommandButtonStyle}" Click="Close_Click"
                   AutomationProperties.Name="Закрыть">
             <Path Width="17" Height="17" Stroke="White" StrokeThickness="1.8"
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1,1 L16,16 M16,1 L1,16" />
@@ -283,7 +283,7 @@
             </StackPanel>
           </Grid>
 
-          <Border Grid.Row="1" Margin="0,0,0,18" Padding="22,8"
+          <Border x:Name="BuildInputs" Grid.Row="1" Margin="0,0,0,18" Padding="22,8"
                   Background="#42FFFFFF" BorderBrush="#25B9B0A7" BorderThickness="1" CornerRadius="18">
             <Grid>
               <Grid.RowDefinitions>
@@ -396,7 +396,7 @@
               <StackPanel Orientation="Horizontal">
                 <Path Width="25" Height="25" Margin="0,0,12,0" Fill="White"
                       Data="{StaticResource SemiIconBox}" Stretch="Uniform" />
-                <TextBlock VerticalAlignment="Center" Text="Создать обновление" />
+                <TextBlock x:Name="CreateButtonLabel" VerticalAlignment="Center" Text="Создать обновление" />
               </StackPanel>
             </Button>
             <ProgressBar x:Name="ProgressBar" Height="4" Margin="20,0" VerticalAlignment="Bottom"

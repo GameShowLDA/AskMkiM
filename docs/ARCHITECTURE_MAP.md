@@ -230,6 +230,9 @@ published AskMkiM directory
 → copy of self-contained Updater.Stub + appended ZIP/trailer
 → one AskMkiM_Update_<version>.exe
 → target selection and installed-version validation
+→ bounded ZIP stream over the original EXE (no temporary ZIP)
+→ compare installed bytes; verify every ZIP entry with SHA-256 while reading
+→ stage changed files only on the installation volume
 → UpdateBackups/<timestamp>_<old>_to_<new>
 → verified staging extraction
 → atomic replacement of changed managed files

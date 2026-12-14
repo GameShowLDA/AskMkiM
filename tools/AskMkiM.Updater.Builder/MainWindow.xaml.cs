@@ -13,6 +13,7 @@ namespace AskMkiM.Updater.Builder;
 public partial class MainWindow : Window
 {
   private readonly UpdatePackageBuilder _builder = new();
+  private bool _isBusy;
 
   /// <summary>Создаёт окно конструктора.</summary>
   public MainWindow()
@@ -96,19 +97,23 @@ public partial class MainWindow : Window
 
   private async void Create_Click(object sender, RoutedEventArgs e)
   {
+    if (_isBusy || !CreateButton.IsEnabled) return;
+
+    string sourceDirectory = SourceDirectoryTextBox.Text;
+    string stubPath = StubPathTextBox.Text;
+    string outputPath = OutputPathTextBox.Text;
     SetBusy(true);
     LogTextBlock.Text = string.Empty;
+    AppendLog("Подготовка: проверка сборки и поиск файлов...");
     try
     {
       var progress = new Progress<string>(AppendLog);
-      var manifest = await _builder.BuildAsync(
-        SourceDirectoryTextBox.Text,
-        StubPathTextBox.Text,
-        OutputPathTextBox.Text,
-        progress);
+      // Even an async build enumerates and hashes files synchronously before its first await.
+      var manifest = await Task.Run(() => _builder.BuildAsync(
+        sourceDirectory, stubPath, outputPath, progress));
       MessageBox.Show(
         this,
-        $"Обновление AskMkiM {manifest.Version} создано:\n{OutputPathTextBox.Text}",
+        $"Обновление AskMkiM {manifest.Version} создано:\n{outputPath}",
         "Готово",
         MessageBoxButton.OK,
         MessageBoxImage.Information);
@@ -155,17 +160,24 @@ public partial class MainWindow : Window
 
   private void SetBusy(bool isBusy)
   {
+    _isBusy = isBusy;
     ProgressBar.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
-    SourceDirectoryTextBox.IsEnabled = !isBusy;
-    StubPathTextBox.IsEnabled = !isBusy;
-    OutputPathTextBox.IsEnabled = !isBusy;
-    CreateButton.IsEnabled = !isBusy;
+    BuildInputs.IsEnabled = !isBusy;
+    CloseButton.IsEnabled = !isBusy;
+    CreateButtonLabel.Text = isBusy ? "Создаём обновление…" : "Создать обновление";
+    UpdateButtonState();
+  }
+
+  protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+  {
+    base.OnClosing(e);
+    if (_isBusy) e.Cancel = true;
   }
 
   private void UpdateButtonState()
   {
     if (!IsLoaded) return;
-    CreateButton.IsEnabled = !string.IsNullOrWhiteSpace(SourceDirectoryTextBox.Text)
+    CreateButton.IsEnabled = !_isBusy && !string.IsNullOrWhiteSpace(SourceDirectoryTextBox.Text)
       && !string.IsNullOrWhiteSpace(StubPathTextBox.Text)
       && !string.IsNullOrWhiteSpace(OutputPathTextBox.Text);
   }

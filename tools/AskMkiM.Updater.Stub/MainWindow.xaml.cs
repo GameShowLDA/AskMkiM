@@ -14,6 +14,7 @@ namespace AskMkiM.Updater.Stub;
 public partial class MainWindow : Window
 {
   private readonly UpdateInstallationService _installer = new();
+  private bool _installing;
   private OpenedUpdatePackage? _package;
   private ApplicationVersionInfo? _currentVersion;
 
@@ -61,7 +62,7 @@ public partial class MainWindow : Window
     {
       string executablePath = Environment.ProcessPath
         ?? throw new InvalidOperationException("Не удалось определить путь к файлу обновления.");
-      _package = await UpdatePackageReader.OpenAsync(executablePath);
+      _package = await Task.Run(() => UpdatePackageReader.OpenAsync(executablePath));
       NewVersionTextBlock.Text = _package.Manifest.Version;
       PackageVersionTextBlock.Text = $"Пакет версии {_package.Manifest.Version}";
       TargetPathTextBox.Text = InstallationPathStore.FindExistingInstallation() ?? @"C:\AskMkiM\Bin\AskMkiM.exe";
@@ -79,6 +80,12 @@ public partial class MainWindow : Window
     }
   }
 
+  protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+  {
+    if (_installing) e.Cancel = true;
+    base.OnClosing(e);
+  }
+
   protected override void OnClosed(EventArgs e)
   {
     _package?.Dispose();
@@ -87,6 +94,7 @@ public partial class MainWindow : Window
 
   private void BrowseTarget_Click(object sender, RoutedEventArgs e)
   {
+    if (_installing) return;
     var dialog = new OpenFileDialog
     {
       Title = "Выберите AskMkiM.exe",
@@ -98,7 +106,7 @@ public partial class MainWindow : Window
 
   private async void Update_Click(object sender, RoutedEventArgs e)
   {
-    if (_package is null || _currentVersion is null) return;
+    if (_installing || _package is null || _currentVersion is null) return;
     if (UpdateInstallationService.IsApplicationRunning(_currentVersion.ExecutablePath))
     {
       MessageBox.Show(
@@ -110,16 +118,16 @@ public partial class MainWindow : Window
       return;
     }
 
+    OpenedUpdatePackage package = _package;
+    string targetExecutable = _currentVersion.ExecutablePath;
+    _installing = true;
     SetBusy(true);
     StatusTextBlock.Text = string.Empty;
     try
     {
       var progress = new Progress<string>(AppendStatus);
-      UpdateInstallationResult result = await _installer.InstallAsync(
-        _package,
-        _currentVersion.ExecutablePath,
-        progress);
-      InstallationPathStore.Save(_currentVersion.ExecutablePath);
+      UpdateInstallationResult result = await Task.Run(() => _installer.InstallAsync(package, targetExecutable, progress));
+      InstallationPathStore.Save(targetExecutable);
       MessageBoxResult start = MessageBox.Show(
         this,
         $"AskMkiM обновлён с версии {result.PreviousVersion.Version} до {result.InstalledManifest.Version}.\n\nЗапустить приложение?",
@@ -128,13 +136,15 @@ public partial class MainWindow : Window
         MessageBoxImage.Information);
       if (start == MessageBoxResult.Yes)
       {
-        Process.Start(new ProcessStartInfo(_currentVersion.ExecutablePath) { UseShellExecute = true });
+        Process.Start(new ProcessStartInfo(targetExecutable) { UseShellExecute = true });
       }
 
+      _installing = false;
       Close();
     }
     catch (Exception ex)
     {
+      _installing = false;
       AppendStatus($"Ошибка: {ex.Message}");
       MessageBox.Show(
         this,
