@@ -20,6 +20,8 @@ internal static class TranslationResultComparison
     var diagnostics = result?.Diagnostics.Select(d => (
       Key: new TranslationExpectedDiagnostic(d.Code, d.LineNumber, d.IsWarning),
       Text: FormatDiagnostic(new(d.Code, d.LineNumber, d.IsWarning), d.Description))).ToArray() ?? [];
+    if (!string.IsNullOrWhiteSpace(item.ExpectationReason))
+      rows.Add(new($"Что проверяется: {item.ExpectationReason}", null));
     if (item.ExpectedErrorLine is int errorLine)
     {
       string condition = $"Ошибка в строке {errorLine} (код не фиксирован)";
@@ -130,8 +132,33 @@ internal static class TranslationResultComparison
         AppendUncompared(rows, item.ExpectedUp?.Select(FormatUp), ran ? result?.Up?.Select(FormatUp) : null,
           "Переходов нет", "Нет результата");
     }
+    if (item.ExpectedText != null || result?.TextFields != null)
+    {
+      rows.Add(new("Поля команды", "Поля команды", "Heading"));
+      if (ran && item.ExpectedText is { } expectedText && result!.TextFields is { } actualText)
+      {
+        // Keep rows aligned by command and field even when an optional field disappears.
+        var pending = actualText.ToLookup(field => (field.CommandIndex, field.Field))
+          .ToDictionary(group => group.Key, group => new Queue<TranslationTextField>(group));
+        foreach (var left in expectedText)
+        {
+          if (pending.TryGetValue((left.CommandIndex, left.Field), out var fields) && fields.TryDequeue(out var right))
+            rows.Add(new(FormatText(left), FormatText(right), left == right ? "Match" : "Changed"));
+          else rows.Add(new(FormatText(left), null, "Missing"));
+        }
+        foreach (var right in pending.Values.SelectMany(fields => fields))
+          rows.Add(new(null, FormatText(right), "Extra"));
+        if (expectedText.Length == 0 && actualText.Count == 0) rows.Add(new("Команд нет", "Команд нет"));
+      }
+      else
+        AppendUncompared(rows, item.ExpectedText?.Select(FormatText), ran ? result?.TextFields?.Select(FormatText) : null,
+          "Команд нет", ResultMessage(result));
+    }
     return rows;
   }
+
+  private static string FormatText(TranslationTextField field) =>
+    $"№{field.CommandIndex} · {field.Field}: {field.Value switch { null => "не указано", "" => "пусто", _ => field.Value }}";
 
   private static void MatchDiagnostics(List<TranslationComparisonRow> rows,
     IReadOnlyList<TranslationExpectedDiagnostic> expected,

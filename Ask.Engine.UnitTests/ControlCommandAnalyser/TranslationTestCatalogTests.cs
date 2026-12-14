@@ -6,6 +6,53 @@ public sealed class TranslationTestCatalogTests : IDisposable
 {
   private readonly string _root = Directory.CreateTempSubdirectory("ask-apktt-").FullName;
 
+
+  [Fact]
+  public void OkTextFieldsAndReasonRoundTripAndDetectLostDocumentData()
+  {
+    const string source = "10 ОК OKTEST * Кабель\n ОПК=ДОК.01 * Изм 2\n КД=РД.01\n КД=РД.02 * №2\n ЗАКАЗ=095\n20 СП Схема\n30 РМ Х1/1=1.2.1\n90 КЦ\n";
+    var item = new TranslationTestCase(Guid.NewGuid(), "ОК: учётные поля", source,
+      [new("Gen_VshCommandAddedAutomatically", 7, true)],
+      ExpectedText: [new(1, "Метка", "10"), new(1, "Обозначение", "OKTEST"), new(1, "Наименование", "Кабель"),
+        new(1, "ОПК", "ДОК.01"), new(1, "Изменение ОПК", "Изм 2"), new(1, "Заказ", "095"),
+        new(1, "КД 1", "РД.01"), new(1, "КД 2", "РД.02"), new(1, "Извещение КД 2", "№2")],
+      ExpectationReason: "Номера КД и извещения хранятся отдельно.");
+    TranslationTestCatalog.Save(_root, "ОК", [item]);
+    var loaded = Assert.Single(TranslationTestCatalog.Read(_root, "ОК"));
+    Assert.Equal(item.ExpectationReason, loaded.ExpectationReason);
+    Assert.Equal(item.ExpectedText, loaded.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(loaded, command: "ОК").Status);
+    var wrong = loaded with { ExpectedText = loaded.ExpectedText![..^1] };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(wrong, command: "ОК").Status);
+  }
+
+  [Fact]
+  public void SpTextFieldsPreserveIndentedLinesWithoutTakingNextCommand()
+  {
+    const string source = "10 ОК SPTEST * Кабель\n20 СП Подключение // не часть схемы\n  К1=СТ01\n30 РМ Х1/1=1.2.1\n90 КЦ\n";
+    var item = new TranslationTestCase(Guid.NewGuid(), "СП: строки схемы", source,
+      [new("Gen_VshCommandAddedAutomatically", 4, true)],
+      ExpectedText: [new(1, "Метка", "20"), new(1, "Строка схемы 1", "Подключение"),
+        new(1, "Строка схемы 2", "  К1=СТ01")]);
+    TranslationTestCatalog.Save(_root, "СП", [item]);
+    var loaded = Assert.Single(TranslationTestCatalog.Read(_root, "СП"));
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(loaded, command: "СП").Status);
+    var changed = loaded with { Source = source.Replace("К1=СТ01", "К2=СТ01") };
+    var result = TranslationTestCatalog.Run(changed, command: "СП");
+    Assert.Equal(TranslationTestStatus.Mismatch, result.Status);
+    Assert.Equal(item.Expected, TranslationTestCatalog.ToExpected(result.Diagnostics));
+  }
+
+  [Fact]
+  public void MissingTextExpectationDoesNotMakeScenarioPass()
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "СП", "10 ОК OBJ\n20 СП Кабели\n90 КЦ",
+      ExpectationReason: "Пояснение само по себе не является эталоном.");
+    var actual = TranslationTestCatalog.Run(item, command: "СП");
+    Assert.Equal(TranslationTestStatus.NoExpectation, actual.Status);
+    Assert.Contains(actual.TextFields!, f => f.Value == "Кабели");
+  }
+
   [Fact]
   public void PreservesSourceAndExpectationSeparatelyFromNormalArchives()
   {
