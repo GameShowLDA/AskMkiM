@@ -556,6 +556,10 @@ namespace UI.Controls.TextEditorControl
     /// </summary>
     private void ApplySyntaxHighlighting(bool enableHighlighting)
     {
+      var transformers = textEditor.TextArea.TextView.LineTransformers;
+      foreach (var colorizer in transformers.OfType<Ask.UI.Shared.TextEditor.BracesCommentColorizer>().ToList())
+        transformers.Remove(colorizer);
+
       if (!enableHighlighting)
       {
         textEditor.SyntaxHighlighting = null;
@@ -594,10 +598,11 @@ namespace UI.Controls.TextEditorControl
         if (FileTypeResolver.SupportsBraceCommentColorizer(FileType))
         {
           // Keep comment coloring after the XSHD highlighter, including after theme changes.
-          var transformers = textEditor.TextArea.TextView.LineTransformers;
-          foreach (var colorizer in transformers.OfType<UI.Components.SearchControls.BracesCommentColorizer>().ToList())
-            transformers.Remove(colorizer);
-          transformers.Add(new UI.Components.SearchControls.BracesCommentColorizer());
+
+          var commentColor = FileType is FileType.PK or FileType.PKW
+            ? textEditor.SyntaxHighlighting.GetNamedColor("Comment")?.Foreground?.GetColor(null)
+            : null;
+          transformers.Add(new Ask.UI.Shared.TextEditor.BracesCommentColorizer(commentColor));
         }
         ApplyProtocolRuntimeColors();
         LogDebug($"Подсветка включена: {textEditor.SyntaxHighlighting?.Name}");
@@ -685,9 +690,18 @@ namespace UI.Controls.TextEditorControl
           services.AddService(typeof(TextMarkerService), _markerService);
       }
 
-      Loaded += (s, e) =>
+      void OnSyntaxHighlighting(ThemeEvent.SyntaxHighlighting e) => ApplySyntaxHighlighting(e.IsEnabled);
+      void OnThemeChanged(ThemeEvent.Change _) => ApplySyntaxHighlighting(UserInterfaceConfig.GetSyntaxHighlighting());
+      Loaded += (_, _) =>
       {
+        EventAggregator.Subscribe<ThemeEvent.SyntaxHighlighting>(OnSyntaxHighlighting);
+        EventAggregator.Subscribe<ThemeEvent.Change>(OnThemeChanged);
         ApplySyntaxHighlighting(UserInterfaceConfig.GetSyntaxHighlighting());
+      };
+      Unloaded += (_, _) =>
+      {
+        EventAggregator.Unsubscribe<ThemeEvent.SyntaxHighlighting>(OnSyntaxHighlighting);
+        EventAggregator.Unsubscribe<ThemeEvent.Change>(OnThemeChanged);
       };
 
       HelpProvider.SetHelpKeyProvider(textEditor, () =>
@@ -698,13 +712,6 @@ namespace UI.Controls.TextEditorControl
           : sel;
       });
 
-      EventAggregator.Subscribe<ThemeEvent.SyntaxHighlighting>(
-        e => ApplySyntaxHighlighting(e.IsEnabled)
-      );
-
-      EventAggregator.Subscribe<ThemeEvent.Change>(
-        _ => ApplySyntaxHighlighting(UserInterfaceConfig.GetSyntaxHighlighting())
-      );
 
       if (textEditor.Document == null)
         textEditor.Document = new TextDocument();

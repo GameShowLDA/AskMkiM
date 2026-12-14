@@ -25,6 +25,17 @@ public partial class TextEditorUI
   internal string ZoomPercentText => _displayedZoom.ToString("0.##", CultureInfo.CurrentCulture);
   internal event EventHandler? ZoomPercentChanged;
 
+  public static TextEditorUI CreateReadOnlyProgramPreview()
+  {
+    var preview = new TextEditorUI(FileType.PK) { IsReadOnly = true };
+    preview.SetLiveDiagnosticsEnabled(false);
+    preview.TextEditor.AllowDrop = false;
+    preview.TextEditor.Tag = null;
+    preview.TextEditor.WordWrap = false;
+    preview.EnablePersistentZoom();
+    return preview;
+  }
+
   internal void EnablePersistentZoom()
   {
     if (HasPersistentZoom || FileType is not (FileType.None or FileType.PK or FileType.PKW))

@@ -238,6 +238,9 @@
                         <MenuItem Header="База данных"
                                   Style="{DynamicResource StyleMenuItem}"
                                   Command="{Binding Admin.DatabaseCommand}"/>
+                        <MenuItem x:Name="AutoTestsMenuItem" Header="Автотесты"
+                                  Visibility="Collapsed" Style="{DynamicResource StyleMenuItem}"
+                                  Command="{Binding Admin.AutoTestsCommand}"/>
                         <MenuItem Header="Сбросить просмотр «Что нового» для root"
                                   Style="{DynamicResource StyleMenuItem}"
                                   Command="{Binding Admin.ResetReleaseNotesViewCommand}"/>

@@ -15,7 +15,15 @@ public partial class CommandTranslationManager
   /// progress, formatting the source or replacing the current translation models.
   /// Equipment configuration is read by the regular parsers; no commands are executed.
   /// </summary>
-  public IReadOnlyList<SourceDiagnostic> AnalyzeSource(string text, CancellationToken cancellationToken = default)
+  public IReadOnlyList<SourceDiagnostic> AnalyzeSource(string text, CancellationToken cancellationToken = default) =>
+    AnalyzeSourceCore(text, null, cancellationToken);
+
+  internal static CommandTranslationManager CreateRmRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not Parser.Rm.RmCommandParser)
+      .Append(new Parser.Rm.RmCommandParser(() => [])));
+
+  internal IReadOnlyList<SourceDiagnostic> AnalyzeSourceCore(
+    string text, Action<IReadOnlyList<BaseCommandModel>>? captureModels, CancellationToken cancellationToken)
   {
     cancellationToken.ThrowIfCancellationRequested();
     if (string.IsNullOrWhiteSpace(text)) return Array.Empty<SourceDiagnostic>();
@@ -55,6 +63,7 @@ public partial class CommandTranslationManager
       }
     }
 
+    captureModels?.Invoke(sourceModels);
     var diagnostics = MapDiagnostics(text, sourceModels, cancellationToken);
     diagnostics = AttachWarningSourceSuggestions(text, sourceModels, diagnostics);
     if (generatedVsh == null || vshInsertionRm == null)
