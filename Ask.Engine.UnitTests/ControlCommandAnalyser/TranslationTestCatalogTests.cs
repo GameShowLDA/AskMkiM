@@ -110,7 +110,7 @@ public sealed class TranslationTestCatalogTests : IDisposable
   public void BpSnapshotDetectsWrongDestinationDespiteMatchingDiagnostics()
   {
     const string source = "10 ОК BPTEST * Автотест БП\n20 СП Подключение\n30 РМ Х1/1-2=1.2.1-2\n500 ЦУ Назад\n125 БП 500\n130 БП 040\n040 КЦ\n";
-    var jumps = new TranslationBpSnapshot[]
+    var jumps = new TranslationJumpSnapshot[]
     {
       new("125", "500", 4, "ЦУ", "Backward"),
       new("130", "040", 7, "КЦ", "Forward"),
@@ -136,6 +136,35 @@ public sealed class TranslationTestCatalogTests : IDisposable
       [new("Gen_VshCommandAddedAutomatically", 3, true)],
       ExpectedBp: [new("125", "32", null, "ВШ", "Backward", GeneratedTarget: true)]);
     Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "БП").Status);
+  }
+
+  [Fact]
+  public void UpSnapshotDistinguishesExactLabelFromNumericExecutionLookup()
+  {
+    const string source = "10 ОК UPTEST * Автотест УП\n20 СП Подключение\n30 РМ Х1/1-2=1.2.1-2\n002 ЦУ Числовой двойник\n125 УП 02\n02 КЦ\n";
+    var exact = new TranslationJumpSnapshot("125", "02", 6, "КЦ", "Forward");
+    var numeric = new TranslationJumpSnapshot("125", "02", 4, "ЦУ", "Backward");
+    var item = new TranslationTestCase(Guid.NewGuid(), "УП: коллизия меток", source,
+      [new("Gen_VshCommandAddedAutomatically", 3, true)], ExpectedUp: [new(exact, numeric)]);
+    TranslationTestCatalog.Save(_root, "УП", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "УП"));
+    Assert.Equal(item.ExpectedUp, saved.ExpectedUp);
+    var result = TranslationTestCatalog.Run(saved, command: "УП");
+    Assert.Equal(TranslationTestStatus.Passed, result.Status);
+    Assert.Equal(numeric, Assert.Single(result.Up!).ExecutionTarget);
+
+    var strict = saved with { ExpectedUp = [new(exact, exact)] };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(strict, command: "УП").Status);
+  }
+
+  [Fact]
+  public void MalformedUpHeaderDoesNotCrashTargetSnapshot()
+  {
+    const string source = "10 ОК UPTEST * Автотест УП\n20 СП Подключение\n30 РМ Х1/1-2=1.2.1-2\n125УП 310\n310 КЦ\n";
+    var result = TranslationTestCatalog.Run(new TranslationTestCase(Guid.NewGuid(), "Без пробела", source,
+      ExpectedErrorLine: 4), command: "УП");
+    Assert.NotEqual(TranslationTestStatus.Error, result.Status);
+    Assert.Empty(result.Up!);
   }
 
   public void Dispose() => Directory.Delete(_root, recursive: true);

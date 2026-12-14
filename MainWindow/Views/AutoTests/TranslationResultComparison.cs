@@ -100,6 +100,36 @@ internal static class TranslationResultComparison
         AppendUncompared(rows, item.ExpectedBp?.Select(FormatBp), ran ? result?.Bp?.Select(FormatBp) : null,
           "Переходов нет", "Нет результата");
     }
+    if (item.ExpectedUp != null || result?.Up != null)
+    {
+      rows.Add(new(Heading("Переходы УП", item.ExpectedUp?.Length), Heading("Переходы УП", ran ? result!.Up?.Count : null), "Heading"));
+      if (ran && item.ExpectedUp != null && result!.Up is { } upActual)
+      {
+        for (int i = 0; i < Math.Max(item.ExpectedUp.Length, upActual.Count); i++)
+        {
+          var left = i < item.ExpectedUp.Length ? item.ExpectedUp[i] : null;
+          var right = i < upActual.Count ? upActual[i] : null;
+          if (left == null || right == null)
+          {
+            rows.Add(new(left == null ? null : FormatUp(left), right == null ? null : FormatUp(right),
+              left == null ? "Extra" : "Missing"));
+            continue;
+          }
+          rows.Add(new(FormatJump(left.Jump, "УП"), FormatJump(right.Jump, "УП"), left.Jump == right.Jump ? "Match" : "Changed"));
+          if (left.ExecutionTarget != right.ExecutionTarget || left.Jump != left.ExecutionTarget || right.Jump != right.ExecutionTarget)
+          {
+            string Execution(TranslationJumpSnapshot? target) => target == null ? "При срабатывании: —" : $"При срабатывании: {FormatJump(target, "УП")}";
+            if (left.ExecutionTarget != null || right.ExecutionTarget != null)
+              rows.Add(new(Execution(left.ExecutionTarget), Execution(right.ExecutionTarget),
+                left.ExecutionTarget == right.ExecutionTarget ? "Match" : "Changed"));
+          }
+        }
+        if (item.ExpectedUp.Length == 0 && upActual.Count == 0) rows.Add(new("Переходов нет", "Переходов нет"));
+      }
+      else
+        AppendUncompared(rows, item.ExpectedUp?.Select(FormatUp), ran ? result?.Up?.Select(FormatUp) : null,
+          "Переходов нет", "Нет результата");
+    }
     return rows;
   }
 
@@ -227,9 +257,15 @@ internal static class TranslationResultComparison
     if (expected.Count == 0 && actual.Count == 0) rows.Add(new("Команд нет", "Команд нет"));
   }
 
-  private static string FormatBp(TranslationBpSnapshot bp) =>
-    $"{bp.Command} БП → {(string.IsNullOrEmpty(bp.Operand) ? "—" : bp.Operand)}" +
-    (bp.TargetLine is int line ? $", строка {line} ({bp.TargetMnemonic}, {(bp.Direction == "Backward" ? "назад" : "вперёд")})"
+  private static string FormatUp(TranslationUpSnapshot up) =>
+    FormatJump(up.Jump, "УП") + (up.ExecutionTarget != null && up.ExecutionTarget != up.Jump
+      ? $"\nПри срабатывании: {FormatJump(up.ExecutionTarget, "УП")}" : "");
+
+  private static string FormatBp(TranslationJumpSnapshot bp) => FormatJump(bp, "БП");
+
+  private static string FormatJump(TranslationJumpSnapshot bp, string mnemonic) =>
+    $"{bp.Command} {mnemonic} → {(string.IsNullOrEmpty(bp.Operand) ? "—" : bp.Operand)}" +
+    (bp.TargetLine is int line ? $", строка {line} ({bp.TargetMnemonic}, {(bp.Direction == "Backward" ? "назад" : bp.Direction == "Self" ? "на себя" : "вперёд")})"
       : bp.GeneratedTarget ? $" — автоматически добавленная {bp.TargetMnemonic}" : " — цель не разрешена");
 
   private static string FormatPi(TranslationPiSnapshot pi) =>

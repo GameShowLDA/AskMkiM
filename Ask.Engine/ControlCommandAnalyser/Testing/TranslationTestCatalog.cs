@@ -2,6 +2,8 @@ using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using System.Globalization;
+using Ask.Core.Shared.DTO.Executor;
+using Ask.Engine.ControlCommandExecutor.Execution;
 using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
 using System.IO.Compression;
 using System.Text;
@@ -14,12 +16,13 @@ public sealed record TranslationRmPair(string OkPoint, string AskInput, string? 
 public sealed record TranslationSiSnapshot(double? Voltage, double? Resistance, double? Time, string Keys, string? Scheme);
 public sealed record TranslationPiSnapshot(string Mode, double? Voltage, double? Time, string Keys,
   double? Primary, string? Alternatives, string? Scheme, TranslationSiSnapshot? Insulation);
-public sealed record TranslationBpSnapshot(string Command, string Operand, int? TargetLine, string? TargetMnemonic, string? Direction, bool GeneratedTarget = false);
+public sealed record TranslationJumpSnapshot(string Command, string Operand, int? TargetLine, string? TargetMnemonic, string? Direction, bool GeneratedTarget = false);
+public sealed record TranslationUpSnapshot(TranslationJumpSnapshot Jump, TranslationJumpSnapshot? ExecutionTarget);
 public sealed record TranslationTestCase(Guid Id, string Name, string Source,
-  TranslationExpectedDiagnostic[]? Expected = null, TranslationRmPair[]? ExpectedRmPairs = null, TranslationSiSnapshot[]? ExpectedSi = null, int? ExpectedErrorLine = null, TranslationPiSnapshot[]? ExpectedPi = null, TranslationBpSnapshot[]? ExpectedBp = null);
+  TranslationExpectedDiagnostic[]? Expected = null, TranslationRmPair[]? ExpectedRmPairs = null, TranslationSiSnapshot[]? ExpectedSi = null, int? ExpectedErrorLine = null, TranslationPiSnapshot[]? ExpectedPi = null, TranslationJumpSnapshot[]? ExpectedBp = null, TranslationUpSnapshot[]? ExpectedUp = null);
 public enum TranslationTestStatus { Passed, Mismatch, NoExpectation, Error }
 public sealed record TranslationTestResult(TranslationTestCase TestCase, TranslationTestStatus Status,
-  IReadOnlyList<SourceDiagnostic> Diagnostics, string? Error = null, IReadOnlyList<TranslationRmPair>? RmPairs = null, IReadOnlyList<TranslationSiSnapshot>? Si = null, IReadOnlyList<TranslationPiSnapshot>? Pi = null, IReadOnlyList<TranslationBpSnapshot>? Bp = null);
+  IReadOnlyList<SourceDiagnostic> Diagnostics, string? Error = null, IReadOnlyList<TranslationRmPair>? RmPairs = null, IReadOnlyList<TranslationSiSnapshot>? Si = null, IReadOnlyList<TranslationPiSnapshot>? Pi = null, IReadOnlyList<TranslationJumpSnapshot>? Bp = null, IReadOnlyList<TranslationUpSnapshot>? Up = null);
 
 /// <summary>Versioned APKTT test packages; kept separate from runnable control-program archives.</summary>
 public static class TranslationTestCatalog
@@ -52,7 +55,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -64,7 +67,7 @@ public static class TranslationTestCatalog
           !entries.TryGetValue(SourceEntry(item.Id), out var source))
         throw new InvalidDataException("В APKTT есть неполный или повторяющийся сценарий.");
       ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-      return new TranslationTestCase(item.Id, item.Name, ReadEntry(source), item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp);
+      return new TranslationTestCase(item.Id, item.Name, ReadEntry(source), item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp, item.ExpectedUp);
     }).ToArray();
   }
 
@@ -76,11 +79,12 @@ public static class TranslationTestCatalog
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
     foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = cases.Any(item => item.ExpectedBp != null) ? 4
+    int version = cases.Any(item => item.ExpectedUp != null) ? 5
+      : cases.Any(item => item.ExpectedBp != null) ? 4
       : cases.Any(item => item.ExpectedPi != null) ? 3
       : cases.Any(item => item.ExpectedSi != null || item.ExpectedErrorLine != null) ? 2 : 1;
     string manifest = JsonSerializer.Serialize(new Manifest(Kind, version, command,
-      cases.Select(item => new CaseManifest(item.Id, item.Name, item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp)).ToArray()), JsonOptions);
+      cases.Select(item => new CaseManifest(item.Id, item.Name, item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp, item.ExpectedUp)).ToArray()), JsonOptions);
     if (cases.Sum(item => (long)Utf8.GetByteCount(item.Source)) + Utf8.GetByteCount(manifest) > MaxTotalBytes)
       throw new InvalidDataException("Превышен размер набора автотестов.");
 
@@ -112,29 +116,32 @@ public static class TranslationTestCatalog
       bool isSi = item.ExpectedSi != null || string.Equals(command, "СИ", StringComparison.OrdinalIgnoreCase);
       bool isPi = item.ExpectedPi != null || string.Equals(command, "ПИ", StringComparison.OrdinalIgnoreCase);
       bool isBp = item.ExpectedBp != null || string.Equals(command, "БП", StringComparison.OrdinalIgnoreCase);
-      TranslationBpSnapshot[]? bp = isBp ? [] : null;
+      bool isUp = item.ExpectedUp != null || string.Equals(command, "УП", StringComparison.OrdinalIgnoreCase);
+      TranslationUpSnapshot[]? up = isUp ? [] : null;
+      TranslationJumpSnapshot[]? bp = isBp ? [] : null;
       TranslationPiSnapshot[]? pi = isPi ? [] : null;
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
-      var analyzer = isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
-      var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp ? null : models =>
+      var analyzer = isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
           .Select(pair => new TranslationRmPair(pair.OkPoint, pair.AskInput, pair.Synonym, pair.PartNumber)).ToArray();
         if (isSi) si = models.OfType<Model.SiCommandModel>().Select(CaptureSi).ToArray();
         if (isBp) bp = CaptureBp(models);
+        if (isUp) up = CaptureUp(models);
         if (isPi) pi = models.OfType<Model.PiCommandModel>().Select(model =>
           new TranslationPiSnapshot(model.VoltageType.ToString(), model.Voltage, model.Time, CaptureKeys(model.AlgorithmKey),
             model.VoltageOptions?.Primary, model.VoltageOptions == null ? null :
               string.Join(";", model.VoltageOptions.Alternatives.Select(value => value.ToString("R", CultureInfo.InvariantCulture))),
             CaptureScheme(model.Scheme), model.SiCommand == null ? null : CaptureSi(model.SiCommand))).ToArray();
-      }, token, includeGeneratedModels: isBp);
-      if (item.Expected == null && item.ExpectedRmPairs == null && item.ExpectedSi == null && item.ExpectedErrorLine == null && item.ExpectedPi == null && item.ExpectedBp == null)
-        return new(item, TranslationTestStatus.NoExpectation, diagnostics, RmPairs: rmPairs, Si: si, Pi: pi, Bp: bp);
+      }, token, includeGeneratedModels: isBp || isUp);
+      if (item.Expected == null && item.ExpectedRmPairs == null && item.ExpectedSi == null && item.ExpectedErrorLine == null && item.ExpectedPi == null && item.ExpectedBp == null && item.ExpectedUp == null)
+        return new(item, TranslationTestStatus.NoExpectation, diagnostics, RmPairs: rmPairs, Si: si, Pi: pi, Bp: bp, Up: up);
 
       bool diagnosticsMatch = item.Expected == null || Sort(item.Expected).SequenceEqual(Sort(ToExpected(diagnostics)));
       bool rmMatches = item.ExpectedRmPairs == null || item.ExpectedRmPairs.SequenceEqual(rmPairs!);
-      return new(item, diagnosticsMatch && rmMatches && (item.ExpectedErrorLine == null || diagnostics.Any(d => !d.IsWarning && d.LineNumber == item.ExpectedErrorLine)) && (item.ExpectedSi == null || item.ExpectedSi.SequenceEqual(si!)) && (item.ExpectedPi == null || item.ExpectedPi.SequenceEqual(pi!)) && (item.ExpectedBp == null || item.ExpectedBp.SequenceEqual(bp!)) ? TranslationTestStatus.Passed : TranslationTestStatus.Mismatch, diagnostics, RmPairs: rmPairs, Si: si, Pi: pi, Bp: bp);
+      return new(item, diagnosticsMatch && rmMatches && (item.ExpectedErrorLine == null || diagnostics.Any(d => !d.IsWarning && d.LineNumber == item.ExpectedErrorLine)) && (item.ExpectedSi == null || item.ExpectedSi.SequenceEqual(si!)) && (item.ExpectedPi == null || item.ExpectedPi.SequenceEqual(pi!)) && (item.ExpectedBp == null || item.ExpectedBp.SequenceEqual(bp!)) && (item.ExpectedUp == null || item.ExpectedUp.SequenceEqual(up!)) ? TranslationTestStatus.Passed : TranslationTestStatus.Mismatch, diagnostics, RmPairs: rmPairs, Si: si, Pi: pi, Bp: bp, Up: up);
     }
     catch (Exception ex) when (ex is not OperationCanceledException)
     {
@@ -142,15 +149,16 @@ public static class TranslationTestCatalog
     }
   }
 
-  private static TranslationBpSnapshot[] CaptureBp(IReadOnlyList<Ask.Core.Shared.DTO.Executor.BaseCommandModel> models)
+  private static TranslationJumpSnapshot[] CaptureBp(IReadOnlyList<BaseCommandModel> models)
   {
     // The automatic ВШ can be a real target too, despite having no source line.
-    var labels = new Dictionary<string, (Ask.Core.Shared.DTO.Executor.BaseCommandModel Model, int Index)>(StringComparer.Ordinal);
+    var labels = new Dictionary<string, (BaseCommandModel Model, int Index)>(StringComparer.Ordinal);
     for (int i = 0; i < models.Count; i++)
       if (models[i] is not UnknownCommandModel)
-        labels.TryAdd(models[i].CommandNumber, (models[i], i));
+        if (models[i].CommandNumber is { Length: > 0 } number)
+        labels.TryAdd(number, (models[i], i));
 
-    var snapshots = new List<TranslationBpSnapshot>();
+    var snapshots = new List<TranslationJumpSnapshot>();
     for (int i = 0; i < models.Count; i++)
     {
       if (models[i] is not Model.BpCommandModel jump) continue;
@@ -160,12 +168,46 @@ public static class TranslationTestCatalog
         continue;
       }
 
-      bool generated = target.Model is Model.VshCommandModel &&
-        target.Model.Warnings.Any(warning => warning.CodeString == nameof(WarningCode.Gen_VshCommandAddedAutomatically));
-      snapshots.Add(new(jump.CommandNumber, jump.TargetLabel, generated ? null : target.Model.StartLineNumber,
-        target.Model.Mnemonic, target.Index < i ? "Backward" : "Forward", generated));
+      snapshots.Add(CaptureJump(jump, jump.TargetLabel, i, target.Model, target.Index));
     }
     return snapshots.ToArray();
+  }
+
+  private static TranslationUpSnapshot[] CaptureUp(IReadOnlyList<BaseCommandModel> models)
+  {
+    var commands = new CommandCollection(models.ToList());
+    var labels = new Dictionary<string, (BaseCommandModel Model, int Index)>(StringComparer.Ordinal);
+    for (int i = 0; i < models.Count; i++)
+      if (models[i].CommandNumber is { Length: > 0 } number)
+        labels.TryAdd(number, (models[i], i));
+
+    var snapshots = new List<TranslationUpSnapshot>();
+    for (int i = 0; i < models.Count; i++)
+    {
+      if (models[i] is not Model.UpCommandModel jump) continue;
+      string operand = jump.TargetLabel ?? string.Empty;
+      if (jump.Errors.Count != 0 || !labels.TryGetValue(operand, out var target))
+      {
+        snapshots.Add(new(new(jump.CommandNumber, operand, null, null, null), null));
+        continue;
+      }
+
+      // Resolve the possible destination with the same number lookup as the executor.
+      // Do not execute the conditional branch or touch global execution state.
+      var executionTarget = int.TryParse(operand, out int numeric) ? commands.FindByNumber(numeric) : null;
+      snapshots.Add(new(CaptureJump(jump, operand, i, target.Model, target.Index),
+        executionTarget == null ? null : CaptureJump(jump, operand, i, executionTarget, commands.IndexOf(executionTarget))));
+    }
+    return snapshots.ToArray();
+  }
+
+  private static TranslationJumpSnapshot CaptureJump(BaseCommandModel jump, string operand, int index,
+    BaseCommandModel target, int targetIndex)
+  {
+    bool generated = target is Model.VshCommandModel &&
+      target.Warnings.Any(warning => warning.CodeString == nameof(WarningCode.Gen_VshCommandAddedAutomatically));
+    string direction = targetIndex == index ? "Self" : targetIndex < index ? "Backward" : "Forward";
+    return new(jump.CommandNumber, operand, generated ? null : target.StartLineNumber, target.Mnemonic, direction, generated);
   }
 
   private static TranslationSiSnapshot CaptureSi(Model.SiCommandModel model) =>
@@ -220,5 +262,5 @@ public static class TranslationTestCatalog
     diagnostics.OrderBy(item => item.LineNumber).ThenBy(item => item.Code, StringComparer.Ordinal).ThenBy(item => item.IsWarning);
 
   private sealed record Manifest(string Kind, int Version, string Command, CaseManifest[] Cases);
-  private sealed record CaseManifest(Guid Id, string Name, TranslationExpectedDiagnostic[]? Expected, TranslationRmPair[]? ExpectedRmPairs, TranslationSiSnapshot[]? ExpectedSi, int? ExpectedErrorLine, TranslationPiSnapshot[]? ExpectedPi, TranslationBpSnapshot[]? ExpectedBp);
+  private sealed record CaseManifest(Guid Id, string Name, TranslationExpectedDiagnostic[]? Expected, TranslationRmPair[]? ExpectedRmPairs, TranslationSiSnapshot[]? ExpectedSi, int? ExpectedErrorLine, TranslationPiSnapshot[]? ExpectedPi, TranslationJumpSnapshot[]? ExpectedBp, TranslationUpSnapshot[]? ExpectedUp);
 }
