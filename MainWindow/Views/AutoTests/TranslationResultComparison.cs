@@ -79,6 +79,27 @@ internal static class TranslationResultComparison
         AppendUncompared(rows, item.ExpectedPi?.Select(FormatPi), ran ? result?.Pi?.Select(FormatPi) : null,
           "Команд нет", "Нет результата");
     }
+    if (item.ExpectedBp != null || result?.Bp != null)
+    {
+      rows.Add(new(Heading("Переходы БП", item.ExpectedBp?.Length), Heading("Переходы БП", ran ? result!.Bp?.Count : null), "Heading"));
+      if (ran && item.ExpectedBp != null && result!.Bp is { } actual)
+      {
+        for (int i = 0; i < Math.Max(item.ExpectedBp.Length, actual.Count); i++)
+        {
+          var left = i < item.ExpectedBp.Length ? item.ExpectedBp[i] : null;
+          var right = i < actual.Count ? actual[i] : null;
+          if (left == null || right == null)
+            rows.Add(new(left == null ? null : FormatBp(left), right == null ? null : FormatBp(right),
+              left == null ? "Extra" : "Missing"));
+          else
+            rows.Add(new(FormatBp(left), FormatBp(right), left == right ? "Match" : "Changed"));
+        }
+        if (item.ExpectedBp.Length == 0 && actual.Count == 0) rows.Add(new("Переходов нет", "Переходов нет"));
+      }
+      else
+        AppendUncompared(rows, item.ExpectedBp?.Select(FormatBp), ran ? result?.Bp?.Select(FormatBp) : null,
+          "Переходов нет", "Нет результата");
+    }
     return rows;
   }
 
@@ -205,6 +226,11 @@ internal static class TranslationResultComparison
     }
     if (expected.Count == 0 && actual.Count == 0) rows.Add(new("Команд нет", "Команд нет"));
   }
+
+  private static string FormatBp(TranslationBpSnapshot bp) =>
+    $"{bp.Command} БП → {(string.IsNullOrEmpty(bp.Operand) ? "—" : bp.Operand)}" +
+    (bp.TargetLine is int line ? $", строка {line} ({bp.TargetMnemonic}, {(bp.Direction == "Backward" ? "назад" : "вперёд")})"
+      : bp.GeneratedTarget ? $" — автоматически добавленная {bp.TargetMnemonic}" : " — цель не разрешена");
 
   private static string FormatPi(TranslationPiSnapshot pi) =>
     $"{pi.Mode}; U={pi.Voltage}; варианты: {pi.Primary} ({pi.Alternatives}); t={pi.Time} с; ключи: {pi.Keys}; цепи: {pi.Scheme}" +

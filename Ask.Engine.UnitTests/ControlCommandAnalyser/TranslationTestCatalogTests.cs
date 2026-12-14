@@ -106,5 +106,37 @@ public sealed class TranslationTestCatalogTests : IDisposable
     Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(wrongInsulation, command: "ПИ").Status);
   }
 
+  [Fact]
+  public void BpSnapshotDetectsWrongDestinationDespiteMatchingDiagnostics()
+  {
+    const string source = "10 ОК BPTEST * Автотест БП\n20 СП Подключение\n30 РМ Х1/1-2=1.2.1-2\n500 ЦУ Назад\n125 БП 500\n130 БП 040\n040 КЦ\n";
+    var jumps = new TranslationBpSnapshot[]
+    {
+      new("125", "500", 4, "ЦУ", "Backward"),
+      new("130", "040", 7, "КЦ", "Forward"),
+    };
+    var item = new TranslationTestCase(Guid.NewGuid(), "БП: обе цели", source,
+      [new("Gen_VshCommandAddedAutomatically", 3, true)], ExpectedBp: jumps);
+    TranslationTestCatalog.Save(_root, "БП", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "БП"));
+    Assert.Equal(jumps, saved.ExpectedBp);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "БП").Status);
+
+    var wrong = saved with { ExpectedBp = [jumps[0], jumps[1] with { TargetLine = 6 }] };
+    var result = TranslationTestCatalog.Run(wrong, command: "БП");
+    Assert.Equal(TranslationTestStatus.Mismatch, result.Status);
+    Assert.Equal(item.Expected, TranslationTestCatalog.ToExpected(result.Diagnostics));
+  }
+
+  [Fact]
+  public void BpCanResolveGeneratedVshWithoutClaimingItHasASourceLine()
+  {
+    const string source = "10 ОК BPTEST * Автотест БП\n20 СП Подключение\n30 РМ Х1/1-2=1.2.1-2\n31 ЦУ Метка занята\n125 БП 32\n310 КЦ\n";
+    var item = new TranslationTestCase(Guid.NewGuid(), "БП: автоматически добавленная ВШ", source,
+      [new("Gen_VshCommandAddedAutomatically", 3, true)],
+      ExpectedBp: [new("125", "32", null, "ВШ", "Backward", GeneratedTarget: true)]);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "БП").Status);
+  }
+
   public void Dispose() => Directory.Delete(_root, recursive: true);
 }

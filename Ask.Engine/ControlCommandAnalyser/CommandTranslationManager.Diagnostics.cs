@@ -40,7 +40,8 @@ public partial class CommandTranslationManager
     new() { MinVoltage = 50, MaxVoltage = 1000, Step = 50, Exceptions = [125] };
 
   internal IReadOnlyList<SourceDiagnostic> AnalyzeSourceCore(
-    string text, Action<IReadOnlyList<BaseCommandModel>>? captureModels, CancellationToken cancellationToken)
+    string text, Action<IReadOnlyList<BaseCommandModel>>? captureModels, CancellationToken cancellationToken,
+    bool includeGeneratedModels = false)
   {
     cancellationToken.ThrowIfCancellationRequested();
     if (string.IsNullOrWhiteSpace(text)) return Array.Empty<SourceDiagnostic>();
@@ -80,7 +81,7 @@ public partial class CommandTranslationManager
       }
     }
 
-    captureModels?.Invoke(sourceModels);
+    captureModels?.Invoke(includeGeneratedModels ? models : sourceModels);
     var diagnostics = MapDiagnostics(text, sourceModels, cancellationToken);
     diagnostics = AttachWarningSourceSuggestions(text, sourceModels, diagnostics);
     if (generatedVsh == null || vshInsertionRm == null)
