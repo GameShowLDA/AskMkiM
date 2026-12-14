@@ -22,6 +22,14 @@ public partial class CommandTranslationManager
     new(GetAllParsers().Where(parser => parser is not Parser.Rm.RmCommandParser)
       .Append(new Parser.Rm.RmCommandParser(() => [])));
 
+  internal static CommandTranslationManager CreateSiRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Si.SiCommandParser(new()
+      {
+        MinVoltage = 50, MaxVoltage = 1000, Step = 50, Exceptions = [125],
+      })));
+
   internal IReadOnlyList<SourceDiagnostic> AnalyzeSourceCore(
     string text, Action<IReadOnlyList<BaseCommandModel>>? captureModels, CancellationToken cancellationToken)
   {

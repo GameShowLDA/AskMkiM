@@ -381,9 +381,11 @@ public partial class AutoTestsView : UserControl
           !(original.Expected ?? []).SequenceEqual(row.Item.Expected ?? []) ||
           (original.Expected == null) != (row.Item.Expected == null) ||
           !(original.ExpectedRmPairs ?? []).SequenceEqual(row.Item.ExpectedRmPairs ?? []) ||
-          (original.ExpectedRmPairs == null) != (row.Item.ExpectedRmPairs == null))
+          (original.ExpectedRmPairs == null) != (row.Item.ExpectedRmPairs == null) ||
+          !(original.ExpectedSi ?? []).SequenceEqual(row.Item.ExpectedSi ?? []) ||
+          (original.ExpectedSi == null) != (row.Item.ExpectedSi == null) || original.ExpectedErrorLine != row.Item.ExpectedErrorLine)
         throw new InvalidDataException("Сценарий изменился на диске. Обновите набор и повторите прогон.");
-      var saved = original with { Expected = TranslationTestCatalog.ToExpected(result.Diagnostics), ExpectedRmPairs = result.RmPairs?.ToArray() };
+      var saved = original with { Expected = TranslationTestCatalog.ToExpected(result.Diagnostics), ExpectedRmPairs = result.RmPairs?.ToArray(), ExpectedSi = result.Si?.ToArray(), ExpectedErrorLine = null };
       var cases = current.Select(item => item.Id == saved.Id ? saved : item).ToArray();
       TranslationTestCatalog.Save(_root, command.Command, cases);
       _cases = cases;
@@ -447,7 +449,7 @@ public partial class AutoTestsView : UserControl
   private string GetCaseStatus(TranslationTestCase item) =>
     _runningCaseId == item.Id ? "Выполняется"
     : _results.TryGetValue(item.Id, out var result) ? LocalStatus(result.Status)
-    : item.Expected != null || item.ExpectedRmPairs != null ? "Не запускался" : "Без эталона";
+    : item.Expected != null || item.ExpectedRmPairs != null || item.ExpectedSi != null || item.ExpectedErrorLine != null ? "Не запускался" : "Без эталона";
   private void ShowDetails()
   {
     if (Details == null || _sourcePreview == null) return;

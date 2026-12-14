@@ -20,12 +20,19 @@ internal static class TranslationResultComparison
     var diagnostics = result?.Diagnostics.Select(d => (
       Key: new TranslationExpectedDiagnostic(d.Code, d.LineNumber, d.IsWarning),
       Text: FormatDiagnostic(new(d.Code, d.LineNumber, d.IsWarning), d.Description))).ToArray() ?? [];
+    if (item.ExpectedErrorLine is int errorLine)
+    {
+      string condition = $"Ошибка в строке {errorLine} (код не фиксирован)";
+      var observed = diagnostics.FirstOrDefault(row => !row.Key.IsWarning && row.Key.LineNumber == errorLine);
+      rows.Add(new(condition, observed.Text ?? (ran ? "Нет ошибки в этой строке" : ResultMessage(result)),
+        !ran ? "Neutral" : observed.Key != null ? "Match" : "Missing"));
+    }
     rows.Add(new(Heading("Диагностика", item.Expected?.Length), Heading("Диагностика", ran ? diagnostics.Length : null), "Heading"));
     if (ran && item.Expected != null)
       MatchDiagnostics(rows, item.Expected, diagnostics);
     else
       AppendUncompared(rows, item.Expected?.Select(d => FormatDiagnostic(d)), ran ? diagnostics.Select(d => d.Text) : null,
-        "Диагностик нет", ResultMessage(result));
+        "Диагностик нет", ResultMessage(result), item.ExpectedErrorLine != null ? "Коды не фиксированы" : "Эталон не задан");
 
     if (item.ExpectedRmPairs != null || result?.RmPairs != null)
     {
@@ -35,6 +42,33 @@ internal static class TranslationResultComparison
       else
         AppendUncompared(rows, item.ExpectedRmPairs?.Select(FormatPair), result?.RmPairs?.Select(FormatPair),
           "Пар нет", "Нет результата");
+    }
+    if (item.ExpectedSi != null || result?.Si != null)
+    {
+      rows.Add(new(Heading("Параметры СИ", item.ExpectedSi?.Length), Heading("Параметры СИ", ran ? result!.Si?.Count : null), "Heading"));
+      if (ran && item.ExpectedSi != null && result!.Si is { } actual)
+      {
+        for (int i = 0; i < Math.Max(item.ExpectedSi.Length, actual.Count); i++)
+        {
+          var left = i < item.ExpectedSi.Length ? item.ExpectedSi[i] : null;
+          var right = i < actual.Count ? actual[i] : null;
+          if (left == null || right == null)
+            rows.Add(new(left == null ? null : FormatSi(left), right == null ? null : FormatSi(right),
+              left == null ? "Extra" : "Missing"));
+          else
+          {
+            AddSiField(rows, "Напряжение", left.Voltage, right.Voltage, "В");
+            AddSiField(rows, "Сопротивление", left.Resistance, right.Resistance, "МОм");
+            AddSiField(rows, "Выдержка", left.Time, right.Time, "с");
+            AddSiField(rows, "Ключи", left.Keys, right.Keys);
+            AddSiField(rows, "Цепи", left.Scheme, right.Scheme);
+          }
+        }
+        if (item.ExpectedSi.Length == 0 && actual.Count == 0) rows.Add(new("Команд нет", "Команд нет"));
+      }
+      else
+        AppendUncompared(rows, item.ExpectedSi?.Select(FormatSi), ran ? result?.Si?.Select(FormatSi) : null,
+          "Команд нет", "Нет результата");
     }
     return rows;
   }
@@ -97,9 +131,9 @@ internal static class TranslationResultComparison
   }
 
   private static void AppendUncompared(List<TranslationComparisonRow> rows, IEnumerable<string>? expected,
-    IEnumerable<string>? actual, string empty, string resultMessage)
+    IEnumerable<string>? actual, string empty, string resultMessage, string noExpectation = "Эталон не задан")
   {
-    var left = expected?.DefaultIfEmpty(empty) ?? ["Эталон не задан"];
+    var left = expected?.DefaultIfEmpty(empty) ?? [noExpectation];
     var right = actual?.DefaultIfEmpty(empty) ?? [resultMessage];
     using var expectedLines = left.GetEnumerator();
     using var actualLines = right.GetEnumerator();
@@ -121,6 +155,16 @@ internal static class TranslationResultComparison
   private static string FormatDiagnostic(TranslationExpectedDiagnostic d, string? description = null) =>
     $"{(d.IsWarning ? "Предупреждение" : "Ошибка")}, строка {d.LineNumber}: {d.Code ?? "без кода"}" +
     (string.IsNullOrWhiteSpace(description) ? "" : $" — {description}");
+
+  private static void AddSiField<T>(List<TranslationComparisonRow> rows, string name, T left, T right, string? unit = null)
+  {
+    string Text(T value) => value is not null && value is not ""
+      ? $"{name}: {value}{(unit == null ? "" : $" {unit}")}" : $"{name}: —";
+    rows.Add(new(Text(left), Text(right), EqualityComparer<T>.Default.Equals(left, right) ? "Match" : "Changed"));
+  }
+
+  private static string FormatSi(TranslationSiSnapshot si) =>
+    $"U={si.Voltage} В; R={si.Resistance} МОм; t={si.Time} с; ключи: {si.Keys}; цепи: {si.Scheme}";
 
   private static string FormatPair(TranslationRmPair pair) =>
     $"{(pair.PartNumber is int part ? $"Ч={part} · " : "")}{pair.OkPoint}" +

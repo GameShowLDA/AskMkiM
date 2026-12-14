@@ -8,11 +8,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Testing;
 
 public sealed record TranslationExpectedDiagnostic(string? Code, int LineNumber, bool IsWarning);
 public sealed record TranslationRmPair(string OkPoint, string AskInput, string? Synonym = null, int? PartNumber = null);
+public sealed record TranslationSiSnapshot(double? Voltage, double? Resistance, double? Time, string Keys, string? Scheme);
 public sealed record TranslationTestCase(Guid Id, string Name, string Source,
-  TranslationExpectedDiagnostic[]? Expected = null, TranslationRmPair[]? ExpectedRmPairs = null);
+  TranslationExpectedDiagnostic[]? Expected = null, TranslationRmPair[]? ExpectedRmPairs = null, TranslationSiSnapshot[]? ExpectedSi = null, int? ExpectedErrorLine = null);
 public enum TranslationTestStatus { Passed, Mismatch, NoExpectation, Error }
 public sealed record TranslationTestResult(TranslationTestCase TestCase, TranslationTestStatus Status,
-  IReadOnlyList<SourceDiagnostic> Diagnostics, string? Error = null, IReadOnlyList<TranslationRmPair>? RmPairs = null);
+  IReadOnlyList<SourceDiagnostic> Diagnostics, string? Error = null, IReadOnlyList<TranslationRmPair>? RmPairs = null, IReadOnlyList<TranslationSiSnapshot>? Si = null);
 
 /// <summary>Versioned APKTT test packages; kept separate from runnable control-program archives.</summary>
 public static class TranslationTestCatalog
@@ -45,7 +46,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version != 1 ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -56,8 +57,8 @@ public static class TranslationTestCatalog
       if (item == null || item.Id == Guid.Empty || !seen.Add(item.Id) || string.IsNullOrWhiteSpace(item.Name) ||
           !entries.TryGetValue(SourceEntry(item.Id), out var source))
         throw new InvalidDataException("В APKTT есть неполный или повторяющийся сценарий.");
-      ValidateExpectation(item.Expected);
-      return new TranslationTestCase(item.Id, item.Name, ReadEntry(source), item.Expected, item.ExpectedRmPairs);
+      ValidateExpectation(item.Expected, item.ExpectedErrorLine);
+      return new TranslationTestCase(item.Id, item.Name, ReadEntry(source), item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine);
     }).ToArray();
   }
 
@@ -68,9 +69,9 @@ public static class TranslationTestCatalog
         cases.Select(c => c.Id).Distinct().Count() != cases.Count)
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
-    foreach (var item in cases) ValidateExpectation(item.Expected);
-    string manifest = JsonSerializer.Serialize(new Manifest(Kind, 1, command,
-      cases.Select(item => new CaseManifest(item.Id, item.Name, item.Expected, item.ExpectedRmPairs)).ToArray()), JsonOptions);
+    foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
+    string manifest = JsonSerializer.Serialize(new Manifest(Kind, cases.Any(item => item.ExpectedSi != null || item.ExpectedErrorLine != null) ? 2 : 1, command,
+      cases.Select(item => new CaseManifest(item.Id, item.Name, item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine)).ToArray()), JsonOptions);
     if (cases.Sum(item => (long)Utf8.GetByteCount(item.Source)) + Utf8.GetByteCount(manifest) > MaxTotalBytes)
       throw new InvalidDataException("Превышен размер набора автотестов.");
 
@@ -99,19 +100,28 @@ public static class TranslationTestCatalog
       if (string.IsNullOrWhiteSpace(item.Source))
         throw new InvalidDataException("Исходный текст программы пуст.");
       bool isRm = item.ExpectedRmPairs != null || string.Equals(command, "РМ", StringComparison.OrdinalIgnoreCase);
+      bool isSi = item.ExpectedSi != null || string.Equals(command, "СИ", StringComparison.OrdinalIgnoreCase);
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
-      var analyzer = isRm ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
-      var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm ? null : models =>
+      TranslationSiSnapshot[]? si = isSi ? [] : null;
+      var analyzer = isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi ? null : models =>
       {
-        rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
+        if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
           .Select(pair => new TranslationRmPair(pair.OkPoint, pair.AskInput, pair.Synonym, pair.PartNumber)).ToArray();
+        if (isSi) si = models.OfType<Model.SiCommandModel>()
+          .Select(model => new TranslationSiSnapshot(model.Voltage, model.Resistance, model.Time,
+            string.Join(",", model.AlgorithmKey.Order(StringComparer.Ordinal)),
+            model.Scheme == null ? null : string.Join(" | ", model.Scheme.GroupModels.Select(group =>
+              string.Join(" # ", group.ChainModels.Select(chain =>
+                string.Join(",", chain.PointModels.Select(point => point.Mnemonic))))))))
+          .ToArray();
       }, token);
-      if (item.Expected == null && item.ExpectedRmPairs == null)
-        return new(item, TranslationTestStatus.NoExpectation, diagnostics, RmPairs: rmPairs);
+      if (item.Expected == null && item.ExpectedRmPairs == null && item.ExpectedSi == null && item.ExpectedErrorLine == null)
+        return new(item, TranslationTestStatus.NoExpectation, diagnostics, RmPairs: rmPairs, Si: si);
 
       bool diagnosticsMatch = item.Expected == null || Sort(item.Expected).SequenceEqual(Sort(ToExpected(diagnostics)));
       bool rmMatches = item.ExpectedRmPairs == null || item.ExpectedRmPairs.SequenceEqual(rmPairs!);
-      return new(item, diagnosticsMatch && rmMatches ? TranslationTestStatus.Passed : TranslationTestStatus.Mismatch, diagnostics, RmPairs: rmPairs);
+      return new(item, diagnosticsMatch && rmMatches && (item.ExpectedErrorLine == null || diagnostics.Any(d => !d.IsWarning && d.LineNumber == item.ExpectedErrorLine)) && (item.ExpectedSi == null || item.ExpectedSi.SequenceEqual(si!)) ? TranslationTestStatus.Passed : TranslationTestStatus.Mismatch, diagnostics, RmPairs: rmPairs, Si: si);
     }
     catch (Exception ex) when (ex is not OperationCanceledException)
     {
@@ -152,9 +162,9 @@ public static class TranslationTestCatalog
     writer.Write(text);
   }
 
-  private static void ValidateExpectation(TranslationExpectedDiagnostic[]? expected)
+  private static void ValidateExpectation(TranslationExpectedDiagnostic[]? expected, int? expectedErrorLine)
   {
-    if (expected?.Any(item => item == null || item.LineNumber < 1) == true)
+    if (expectedErrorLine is <= 0 || expected?.Any(item => item == null || item.LineNumber < 1) == true)
       throw new InvalidDataException("У диагностики эталона должен быть номер строки от 1.");
   }
 
@@ -162,5 +172,5 @@ public static class TranslationTestCatalog
     diagnostics.OrderBy(item => item.LineNumber).ThenBy(item => item.Code, StringComparer.Ordinal).ThenBy(item => item.IsWarning);
 
   private sealed record Manifest(string Kind, int Version, string Command, CaseManifest[] Cases);
-  private sealed record CaseManifest(Guid Id, string Name, TranslationExpectedDiagnostic[]? Expected, TranslationRmPair[]? ExpectedRmPairs);
+  private sealed record CaseManifest(Guid Id, string Name, TranslationExpectedDiagnostic[]? Expected, TranslationRmPair[]? ExpectedRmPairs, TranslationSiSnapshot[]? ExpectedSi, int? ExpectedErrorLine);
 }
