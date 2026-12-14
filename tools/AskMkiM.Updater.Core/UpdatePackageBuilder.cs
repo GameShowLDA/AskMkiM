@@ -59,7 +59,7 @@ public sealed class UpdatePackageBuilder
       throw new InvalidDataException("В выбранном каталоге нет программных файлов для обновления.");
     }
 
-    progress?.Report("Вычисление контрольных сумм...");
+    progress?.Report($"Вычисление контрольных сумм ({files.Count} файлов)...");
     var entries = new List<UpdateFileEntry>(files.Count);
     foreach ((string fullPath, string relativePath) in files)
     {
@@ -81,6 +81,7 @@ public sealed class UpdatePackageBuilder
     {
       progress?.Report("Упаковка новой версии...");
       await CreateArchiveAsync(tempArchive, files, manifest, cancellationToken);
+      progress?.Report("Запись готового файла обновления...");
       Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
       File.Copy(stubPath, tempOutput, true);
 
