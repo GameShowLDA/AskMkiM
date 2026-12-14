@@ -612,65 +612,6 @@ namespace MainWindowProgram.Services
     }
 
     /// <summary>
-    /// Открывает интерфейс работы с архивами.
-    /// </summary>
-    public async Task OpenArchiveFromDialogAsync()
-    {
-      if (_isLockedProvider())
-      {
-        OpenArchive();
-        return;
-      }
-
-      if (_multiWindow.GetActiveWorkspaceControl() is not ArchiveControl)
-      {
-        OpenArchive();
-      }
-
-      var dialog = new OpenFileDialog
-      {
-        Title = "Открыть архив",
-        Filter = "Архивы АСК (*.apkw;*.apk)|*.apkw;*.apk|Архивы APKW (*.apkw)|*.apkw|Архивы APK (*.apk)|*.apk",
-        CheckFileExists = true,
-        Multiselect = false,
-      };
-
-      if (dialog.ShowDialog(_mainWindow) != true)
-      {
-        return;
-      }
-
-      await OpenSelectedArchiveAsync(dialog.FileName);
-    }
-
-    private async Task OpenSelectedArchiveAsync(string archivePath)
-    {
-      if (_isLockedProvider())
-      {
-        OpenArchive();
-        return;
-      }
-
-      var extension = Path.GetExtension(archivePath);
-      if (string.Equals(extension, ".apk", StringComparison.OrdinalIgnoreCase))
-      {
-        await ConvertAndOpenArchiveAsync(archivePath);
-      }
-      else if (string.Equals(extension, ".apkw", StringComparison.OrdinalIgnoreCase))
-      {
-        await OpenArchiveControlAndArchiveAsync(archivePath);
-      }
-      else
-      {
-        Message.MessageBoxCustom.Show(
-          "Выберите архив в формате APK или APKW.",
-          "Открыть архив",
-          MessageBoxButton.OK,
-          MessageBoxImage.Warning);
-      }
-    }
-
-    /// <summary>
     /// Открывает рабочую вкладку архивов без выбора файла.
     /// </summary>
     public void OpenArchive()
@@ -744,19 +685,43 @@ namespace MainWindowProgram.Services
     /// Открывает диалог выбора файла и выполняет импорт архива.
     /// Если приложение заблокировано — операция не выполняется.
     /// </remarks>
-    public void UploadArchive()
+    public async Task UploadArchiveAsync()
     {
-      if (_multiWindow.GetActiveWorkspaceControl() is ArchiveControl archive == false)
+      if (_archiveImportInProgress)
       {
-        OpenArchive();
-      }
-      if (_isLockedProvider())
-      {
-        Message.MessageBoxCustom.Show("В данный момент идёт работа с аппаратурой! Пожалуйста завершите выполнение!", "Ошибка!", MessageBoxButton.OK);
         return;
       }
 
-      ArchiveTransferUiService.UploadArchive();
+      if (IsArchiveImportLocked())
+      {
+        return;
+      }
+
+      _archiveImportInProgress = true;
+      try
+      {
+        if (_multiWindow.GetActiveWorkspaceControl() is not ArchiveControl)
+        {
+          OpenArchive();
+        }
+
+        await ArchiveTransferUiService.UploadArchiveAsync(_mainWindow, ConvertAndOpenArchiveAsync, IsArchiveImportLocked);
+      }
+      finally
+      {
+        _archiveImportInProgress = false;
+      }
+    }
+
+    private bool IsArchiveImportLocked()
+    {
+      if (!_isLockedProvider())
+      {
+        return false;
+      }
+
+      Message.MessageBoxCustom.Show("В данный момент идёт работа с аппаратурой! Пожалуйста завершите выполнение!", "Ошибка!", MessageBoxButton.OK);
+      return true;
     }
 
     /// <summary>
@@ -1031,11 +996,14 @@ namespace MainWindowProgram.Services
         DispatcherPriority.ContextIdle);
     }
 
+    private bool _archiveImportInProgress;
+
     internal Func<string, string, Task>? TranslateReviewProgramAsync { get; set; }
     internal Func<string, string, string, bool, bool, Task>? RunArchivedProgramAsync { get; set; }
 
     private ArchiveControl CreateArchiveControl() => new()
     {
+      UploadArchiveRequestedAsync = UploadArchiveAsync,
       TranslateReviewProgramAsync = TranslateReviewProgramAsync,
       RunArchivedProgramAsync = RunArchivedProgramAsync,
     };
