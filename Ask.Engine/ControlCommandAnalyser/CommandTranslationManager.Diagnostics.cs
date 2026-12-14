@@ -25,10 +25,19 @@ public partial class CommandTranslationManager
   internal static CommandTranslationManager CreateSiRegressionAnalyzer() =>
     new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser))
       .Append(new Parser.Rm.RmCommandParser(() => []))
-      .Append(new Parser.Si.SiCommandParser(new()
-      {
-        MinVoltage = 50, MaxVoltage = 1000, Step = 50, Exceptions = [125],
-      })));
+      .Append(new Parser.Si.SiCommandParser(CreateReferenceIrRange())));
+
+  internal static CommandTranslationManager CreatePiRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser or Parser.Pi.PiCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Si.SiCommandParser(CreateReferenceIrRange()))
+      .Append(new Parser.Pi.PiCommandParser(CreateReferenceIrRange(),
+        new() { MinVoltage = 50, MaxVoltage = 700, Step = 2 },
+        new() { MinVoltage = 50, MaxVoltage = 1000, Step = 2 })));
+
+  private static Ask.Core.Shared.DTO.Devices.Breakdown.VoltageRange CreateReferenceIrRange() =>
+    new() { MinVoltage = 50, MaxVoltage = 1000, Step = 50, Exceptions = [125] };
 
   internal IReadOnlyList<SourceDiagnostic> AnalyzeSourceCore(
     string text, Action<IReadOnlyList<BaseCommandModel>>? captureModels, CancellationToken cancellationToken)

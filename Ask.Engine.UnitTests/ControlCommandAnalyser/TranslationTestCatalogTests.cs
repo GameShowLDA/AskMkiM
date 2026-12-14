@@ -85,5 +85,26 @@ public sealed class TranslationTestCatalogTests : IDisposable
     Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(roundTrip with { Source = source.Replace("126В", "125В") }, command: "СИ").Status);
   }
 
+  [Fact]
+  public void PiSnapshotComparesBothStagesAndAlternativeOrderWithoutSelectingVoltage()
+  {
+    const string source = "10 ОК PITEST * Автотест ПИ\n20 СП Подключение\n30 РМ Х1/1-2=1.2.1-2\n40 ПИ R>20МОм,100В +438В(372В,1000В),1с *Х1/1*Х1/2*\n90 КЦ\n";
+    var snapshot = new TranslationPiSnapshot("DCW", null, 1, "", 438, "372;1000", "Х1/1 | Х1/2",
+      new TranslationSiSnapshot(100, 20, 5, "", "Х1/1 | Х1/2"));
+    var item = new TranslationTestCase(Guid.NewGuid(), "ПИ: обе стадии", source,
+      [new("Gen_VshCommandAddedAutomatically", 3, true)], ExpectedPi: [snapshot]);
+    TranslationTestCatalog.Save(_root, "ПИ", [item]);
+    var roundTrip = Assert.Single(TranslationTestCatalog.Read(_root, "ПИ"));
+    var result = TranslationTestCatalog.Run(roundTrip, command: "ПИ");
+    Assert.Equal(TranslationTestStatus.Passed, result.Status);
+    Assert.Null(Assert.Single(result.Pi!).Voltage);
+    Assert.Equal(snapshot, Assert.Single(result.Pi!));
+
+    var reordered = roundTrip with { ExpectedPi = [snapshot with { Alternatives = "1000;372" }] };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(reordered, command: "ПИ").Status);
+    var wrongInsulation = roundTrip with { ExpectedPi = [snapshot with { Insulation = snapshot.Insulation! with { Resistance = 21 } }] };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(wrongInsulation, command: "ПИ").Status);
+  }
+
   public void Dispose() => Directory.Delete(_root, recursive: true);
 }

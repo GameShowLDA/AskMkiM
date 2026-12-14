@@ -70,6 +70,15 @@ internal static class TranslationResultComparison
         AppendUncompared(rows, item.ExpectedSi?.Select(FormatSi), ran ? result?.Si?.Select(FormatSi) : null,
           "Команд нет", "Нет результата");
     }
+    if (item.ExpectedPi != null || result?.Pi != null)
+    {
+      rows.Add(new(Heading("Параметры ПИ", item.ExpectedPi?.Length), Heading("Параметры ПИ", ran ? result!.Pi?.Count : null), "Heading"));
+      if (ran && item.ExpectedPi != null && result!.Pi is { } actual)
+        MatchPi(rows, item.ExpectedPi, actual);
+      else
+        AppendUncompared(rows, item.ExpectedPi?.Select(FormatPi), ran ? result?.Pi?.Select(FormatPi) : null,
+          "Команд нет", "Нет результата");
+    }
     return rows;
   }
 
@@ -155,6 +164,51 @@ internal static class TranslationResultComparison
   private static string FormatDiagnostic(TranslationExpectedDiagnostic d, string? description = null) =>
     $"{(d.IsWarning ? "Предупреждение" : "Ошибка")}, строка {d.LineNumber}: {d.Code ?? "без кода"}" +
     (string.IsNullOrWhiteSpace(description) ? "" : $" — {description}");
+
+  private static void MatchPi(List<TranslationComparisonRow> rows,
+    IReadOnlyList<TranslationPiSnapshot> expected, IReadOnlyList<TranslationPiSnapshot> actual)
+  {
+    for (int i = 0; i < Math.Max(expected.Count, actual.Count); i++)
+    {
+      var left = i < expected.Count ? expected[i] : null;
+      var right = i < actual.Count ? actual[i] : null;
+      if (left == null || right == null)
+      {
+        rows.Add(new(left == null ? null : FormatPi(left), right == null ? null : FormatPi(right),
+          left == null ? "Extra" : "Missing"));
+        continue;
+      }
+      rows.Add(new($"ПИ #{i + 1}: прочность", $"ПИ #{i + 1}: прочность", "Heading"));
+      AddSiField(rows, "Режим", left.Mode, right.Mode);
+      AddSiField(rows, "Испытательное напряжение", left.Voltage, right.Voltage, "В");
+      if (left.Primary != null || right.Primary != null)
+      {
+        AddSiField(rows, "Основной вариант", left.Primary, right.Primary, "В");
+        AddSiField(rows, "Альтернативы", left.Alternatives, right.Alternatives, "В");
+      }
+      AddSiField(rows, "Выдержка ПИ", left.Time, right.Time, "с");
+      AddSiField(rows, "Ключи ПИ", left.Keys, right.Keys);
+      AddSiField(rows, "Цепи", left.Scheme, right.Scheme);
+
+      rows.Add(new("ПИ: стадия СИ", "ПИ: стадия СИ", "Heading"));
+      if (left.Insulation is { } siLeft && right.Insulation is { } siRight)
+      {
+        AddSiField(rows, "Напряжение СИ", siLeft.Voltage, siRight.Voltage, "В");
+        AddSiField(rows, "Сопротивление СИ", siLeft.Resistance, siRight.Resistance, "МОм");
+        AddSiField(rows, "Выдержка СИ", siLeft.Time, siRight.Time, "с");
+        AddSiField(rows, "Ключи СИ", siLeft.Keys, siRight.Keys);
+        if (siLeft.Scheme != left.Scheme || siRight.Scheme != right.Scheme)
+          AddSiField(rows, "Цепи СИ", siLeft.Scheme, siRight.Scheme);
+      }
+      else
+        AddSiField(rows, "Модель СИ", left.Insulation, right.Insulation);
+    }
+    if (expected.Count == 0 && actual.Count == 0) rows.Add(new("Команд нет", "Команд нет"));
+  }
+
+  private static string FormatPi(TranslationPiSnapshot pi) =>
+    $"{pi.Mode}; U={pi.Voltage}; варианты: {pi.Primary} ({pi.Alternatives}); t={pi.Time} с; ключи: {pi.Keys}; цепи: {pi.Scheme}" +
+    (pi.Insulation == null ? "" : $"\nСИ: {FormatSi(pi.Insulation)}");
 
   private static void AddSiField<T>(List<TranslationComparisonRow> rows, string name, T left, T right, string? unit = null)
   {

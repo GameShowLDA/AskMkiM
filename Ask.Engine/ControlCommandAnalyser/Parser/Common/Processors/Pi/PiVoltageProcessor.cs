@@ -1,3 +1,4 @@
+using Ask.Core.Shared.DTO.Devices.Breakdown;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Shared.Interfaces.ParserInterfaces;
@@ -17,7 +18,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
   /// Извлекает значение напряжения, определяет тип (ACW/DCW)
   /// и выполняет проверку диапазона относительно установки пробоя.
   /// </summary>
-  internal class PiVoltageProcessor : IParameterProcessor<PiCommandModel>
+  internal class PiVoltageProcessor(VoltageRange? acw = null, VoltageRange? dcw = null) : IParameterProcessor<PiCommandModel>
   {
     /// <summary>
     /// Выполняет разбор напряжения и обновляет модель команды.
@@ -33,7 +34,6 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
       if (parameters.Contains('(') || parameters.Contains(')'))
         return ProcessVoltageOptions(model, parameters, pointsStart < 0 ? string.Empty : remainder[pointsStart..], ctx);
 
-      var breakdown = ctx.Breakdown!;
       var (voltage, unit, rest) =
           CommonParameterParser.VoltageParser.ParseVoltage(remainder);
 
@@ -63,7 +63,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
       {
         model.Voltage = CommonParameterParser.ParseToDouble(model.VoltageSource);
         model.VoltageSource = MeasurementSourceValueFormatter.FormatCompact(model.Voltage.Value, unit);
-        var range = model.VoltageType == VoltageEnum.Type.DCW ? breakdown.DcwManger.VoltageRange : breakdown.AcwManger.VoltageRange;
+        var range = SelectRange(model.VoltageType == VoltageEnum.Type.DCW, ctx);
         var maxVoltage = range.MaxVoltage;
         var minVoltage = range.MinVoltage;
         var voltageType = string.Empty;
@@ -108,7 +108,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
       $@"(?<![^\s,])(?<dc>\+)?(?<primary>{OptionVoltage})\s*\(\s*(?<alternate>{OptionVoltage})(?:\s*,\s*(?<alternate>{OptionVoltage}))*\s*\)(?=$|[\s,])",
       RegexOptions.IgnoreCase);
 
-    private static string ProcessVoltageOptions(PiCommandModel model, string parameters, string points, ParameterContext ctx)
+    private string ProcessVoltageOptions(PiCommandModel model, string parameters, string points, ParameterContext ctx)
     {
       string command = $"{ctx.CommandNumber} {ctx.Mnemonic}";
       var match = OptionsPattern.Match(parameters);
@@ -132,8 +132,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
 
       bool dc = match.Groups["dc"].Success;
       model.VoltageType = dc ? VoltageEnum.Type.DCW : VoltageEnum.Type.ACW;
-      var breakdown = ctx.Breakdown!;
-      var range = dc ? breakdown.DcwManger.VoltageRange : breakdown.AcwManger.VoltageRange;
+      var range = SelectRange(dc, ctx);
 
       Validate(primaryVoltage, match.Groups["primary"].Value);
       foreach (var alternative in alternatives)
@@ -172,6 +171,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pi
         model.Errors.Add(error);
       }
     }
+
+    private VoltageRange SelectRange(bool directCurrent, ParameterContext ctx) => directCurrent
+      ? dcw ?? ctx.Breakdown!.DcwManger.VoltageRange
+      : acw ?? ctx.Breakdown!.AcwManger.VoltageRange;
 
     private static bool TryReadVoltage(string source, out double voltage)
     {
