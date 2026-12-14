@@ -77,6 +77,7 @@ namespace Ask.UI.Features.Archive.Views
     private readonly ArchiveManager _archiveManager = new ArchiveManager();
     private bool _reviewRecheckInProgress;
 
+    public Func<Task>? UploadArchiveRequestedAsync { get; init; }
     public Func<string, string, Task>? TranslateReviewProgramAsync { get; init; }
     public Func<string, string, string, bool, bool, Task>? RunArchivedProgramAsync { get; init; }
 
@@ -178,7 +179,8 @@ namespace Ask.UI.Features.Archive.Views
     /// <summary>
     /// Выполняет загрузку архива в приложение.
     /// </summary>
-    public void UploadArchive() => ArchiveTransferUiService.UploadArchive();
+    public Task UploadArchiveAsync() =>
+      UploadArchiveRequestedAsync?.Invoke() ?? ArchiveTransferUiService.UploadArchiveAsync(this);
 
     /// <summary>
     /// Выполняет скачивание архивов на диск.
@@ -2707,16 +2709,6 @@ namespace Ask.UI.Features.Archive.Views
     private void CreateArchiveMenuItem_Click(object sender, RoutedEventArgs e)
     {
       BeginCreateArchiveWorkflow();
-    }
-
-    /// <summary>
-    /// Обрабатывает событие клика по пункту меню "Загрузить архив".
-    /// </summary>
-    /// <param name="sender">Источник события.</param>
-    /// <param name="e">Аргументы события.</param>
-    private void UploadArchiveMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-      ArchiveTransferUiService.UploadArchive();
     }
 
     /// <summary>

@@ -13,7 +13,7 @@ namespace Ask.UI.Features.Archive.Contracts
     /// <summary>
     /// Загружает архив из внешнего источника.
     /// </summary>
-    void UploadArchive();
+    Task UploadArchiveAsync();
 
     /// <summary>
     /// Выгружает архивы.

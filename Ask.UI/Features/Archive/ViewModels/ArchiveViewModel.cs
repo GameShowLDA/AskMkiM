@@ -314,7 +314,7 @@ namespace Ask.UI.Features.Archive.ViewModels
     public ArchiveViewModel()
     {
       CreateArchiveCommand = new RelayCommand(() => _actions?.CreateArchive());
-      UploadArchiveCommand = new RelayCommand(() => _actions?.UploadArchive());
+      UploadArchiveCommand = new AsyncRelayCommand(() => _actions?.UploadArchiveAsync() ?? Task.CompletedTask);
       DownloadArchivesCommand = new RelayCommand(() => _actions?.DownloadArchives());
       OpenContextArchiveCommand = new AsyncRelayCommand(() => _actions?.OpenContextArchiveAsync() ?? Task.CompletedTask);
       SaveContextArchiveCommand = new RelayCommand(() => _actions?.SaveContextArchive());

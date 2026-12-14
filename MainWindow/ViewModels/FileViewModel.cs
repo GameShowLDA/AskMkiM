@@ -57,7 +57,7 @@ namespace MainWindowProgram.ViewModels
 
     /// <summary>Команда открытия экрана архива.</summary>
     [RelayCommand]
-    private Task OpenArchiveAsync() => _fileService.OpenArchiveFromDialogAsync();
+    private void OpenArchive() => _fileService.OpenArchive();
 
     /// <summary>Команда создания архива на активной вкладке архива.</summary>
     [RelayCommand]
@@ -69,7 +69,7 @@ namespace MainWindowProgram.ViewModels
 
     /// <summary>Команда загрузки архива в папку Archives.</summary>
     [RelayCommand]
-    private void UploadArchive() => _fileService.UploadArchive();
+    private Task UploadArchiveAsync() => _fileService.UploadArchiveAsync();
 
     /// <summary>Команда создания нового файла.</summary>
     [RelayCommand]
