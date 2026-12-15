@@ -29,6 +29,11 @@ namespace Ask.UI.UnitTests.Startup
             Assert.NotNull(role);
             Assert.Equal(RoleType.Administrator, role.Role);
             await manager.UpdateLoadingStatusAsync("Инициализация главного окна...");
+            var animation = manager.WaitForStartupSceneAsync();
+            Assert.False(animation.IsCompleted);
+            await manager.UpdateLoadingStatusAsync("Настройки загружены.");
+            global::MainWindowProgram.RoleLoginWindow.AnimationGate.TrySetResult();
+            await animation.WaitAsync(TimeSpan.FromSeconds(5));
             await manager.CloseAsync();
             Assert.False(manager.IsClosedByUser);
             Assert.False(RoleLoginWindowManager.IsAuthenticationActive);
@@ -59,9 +64,15 @@ namespace MainWindowProgram
   internal sealed class RoleLoginWindow : Window
   {
     private readonly TaskCompletionSource<RoleCredentialModel?> _authentication = new();
+    public static TaskCompletionSource AnimationGate { get; private set; } = null!;
+    public bool EnableStartupScene { get; init; }
+
+    public Task WaitForStartupSceneAsync() =>
+      EnableStartupScene ? AnimationGate.Task : Task.CompletedTask;
 
     public RoleLoginWindow(IReadOnlySet<RoleType>? rolesWithSavedSessions)
     {
+      AnimationGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
       Width = 1;
       Height = 1;
       ShowInTaskbar = false;

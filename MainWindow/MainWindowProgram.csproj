@@ -72,6 +72,10 @@
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
 		<Content Include="Resources\АСКМ.ico" />
+		<Content Include="Resources\Startup\StartupMkrFrames.zip" Condition="Exists('Resources\Startup\StartupMkrFrames.zip')">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</Content>
 	</ItemGroup>
 
 	<Target Name="FixPublishOutput" AfterTargets="Publish">

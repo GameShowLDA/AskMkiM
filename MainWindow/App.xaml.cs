@@ -108,6 +108,7 @@ namespace MainWindowProgram
         await SplashScreenManager.CloseSplashAsync();
 
         SetThreadExecutionState(EXECUTION_STATE.ES_CONTINUOUS | EXECUTION_STATE.ES_DISPLAY_REQUIRED);
+        await loginWindowManager.WaitForStartupSceneAsync();
         await loginWindowManager.CloseAsync();
         if (loginWindowManager.IsClosedByUser)
         {

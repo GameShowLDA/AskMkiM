@@ -105,11 +105,13 @@ namespace MainWindowProgram
     {
       _isStartupLoading = true;
       SetLoadingState(true, message);
+      StartStartupScene(message);
       BringToFront();
     }
 
     public void UpdateLoadingStatus(string message)
     {
+      StartupSceneStatus.Text = message;
       LoadingStatusTextBlock.Text = message;
       LoadingStatusTextBlock.BeginAnimation(OpacityProperty,
         new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
@@ -124,6 +126,7 @@ namespace MainWindowProgram
     public void FailStartupLoading(string message)
     {
       _isStartupLoading = false;
+      ResetStartupScene();
       SetLoadingState(false, message);
       SelectAllPassword();
       BringToFront();
@@ -185,6 +188,7 @@ namespace MainWindowProgram
       }
 
       _isClosed = true;
+      ResetStartupScene();
       _loadingStoryboard?.Remove(LoadingPanel);
       _keyboardLayoutTimer.Stop();
       InputLanguageManager.Current.InputLanguageChanged -= Current_InputLanguageChanged;
