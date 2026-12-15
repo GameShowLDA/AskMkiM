@@ -17,11 +17,14 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
     /// <summary>
     /// Внутренний конвейер процессоров параметров.
     /// </summary>
-    private static readonly ParameterPipeline<KsCommandModel> _pipeline =
+    private static readonly ParameterPipeline<KsCommandModel> _pipeline = Create(false);
+    private static readonly ParameterPipeline<KsCommandModel> ReferencePipeline = Create(true);
+
+    private static ParameterPipeline<KsCommandModel> Create(bool referenceMeter) =>
         new(new IParameterProcessor<KsCommandModel>[]
         {
             Keys<KsCommandModel>(),
-            new KsResistanceProcessor(),
+            new KsResistanceProcessor(referenceMeter),
         });
 
     /// <summary>
@@ -31,12 +34,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
     /// <param name="remainder">Оставшаяся часть строки команды.</param>
     /// <param name="ctx">Контекст парсинга параметров.</param>
     /// <param name="meter">Экземпляр быстрого измерителя.</param>
+    /// <param name="referenceMeter">Профиль проверки без обращения к измерителю.</param>
     /// <returns>Остаток строки после выполнения конвейера.</returns>
     public static string Execute(
         KsCommandModel model,
         string remainder,
         ParameterContext ctx,
-        IMultimeter meter)
-        => _pipeline.Execute(model, remainder, ctx with { Fastmeter = meter });
+        IMultimeter? meter, bool referenceMeter = false)
+        => (referenceMeter ? ReferencePipeline : _pipeline).Execute(model, remainder, ctx with { Fastmeter = meter });
   }
 }

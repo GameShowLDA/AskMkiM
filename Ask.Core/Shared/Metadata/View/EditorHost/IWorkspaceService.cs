@@ -28,5 +28,7 @@ namespace Ask.Core.Shared.Metadata.View.EditorHost
     /// </summary>
     /// <param name="editorType">Тип вкладки.</param>
     void RemoveControl(EditorType editorType);
+
+    Task RemoveControlAsync(UserControl control);
   }
 }

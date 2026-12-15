@@ -24,6 +24,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Kc
   [AllowedKeys(Ask.Core.Shared.Metadata.Enums.TranslationEnums.AlgorithmKey.Б, Ask.Core.Shared.Metadata.Enums.TranslationEnums.AlgorithmKey.Д)]
   internal class KcCommandParser : ICommandParser
   {
+    internal bool ReferenceMeter { get; init; }
+
     /// <summary>
     /// Определяет, может ли парсер обработать указанную мнемонику.
     /// </summary>
@@ -80,8 +82,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Kc
       }
 
       var ctx = ParameterContext.Create(commandNumber, mnemonic, numberLine);
-      var meter = FastMeters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
-      remainder = KsParameterPipeline.Execute(model, remainder, ctx, meter);
+      var meter = ReferenceMeter ? null : FastMeters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
+      remainder = KsParameterPipeline.Execute(model, remainder, ctx, meter, ReferenceMeter);
       model.Scheme = SchemeManager.GetScheme(model, rmCommandModel, numberLine, ref remainder);
 
       UnparsedParametersManager.HandleUnparsedParameters(model, numberLine, remainder);

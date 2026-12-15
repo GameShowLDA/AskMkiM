@@ -601,6 +601,9 @@ namespace Ask.Engine.ControlCommandAnalyser
 
     private static readonly Lazy<List<ICommandParser>> HeaderParsers = new(GetAllParsers);
 
+    internal static bool IsSupportedMnemonic(string mnemonic) =>
+      HeaderParsers.Value.Any(parser => parser.CanParse(NormalizeCommandMnemonic(mnemonic)));
+
     /// <summary>Returns one-based physical lines starting recognized control-program commands.</summary>
     public static IEnumerable<int> FindCommandHeaderLines(string text)
     {

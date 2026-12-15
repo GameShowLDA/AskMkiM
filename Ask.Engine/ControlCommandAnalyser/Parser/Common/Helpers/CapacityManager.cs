@@ -31,14 +31,17 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     /// <returns>Обновлённая модель команды.</returns>
     public static IeCommandModel ProcessCapacity(IeCommandModel model, string lowerLimitCapacity,
   string higherLimitCapacity, string unit, int numberLine, string commandNumber, string mnemonic)
+      => ProcessCapacity(model, lowerLimitCapacity, higherLimitCapacity, unit, numberLine, commandNumber, mnemonic, false);
+
+    internal static IeCommandModel ProcessCapacity(IeCommandModel model, string lowerLimitCapacity,
+      string higherLimitCapacity, string unit, int numberLine, string commandNumber, string mnemonic, bool referenceMeter)
     {
       double? lower = CommonParameterParser.ParseToDouble(lowerLimitCapacity);
       double? higher = !string.IsNullOrWhiteSpace(higherLimitCapacity)
           ? CommonParameterParser.ParseToDouble(higherLimitCapacity)
           : null;
 
-      var meter = GetFastMeter(model, numberLine, commandNumber, mnemonic);
-      if (meter == null)
+      if (!referenceMeter && GetFastMeter(model, numberLine, commandNumber, mnemonic) == null)
         return model;
 
       var commandInfo = EnumExtensions.GetCommandDisplayInfo(MeasurementTypeCommand.IE);

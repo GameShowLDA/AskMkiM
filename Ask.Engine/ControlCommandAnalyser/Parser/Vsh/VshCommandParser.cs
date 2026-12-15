@@ -24,6 +24,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Vsh
   /// </summary>
   public class VshCommandParser : ICommandParser
   {
+    internal BusInventory? Inventory { get; init; }
+
     /// <summary>
     /// Проверяет, может ли парсер обработать команду
     /// с указанной мнемоникой.
@@ -75,7 +77,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Vsh
         model.Errors.Add(SiErrors.EmptyCommandBody(numberLine, $"{commandNumber} {mnemonic}"));
       }
 
-      model = BusStructureParser.ParseVshCommand(string.Join(Environment.NewLine, processedLines), model);
+      model = BusStructureParser.ParseVshCommand(string.Join(Environment.NewLine, processedLines), model, Inventory);
 
       model.SourceLines = model.SourceLines
         .Where(l => !string.IsNullOrWhiteSpace(l))

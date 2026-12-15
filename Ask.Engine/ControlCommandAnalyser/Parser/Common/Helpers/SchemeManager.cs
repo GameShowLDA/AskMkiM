@@ -224,7 +224,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     /// Формирует словарь шин и соответствующих точек.
     /// </summary>
     public static Dictionary<SwitchingBus, List<PointModel>> GetBusPointsDictionary(BaseCommandModel model, RmCommandModel rmCommandModel, int numberLine,
-      string commandNumber, string mnemonic, ref string remainder)
+      string commandNumber, string mnemonic, ref string remainder,
+        Func<int, int, SwitchingBusNew?>? referenceBus = null)
     {
       string bodyNoWs = Regex.Replace(remainder ?? string.Empty, @"\s+", "");
 
@@ -243,7 +244,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       LogDebug($"Парсинг точек из общего блока: '{pointsBlob}'");
 
       var (busDictionary, pointErrors) =
-          PointParser.ParseBusPoints(pointsBlob, rmCommandModel, numberLine, $"{commandNumber} {mnemonic}");
+          PointParser.ParseBusPoints(pointsBlob, rmCommandModel, numberLine, $"{commandNumber} {mnemonic}", referenceBus);
 
       CheckPointsErrors(model, numberLine, pointErrors);
 

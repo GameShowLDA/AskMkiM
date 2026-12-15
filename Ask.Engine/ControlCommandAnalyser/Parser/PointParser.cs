@@ -889,7 +889,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// </summary>
     public static (Dictionary<SwitchingBus, List<PointModel>>, List<ErrorItem>)
     ParseBusPoints(string expr, RmCommandModel rmCommandModel,
-                   int lineNumber, string command)
+                   int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus = null)
     {
       if (!HasPointsMap(rmCommandModel))
         return (null, null);
@@ -910,7 +910,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
           continue;
 
         var tokens = ExpandBusTokens(pointsPart, errors);
-        ProcessBusTokens(tokens, bus, rmCommandModel, buses, errors, lineNumber, command);
+        ProcessBusTokens(tokens, bus, rmCommandModel, buses, errors, lineNumber, command, referenceBus);
       }
 
       CommandPostAnalyzer.CollapseUnknownPointErrors(errors, sourceExpression);
@@ -977,7 +977,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// Создаёт PointModel и выполняет бизнес-валидацию.
     /// </summary>
     private static void ProcessBusTokens(List<string> tokens, SwitchingBus bus, RmCommandModel rm, Dictionary<SwitchingBus, List<PointModel>> buses,
-      List<ErrorItem> errors, int lineNumber, string command)
+      List<ErrorItem> errors, int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus)
     {
       foreach (var token in tokens)
       {
@@ -991,7 +991,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         point.Mnemonic = token;
 
         if (!TryValidateBusSupport(
-          point, bus, token, errors, lineNumber, command))
+          point, bus, token, errors, lineNumber, command, referenceBus))
           continue;
 
         if (!buses.TryGetValue(bus, out var list))
@@ -1013,15 +1013,16 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       string sourceToken,
       List<ErrorItem> errors,
       int lineNumber,
-      string command)
+      string command,
+      Func<int, int, SwitchingBusNew?>? referenceBus)
     {
-      var module = RelaySwitchModules
+      var busType = referenceBus != null ? referenceBus(point.DeviceNumber, point.ModuleNumber) : RelaySwitchModules
           .GetDevicesByNumberChassisAsync(point.DeviceNumber)
           .GetAwaiter()
           .GetResult()
-          .FirstOrDefault(x => x.Number == point.ModuleNumber);
+          .FirstOrDefault(x => x.Number == point.ModuleNumber)?.BusType;
 
-      if (module == null)
+      if (!busType.HasValue)
       {
         errors.Add(GeneralErrors.BusPointConfiguration(
           $"Модуль {point.DeviceNumber}.{point.ModuleNumber} не найден в конфигурации.",
@@ -1031,12 +1032,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         return false;
       }
 
-      BusConverter.TrySplitAbBus(module.BusType, out var busA, out var busB);
+      BusConverter.TrySplitAbBus(busType.Value, out var busA, out var busB);
 
       if (bus != busA && bus != busB)
       {
         errors.Add(GeneralErrors.BusPointConfiguration(
-          $"Модуль {module.NumberChassis}.{module.Number} не поддерживает шину {bus}.",
+          $"Модуль {point.DeviceNumber}.{point.ModuleNumber} не поддерживает шину {bus}.",
           sourceToken,
           lineNumber,
           command));

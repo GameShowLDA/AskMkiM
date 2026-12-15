@@ -12,7 +12,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Ks
   /// Процессор параметров сопротивления для команды КС.
   /// Извлекает диапазон сопротивления из строки и применяет его к модели.
   /// </summary>
-  internal class KsResistanceProcessor : IParameterProcessor<KsCommandModel>
+  internal class KsResistanceProcessor(bool referenceMeter = false) : IParameterProcessor<KsCommandModel>
   {
     /// <summary>
     /// Выполняет разбор параметров сопротивления и обновляет модель команды.
@@ -38,7 +38,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Ks
       }
 
       var meter = ctx.Fastmeter;
-      if (meter == null)
+      if (!referenceMeter && meter == null)
       {
         LogError("Не найден быстрый измеритель.");
         model.Errors.Add(GeneralErrors.FastMeterNotFound(ctx.LineNumber, $"{ctx.CommandNumber} {ctx.Mnemonic}"));

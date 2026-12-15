@@ -33,6 +33,7 @@ namespace MainWindowProgram.Services
     /// Сервис для управления многооконным интерфейсом.
     /// </summary>
     private readonly MultiWindowService _multiWindow;
+    private MainWindowProgram.Views.AutoTests.AutoTestsView? _autoTests;
 
     /// <summary>
     /// Инициализирует новый экземпляр класса <see cref="AdminServices"/>.
@@ -42,6 +43,32 @@ namespace MainWindowProgram.Services
     public AdminServices(MainWindow mainWindow, MultiWindowService multiWindow)
     {
       _multiWindow = multiWindow;
+
+      void UpdateAutoTestsAccess()
+      {
+        if (!mainWindow.Dispatcher.CheckAccess())
+        {
+          _ = mainWindow.Dispatcher.InvokeAsync(UpdateAutoTestsAccess);
+          return;
+        }
+
+        bool allowed = RoleAuthorizationConfig.CurrentRole == RoleType.Root;
+        mainWindow.AutoTestsMenuItem.Visibility = allowed ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        if (allowed || _autoTests == null) return;
+
+        var view = _autoTests;
+        _autoTests = null;
+        view.RevokeAccess();
+        _ = _multiWindow.WorkspaceService.RemoveControlAsync(view);
+      }
+
+      RoleAuthorizationConfig.CurrentRoleChanged += UpdateAutoTestsAccess;
+      mainWindow.Closed += (_, _) =>
+      {
+        RoleAuthorizationConfig.CurrentRoleChanged -= UpdateAutoTestsAccess;
+        _autoTests?.RevokeAccess();
+      };
+      UpdateAutoTestsAccess();
     }
 
     /// <summary>
@@ -53,6 +80,13 @@ namespace MainWindowProgram.Services
         "GptManagement",
         new GPTPunchControl(GetGptAsync),
         TypeWindow.DeviceControl);
+
+    public void OpenAutoTests()
+    {
+      if (RoleAuthorizationConfig.CurrentRole != RoleType.Root) return;
+      _autoTests ??= new MainWindowProgram.Views.AutoTests.AutoTestsView();
+      _multiWindow.WorkspaceService.AddControl("Автотесты", _autoTests, TypeWindow.Settings);
+    }
 
     public async Task StartConsoleTest() => await Test.ConsoleTest.TestData.PrintTestData();
 

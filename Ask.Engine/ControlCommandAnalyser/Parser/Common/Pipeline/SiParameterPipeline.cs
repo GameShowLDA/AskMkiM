@@ -1,4 +1,5 @@
-﻿using Ask.Core.Shared.Interfaces.DeviceInterfaces.BreakdownTester;
+using Ask.Core.Shared.DTO.Devices.Breakdown;
+using Ask.Core.Shared.Interfaces.DeviceInterfaces.BreakdownTester;
 using Ask.Core.Shared.Interfaces.ParserInterfaces;
 using Ask.Core.Shared.ParserContext;
 using Ask.Engine.ControlCommandAnalyser.Model;
@@ -16,11 +17,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
     /// <summary>
     /// Внутренний конвейер процессоров параметров.
     /// </summary>
-    private static readonly ParameterPipeline<SiCommandModel> _pipeline =
+    private static readonly ParameterPipeline<SiCommandModel> _pipeline = Create();
+
+    internal static ParameterPipeline<SiCommandModel> Create(VoltageRange? referenceRange = null) =>
         new(new IParameterProcessor<SiCommandModel>[]
         {
             Keys<SiCommandModel>(),
-            new SiVoltageProcessor(),
+            new SiVoltageProcessor(referenceRange),
             new SiResistanceProcessor(),
             Time<SiCommandModel>(),
         });

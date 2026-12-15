@@ -1,0 +1,385 @@
+<UserControl x:Class="MainWindowProgram.Views.AutoTests.AutoTestsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:MainWindowProgram.Views.AutoTests"
+             xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons;assembly=Ask.UI"
+             Background="{DynamicResource SettingsMainBackgroundSolidColorBrush}"
+             Foreground="{DynamicResource ForegrounfBrushes}"
+             FontFamily="{DynamicResource WinstonRegular}" FontSize="14"
+             UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/ButtonStyle.xaml"/>
+                <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/ComboBoxStyle.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="PanelCard" TargetType="Border">
+                <Setter Property="Padding" Value="16"/>
+                <Setter Property="Background" Value="{DynamicResource SettingCardBackground}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource SettingCardBorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="12"/>
+            </Style>
+            <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource ButtonStyleBase}">
+                <Setter Property="Height" Value="36"/>
+                <Setter Property="MinWidth" Value="112"/>
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="Padding" Value="12,4"/>
+                <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+            </Style>
+            <Style x:Key="PrimaryAction" TargetType="Button" BasedOn="{StaticResource Action}">
+                <Setter Property="Background" Value="{DynamicResource ModernDataGridRowSelectedBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource ModernDataGridAccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ModernDataGridTextPrimaryBrush}"/>
+            </Style>
+            <Style x:Key="SectionHeading" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="16"/>
+                <Setter Property="FontFamily" Value="{DynamicResource WinstonMedium}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+            </Style>
+            <Style x:Key="ScenarioTreeItem" TargetType="TreeViewItem">
+                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                <Setter Property="VirtualizingStackPanel.IsVirtualizing" Value="True"/>
+                <Setter Property="VirtualizingStackPanel.VirtualizationMode" Value="Recycling"/>
+                <Setter Property="ItemsPanel">
+                    <Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TreeViewItem">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <ToggleButton x:Name="Toggle" Width="17" Height="17" Focusable="False"
+                                              IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border CornerRadius="9" Background="{DynamicResource ModernDataGridRowHoverBrush}">
+                                                <Path x:Name="Chevron" Data="M 0 0 L 5 4 L 0 8 Z"
+                                                      Fill="{DynamicResource ModernDataGridTextSecondaryBrush}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Chevron" Property="Data" Value="M 0 0 L 8 0 L 4 5 Z"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <Border x:Name="RowSurface" Grid.Column="1" Margin="0,1" Padding="7,3"
+                                        Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                        CornerRadius="8" MinHeight="32">
+                                    <ContentPresenter x:Name="PART_Header" ContentSource="Header" VerticalAlignment="Center"/>
+                                </Border>
+                                <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding CanExpand}" Value="False">
+                                    <Setter TargetName="Toggle" Property="Visibility" Value="Hidden"/>
+                                </DataTrigger>
+                                <Trigger Property="IsExpanded" Value="False">
+                                    <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                                <Trigger SourceName="RowSurface" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="RowSurface" Property="Background" Value="{DynamicResource ModernDataGridRowHoverBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="RowSurface" Property="Background" Value="{DynamicResource ModernDataGridRowSelectedBrush}"/>
+                                    <Setter TargetName="RowSurface" Property="BorderBrush" Value="{DynamicResource ModernDataGridAccentBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="ComparisonText" TargetType="TextBox">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="IsReadOnly" Value="True"/>
+                <Setter Property="IsUndoEnabled" Value="False"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
+                <Setter Property="SelectionBrush" Value="{DynamicResource ModernDataGridAccentBrush}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TextBox">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Border Style="{StaticResource PanelCard}" Margin="0,0,0,12">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" Width="170">
+                    <TextBlock x:Name="CategoryLabel" Margin="0,0,0,4" Text="Категория"
+                               Foreground="{DynamicResource ForegrounfBrushes85}"/>
+                    <ComboBox x:Name="CategoryPicker" MinHeight="36" SelectedIndex="0" FontSize="14"
+                              Style="{StaticResource CustomComboBoxStyle}"
+                              AutomationProperties.LabeledBy="{Binding ElementName=CategoryLabel}"
+                              AutomationProperties.Name="Категория автотестов">
+                        <ComboBoxItem>
+                            <TextBlock Text="Трансляция" Foreground="{DynamicResource ForegrounfBrushes}"/>
+                        </ComboBoxItem>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Автотесты" FontSize="24" FontWeight="SemiBold"
+                               FontFamily="{DynamicResource WinstonMedium}"/>
+                    <TextBlock Margin="0,3,0,0" Text="Проверка диагностики программ контроля без запуска аппаратуры."
+                               Foreground="{DynamicResource ForegrounfBrushes85}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <ContentControl Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="345" MinWidth="235" MaxWidth="720"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*" MinWidth="360"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource PanelCard}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Команды" Style="{StaticResource SectionHeading}"/>
+                        <TextBlock Grid.Row="1" Text="Archives/AutoTestsTranslation" Margin="0,4,0,12"
+                                   Foreground="{DynamicResource ForegrounfBrushes85}" TextWrapping="Wrap"/>
+                        <TreeView x:Name="CommandTree" Grid.Row="2" Background="Transparent" BorderThickness="0"
+                                  Foreground="{DynamicResource ModernDataGridTextPrimaryBrush}"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                                  VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                  ItemContainerStyle="{StaticResource ScenarioTreeItem}"
+                                  AutomationProperties.Name="Команды и сценарии трансляции"
+                                  SelectedItemChanged="CommandTree_SelectedItemChanged" TreeViewItem.Expanded="CommandTree_Expanded">
+                            <TreeView.Resources>
+                                <HierarchicalDataTemplate DataType="{x:Type local:TranslationCommandNode}" ItemsSource="{Binding Cases}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0" Text="{Binding State}"
+                                                   Foreground="{DynamicResource ModernDataGridTextSecondaryBrush}" FontSize="12"/>
+                                        <icons:ArchiveIcon DockPanel.Dock="Left" Size="14" Margin="0,0,8,0"
+                                                           Foreground="{DynamicResource ModernDataGridTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding Command}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource ForegrounfBrushes}"/>
+                                    </DockPanel>
+                                </HierarchicalDataTemplate>
+                                <DataTemplate DataType="{x:Type local:TranslationScenarioNode}">
+                                    <Grid ToolTip="{Binding Name}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <icons:FileDocumentIcon Grid.Column="0" Size="13" Margin="0,0,6,0"
+                                                                Foreground="{DynamicResource ModernDataGridTextSecondaryBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ForegrounfBrushes}"
+                                                   VerticalAlignment="Center"/>
+                                        <Border x:Name="StatusBadge" Grid.Column="2" Margin="6,0,0,0" Padding="6,2" CornerRadius="7"
+                                                BorderThickness="1" Background="{DynamicResource SettingCardBackground}"
+                                                BorderBrush="{DynamicResource SettingCardBorderBrush}" ToolTip="{Binding Status}"
+                                                VerticalAlignment="Center">
+                                            <TextBlock x:Name="StatusBadgeText" Text="{Binding Badge}" FontSize="11"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource ModernDataGridTextSecondaryBrush}"
+                                                       AutomationProperties.Name="{Binding Status}"/>
+                                        </Border>
+                                        <Button Grid.Column="3" Width="26" Height="26" MinWidth="0" Margin="4,0,0,0" Padding="3"
+                                                Style="{StaticResource Action}" Click="RunCase_Click"
+                                                IsEnabled="{Binding Tag, RelativeSource={RelativeSource AncestorType=TreeView}}"
+                                                ToolTip="Запустить этот сценарий"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Запустить: {0}'}">
+                                            <Path Width="9" Height="10" Data="M 0 0 L 7 5 L 0 10 Z" Stretch="Uniform"
+                                                  Fill="{DynamicResource ForegrounfBrushes85}"/>
+                                        </Button>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Status}" Value="Прошёл">
+                                            <Setter TargetName="StatusBadge" Property="Background" Value="{DynamicResource DeviceListAddButtonBackgroundBrush}"/>
+                                            <Setter TargetName="StatusBadge" Property="BorderBrush" Value="{DynamicResource DeviceListAddButtonBorderBrush}"/>
+                                            <Setter TargetName="StatusBadgeText" Property="Foreground" Value="{DynamicResource DeviceListAddButtonForegroundBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Status}" Value="Не прошёл">
+                                            <Setter TargetName="StatusBadge" Property="Background" Value="{DynamicResource DeviceListDeleteButtonBackgroundBrush}"/>
+                                            <Setter TargetName="StatusBadge" Property="BorderBrush" Value="{DynamicResource DeviceListDeleteButtonBorderBrush}"/>
+                                            <Setter TargetName="StatusBadgeText" Property="Foreground" Value="{DynamicResource DeviceListDeleteButtonForegroundBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Status}" Value="Ошибка прогона">
+                                            <Setter TargetName="StatusBadge" Property="Background" Value="{DynamicResource DeviceListDeleteButtonBackgroundBrush}"/>
+                                            <Setter TargetName="StatusBadge" Property="BorderBrush" Value="{DynamicResource DeviceListDeleteButtonBorderBrush}"/>
+                                            <Setter TargetName="StatusBadgeText" Property="Foreground" Value="{DynamicResource DeviceListDeleteButtonForegroundBrush}"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </TreeView.Resources>
+                        </TreeView>
+                        <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                            <Button x:Name="RunButton" Content="Запустить все" ToolTip="Выполнить все сценарии выбранной команды" Style="{StaticResource PrimaryAction}" Click="Run_Click"/>
+                            <Button x:Name="CancelButton" Content="Остановить прогон" MinWidth="160" Style="{StaticResource Action}"
+                                    Margin="0,6,0,0" Visibility="Collapsed" Click="Cancel_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                              Background="{DynamicResource SettingCardBorderBrush}"
+                              ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                              AutomationProperties.Name="Ширина панели сценариев"/>
+                <Border Grid.Column="2" Style="{StaticResource PanelCard}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="3*" MinHeight="90"/>
+                            <RowDefinition Height="12"/>
+                            <RowDefinition Height="5*" MinHeight="105"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel LastChildFill="True">
+                            <WrapPanel DockPanel.Dock="Right">
+                                <Button x:Name="RefreshButton" Style="{StaticResource Action}" Click="Refresh_Click"
+                                        Content="Обновить" Margin="0,0,6,3"/>
+                                <Button x:Name="ImportButton" Style="{StaticResource Action}" Click="Import_Click"
+                                        Content="Добавить файлы…" MinWidth="150" Margin="0,0,0,3"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="PackageTitle" Text="Выберите команду" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" Style="{StaticResource SectionHeading}"/>
+                        </DockPanel>
+                        <TextBlock Grid.Row="1" x:Name="StatusText" Margin="0,7,0,10" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Foreground="{DynamicResource ForegrounfBrushes85}"/>
+                        <DockPanel Grid.Row="2" Margin="0,0,0,8">
+                            <Button x:Name="RunSelectedButton" DockPanel.Dock="Right" Content="Запустить сценарий" MinWidth="156"
+                                    Style="{StaticResource Action}" Click="RunSelected_Click"/>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock Text="Исходник" Style="{StaticResource SectionHeading}"/>
+                                <TextBlock x:Name="ScenarioTitle" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource ModernDataGridTextSecondaryBrush}"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Grid.Row="3" CornerRadius="8" BorderThickness="1" Padding="9"
+                                BorderBrush="{DynamicResource SettingCardBorderBrush}"
+                                Background="{DynamicResource ModernDataGridBackgroundBrush}">
+                            <ContentControl x:Name="SourceHost" HorizontalContentAlignment="Stretch"
+                                            VerticalContentAlignment="Stretch"/>
+                        </Border>
+                        <GridSplitter Grid.Row="4" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                      Background="{DynamicResource SettingCardBorderBrush}"
+                                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                                      AutomationProperties.Name="Высота исходника и результатов"/>
+                        <Grid Grid.Row="5">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Сохранить как эталон" MinWidth="176"
+                                        Style="{StaticResource Action}" Click="Save_Click"/>
+                                <TextBlock Text="Ожидалось / получилось" VerticalAlignment="Center"
+                                           Style="{StaticResource SectionHeading}" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                            </DockPanel>
+                            <TextBlock Grid.Row="1" x:Name="ComparisonSummary" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource ForegrounfBrushes85}"
+                                       AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
+                            <Border Grid.Row="2" x:Name="ComparisonSurface" CornerRadius="8" BorderThickness="1" ClipToBounds="True"
+                                    PreviewMouseWheel="Comparison_PreviewMouseWheel"
+                                    BorderBrush="{DynamicResource SettingCardBorderBrush}"
+                                    Background="{DynamicResource ModernDataGridBackgroundBrush}">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" Background="{DynamicResource SettingCardBackground}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Ожидалось" Margin="12,7" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="Получилось" Margin="12,7" FontWeight="SemiBold"/>
+                                    </Grid>
+                                    <ItemsControl x:Name="Details" ScrollViewer.CanContentScroll="True"
+                                                  VirtualizingStackPanel.IsVirtualizing="True"
+                                                  VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                                  AutomationProperties.Name="Сравнение эталона и результата">
+                                        <ItemsControl.Template>
+                                            <ControlTemplate TargetType="ItemsControl">
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                              CanContentScroll="True">
+                                                    <ItemsPresenter/>
+                                                </ScrollViewer>
+                                            </ControlTemplate>
+                                        </ItemsControl.Template>
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid MinHeight="24">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border x:Name="ExpectedCell" Background="Transparent">
+                                                        <DockPanel Margin="6,3">
+                                                            <TextBlock x:Name="ExpectedMarker" DockPanel.Dock="Left" Width="18"
+                                                                       Text="{Binding ExpectedMarker}" FontWeight="Bold"/>
+                                                            <TextBox x:Name="ExpectedText" Style="{StaticResource ComparisonText}"
+                                                                     Text="{Binding Expected, Mode=OneWay}"/>
+                                                        </DockPanel>
+                                                    </Border>
+                                                    <Border x:Name="ActualCell" Grid.Column="1" Background="Transparent"
+                                                            BorderBrush="{DynamicResource SettingCardBorderBrush}" BorderThickness="1,0,0,0">
+                                                        <DockPanel Margin="6,3">
+                                                            <TextBlock x:Name="ActualMarker" DockPanel.Dock="Left" Width="18"
+                                                                       Text="{Binding ActualMarker}" FontWeight="Bold"/>
+                                                            <TextBox x:Name="ActualText" Style="{StaticResource ComparisonText}"
+                                                                     Text="{Binding Actual, Mode=OneWay}"/>
+                                                        </DockPanel>
+                                                    </Border>
+                                                </Grid>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Heading">
+                                                        <Setter TargetName="ExpectedCell" Property="Background" Value="{DynamicResource ModernDataGridRowHoverBrush}"/>
+                                                        <Setter TargetName="ActualCell" Property="Background" Value="{DynamicResource ModernDataGridRowHoverBrush}"/>
+                                                        <Setter TargetName="ExpectedText" Property="FontWeight" Value="SemiBold"/>
+                                                        <Setter TargetName="ActualText" Property="FontWeight" Value="SemiBold"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding ExpectedMarker}" Value="−">
+                                                        <Setter TargetName="ExpectedCell" Property="Background" Value="{DynamicResource DeviceListDeleteButtonBackgroundBrush}"/>
+                                                        <Setter TargetName="ExpectedMarker" Property="Foreground" Value="{DynamicResource DeviceListDeleteButtonForegroundBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding ActualMarker}" Value="+">
+                                                        <Setter TargetName="ActualCell" Property="Background" Value="{DynamicResource DeviceListAddButtonBackgroundBrush}"/>
+                                                        <Setter TargetName="ActualMarker" Property="Foreground" Value="{DynamicResource DeviceListAddButtonForegroundBrush}"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </ContentControl>
+    </Grid>
+</UserControl>
