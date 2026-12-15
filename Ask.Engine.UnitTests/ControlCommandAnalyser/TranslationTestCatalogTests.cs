@@ -8,6 +8,39 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
 
   [Theory]
+  [InlineData("4,12В,100мА,+А2,-В2")]
+  [InlineData("04,0.100А,12000мВ,-B2,+A2")]
+  public void ViNormalizesUnitsWithoutLosingPolarityOrFastKey(string block)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Подключение",
+      $"10 ОК TEST\n30 РМ Х1/1=1.2.1\n40 ВШ *4Ш:1*\n50 ВИ Б *{block}*\n90 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Операция", "Подключить"), new(1, "Ключ Б", "Да"),
+        new(1, "ПИНТ", "4"), new(1, "Шасси", "1"), new(1, "Устройство", "17"),
+        new(1, "Напряжение, В", "12"), new(1, "Ток, А", "0.1"), new(1, "Шина +", "A2"), new(1, "Шина −", "B2")],
+      ExpectationReason: "Единицы приводятся к В и А независимо от языка шин.");
+    TranslationTestCatalog.Save(_root, "ВИ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ВИ"));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ВИ").Status);
+    var changed = saved with { Source = saved.Source.Replace("ВИ Б", "ВИ") };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(changed, command: "ВИ").Status);
+  }
+
+  [Theory]
+  [InlineData(7, "0.35В,8мА", null)]
+  [InlineData(7, "0.4В,8мА", "Vi_InvalidVoltage")]
+  [InlineData(7, "0.35В,10мА", "Vi_InvalidCurrent")]
+  [InlineData(8, "1В,1А", "Vi_AmbiguousPowerSupply")]
+  [InlineData(9, "1В,1А", "Vi_PowerSupplyNotFound")]
+  public void ViUsesReferenceProfile(int pint, string values, string? error)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Профиль",
+      $"10 ОК TEST\n30 РМ Х1/1=1.2.1\n40 ВШ *4Ш:1*\n50 ВИ *{pint},{values}*\n90 КЦ\n",
+      error == null ? [] : [new(error, 4, false)]);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ВИ").Status);
+  }
+
+  [Theory]
   [InlineData("31 ВШ *2Ш:1*\n", false)]
   [InlineData("", true)]
   public void VshSnapshotDistinguishesAutomaticStructure(string body, bool automatic)

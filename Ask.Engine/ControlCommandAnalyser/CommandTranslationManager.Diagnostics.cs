@@ -1,6 +1,7 @@
 using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Shared.DTO.Executor;
+using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using Ask.Engine.ControlCommandAnalyser.Parser;
@@ -26,6 +27,20 @@ public partial class CommandTranslationManager
     new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser))
       .Append(new Parser.Rm.RmCommandParser(() => []))
       .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) }));
+
+  internal static CommandTranslationManager CreateViRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Vi.ViCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
+      .Append(new Parser.Vi.ViCommandParser(() =>
+      [
+        // §3.3.2 limits, a second profile with offset steps, and an ambiguous PINT.
+        new(4, 17, 1, 0.1m, 300m, 0.1m, 0.001m, 4.99m, 0.001m),
+        new(7, 21, 2, 0.15m, 12.15m, 0.2m, 0.003m, 1.003m, 0.005m, SupportedBusPairs.AB3),
+        new(8, 22, 1, 0.1m, 30m, 0.1m, 0.001m, 1m, 0.001m),
+        new(8, 23, 2, 0.1m, 30m, 0.1m, 0.001m, 1m, 0.001m)
+      ])));
 
   internal static CommandTranslationManager CreateSiRegressionAnalyzer() =>
     new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser))

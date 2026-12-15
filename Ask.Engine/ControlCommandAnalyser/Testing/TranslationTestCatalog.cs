@@ -59,7 +59,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -83,7 +83,8 @@ public static class TranslationTestCatalog
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
     foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = command.Equals("ВШ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 8
+    int version = command.Equals("ВИ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 9
+      : command.Equals("ВШ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 8
       : command.Equals("ЦУ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 7
       : cases.Any(item => item.ExpectedText != null || item.ExpectationReason != null) ? 6
       : cases.Any(item => item.ExpectedUp != null) ? 5
@@ -128,16 +129,17 @@ public static class TranslationTestCatalog
       bool isSp = string.Equals(command, "СП", StringComparison.OrdinalIgnoreCase);
       bool isCu = string.Equals(command, "ЦУ", StringComparison.OrdinalIgnoreCase);
       bool isVsh = string.Equals(command, "ВШ", StringComparison.OrdinalIgnoreCase);
-      bool captureText = isOk || isSp || isCu || isVsh;
+      bool isVi = string.Equals(command, "ВИ", StringComparison.OrdinalIgnoreCase);
+      bool captureText = isOk || isSp || isCu || isVsh || isVi;
       if (item.ExpectedText != null && !captureText)
-        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ или ВШ.");
+        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ или ВИ.");
       TranslationTextField[]? textFields = captureText ? [] : null;
       TranslationUpSnapshot[]? up = isUp ? [] : null;
       TranslationJumpSnapshot[]? bp = isBp ? [] : null;
       TranslationPiSnapshot[]? pi = isPi ? [] : null;
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
-      var analyzer = isVsh ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var analyzer = isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isVsh ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
       var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp && !captureText ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
@@ -147,6 +149,7 @@ public static class TranslationTestCatalog
         if (isUp) up = CaptureUp(models);
         if (isOk) textFields = models.OfType<Model.OkCommandModel>().SelectMany(CaptureOk).ToArray();
         if (isSp) textFields = models.OfType<Model.CpCommandModel>().SelectMany(CaptureSp).ToArray();
+        if (isVi) textFields = CaptureVi(models).ToArray();
         if (isVsh) textFields = CaptureVsh(models).ToArray();
         if (isCu) textFields = CaptureCu(models).ToArray();
         if (isPi) pi = models.OfType<Model.PiCommandModel>().Select(model =>
@@ -200,6 +203,31 @@ public static class TranslationTestCatalog
         ? Regex.Replace(model.SourceLines[j], @"^\s*\d+\s+СП(?=\s|$)\s*", "", RegexOptions.IgnoreCase)
         : model.SourceLines[j];
       if (!string.IsNullOrWhiteSpace(text)) yield return new(i, $"Строка схемы {++row}", text.TrimEnd());
+    }
+  }
+
+  private static IEnumerable<TranslationTextField> CaptureVi(IReadOnlyList<BaseCommandModel> models)
+  {
+    int index = 0;
+    foreach (var model in models.OfType<Model.ViCommandModel>())
+    {
+      index++;
+      yield return new(index, "Метка", model.CommandNumber);
+      yield return new(index, "Операция", model.Operation switch
+      {
+        Model.ViOperation.DisconnectAndRelease => "Освободить",
+        Model.ViOperation.ConfigureWithoutBuses => "Настроить",
+        Model.ViOperation.ConfigureAndConnect => "Подключить",
+        _ => "Не определена"
+      });
+      yield return new(index, "Ключ Б", model.AlgorithmKey.Contains("Б") ? "Да" : "Нет");
+      if (model.PowerSupplyNumber is int pint) yield return new(index, "ПИНТ", pint.ToString(CultureInfo.InvariantCulture));
+      if (model.PowerSupplyChassisNumber is int chassis) yield return new(index, "Шасси", chassis.ToString(CultureInfo.InvariantCulture));
+      if (model.PowerSupplyDeviceNumber is int device) yield return new(index, "Устройство", device.ToString(CultureInfo.InvariantCulture));
+      if (model.Voltage is decimal voltage) yield return new(index, "Напряжение, В", voltage.ToString("G29", CultureInfo.InvariantCulture));
+      if (model.Current is decimal current) yield return new(index, "Ток, А", current.ToString("G29", CultureInfo.InvariantCulture));
+      if (model.PositiveBus is { } positive) yield return new(index, "Шина +", positive.ToString());
+      if (model.NegativeBus is { } negative) yield return new(index, "Шина −", negative.ToString());
     }
   }
 
