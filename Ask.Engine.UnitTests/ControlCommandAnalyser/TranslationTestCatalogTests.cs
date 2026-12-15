@@ -8,6 +8,35 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
 
   [Fact]
+  public void CuTextSnapshotRoundTripsAndChecksConditionalQuestion()
+  {
+    const string source = "10 ОК CUTEST\n30 РМ X1/1=1.2.1\n40 ЦУ Д \"Статус\" {комментарий}\n  Готово?\n50 УП 90\n90 КЦ\n";
+    var item = new TranslationTestCase(Guid.NewGuid(), "Вопрос с УП", source,
+      [new("Gen_VshCommandAddedAutomatically", 2, true)],
+      ExpectedText: [new(1, "Метка", "40"), new(1, "Тип", "Вопрос с УП"),
+        new(1, "Документирование (Д)", "Да"), new(1, "Метка перехода при «Нет»", "90"),
+        new(1, "Строка сообщения 1", "\"Статус\""), new(1, "Строка сообщения 2", "  Готово")],
+      ExpectationReason: "Проверяется выбор режима вопроса, а не выполнение перехода.");
+    TranslationTestCatalog.Save(_root, "ЦУ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ЦУ"));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(item.ExpectationReason, saved.ExpectationReason);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ЦУ").Status);
+    var changed = saved with { Source = source.Replace("50 УП 90", "50 БП 90") };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(changed, command: "ЦУ").Status);
+  }
+
+  [Fact]
+  public void CuInformationDoesNotTreatLaterDocumentationMarkerAsAKey()
+  {
+    const string source = "10 ОК CUTEST\n30 РМ X1/1=1.2.1\n40 ЦУ Текст Д внутри\n90 КЦ";
+    var item = new TranslationTestCase(Guid.NewGuid(), "Д внутри текста", source,
+      ExpectedText: [new(1, "Метка", "40"), new(1, "Тип", "Сообщение"),
+        new(1, "Документирование (Д)", "Нет"), new(1, "Строка сообщения 1", "Текст Д внутри")]);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ЦУ").Status);
+  }
+
+  [Fact]
   public void OkTextFieldsAndReasonRoundTripAndDetectLostDocumentData()
   {
     const string source = "10 ОК OKTEST * Кабель\n ОПК=ДОК.01 * Изм 2\n КД=РД.01\n КД=РД.02 * №2\n ЗАКАЗ=095\n20 СП Схема\n30 РМ Х1/1=1.2.1\n90 КЦ\n";
