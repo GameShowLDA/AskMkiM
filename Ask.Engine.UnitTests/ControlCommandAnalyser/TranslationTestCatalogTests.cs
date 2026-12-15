@@ -8,6 +8,29 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
 
   [Theory]
+  [InlineData("КС", "0.2<кОм<0.22", "0.2<кОм<0.23")]
+  [InlineData("ПР", "R=3.3 кОм+-7%, 150мс", "R=3.3 кОм+-7%, 151мс")]
+  public void ResistanceArchiveDetectsValueChangesWithoutDiagnostics(string command, string body, string changed)
+  {
+    TranslationTextField[] bounds = command == "КС"
+      ? [new(1, "Нижняя граница, Ом", "200"), new(1, "Верхняя граница, Ом", "220")]
+      : [new(1, "Номинал, Ом", "3300"), new(1, "Сообщение от, Ом", "3069"), new(1, "Сообщение до, Ом", "3531"),
+        new(1, "Разобщение от, Ом", "3531"), new(1, "Разобщение до, Ом", "∞"), new(1, "Выдержка, с", "0.15")];
+    var item = new TranslationTestCase(Guid.NewGuid(), "Сопротивление",
+      $"10 ОК TEST\n30 РМ Ш3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 {command} {body} *Ш3/35,Ш3/53*Ш3/36,Ш3/37*\n90 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), .. bounds, new(1, "Схема", "Ш3/35,Ш3/53 | Ш3/36,Ш3/37")],
+      ExpectationReason: "Сравниваются числовые значения, а не исходное написание.");
+    TranslationTestCatalog.Save(_root, command, [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, command));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: command).Status);
+    var altered = saved with { Source = saved.Source.Replace(body, changed) };
+    var result = TranslationTestCatalog.Run(altered, command: command);
+    Assert.Empty(result.Diagnostics);
+    Assert.Equal(TranslationTestStatus.Mismatch, result.Status);
+  }
+
+  [Theory]
   [InlineData("1<нФ<2")]
   [InlineData("1000<пФ<2000")]
   [InlineData("0.001<мкФ<0.002")]

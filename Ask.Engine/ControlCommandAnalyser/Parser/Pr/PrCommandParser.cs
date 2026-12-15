@@ -27,6 +27,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pr
   /// </summary>
   internal class PrCommandParser : ICommandParser
   {
+    internal bool ReferenceMeter { get; init; }
+
     /// <summary>
     /// Проверяет, поддерживает ли данный парсер переданную мнемонику команды.
     /// </summary>
@@ -79,7 +81,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pr
       remainder = TextRemoveManager.RemoveCommandPrefix(remainder);
 
       var ctx = ParameterContext.Create(commandNumber, mnemonic, numberLine);
-      var meter = FastMeters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
+      var meter = ReferenceMeter ? null : FastMeters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
       remainder = PrParameterPipeline.Execute(model, remainder, ctx, meter);
       model.Scheme = SchemeManager.GetScheme(model, rmCommandModel, numberLine, ref remainder);
       UnparsedParametersManager.HandleUnparsedParameters(model, numberLine, remainder);
