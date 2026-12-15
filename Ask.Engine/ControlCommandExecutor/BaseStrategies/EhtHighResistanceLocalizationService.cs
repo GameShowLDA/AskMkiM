@@ -52,7 +52,7 @@ internal static class EhtHighResistanceLocalizationService
       context.HigherLimit);
 
     await MeasurementMessages.PublishBuiltMessageAsync(CheckType.ControlProgram, error, context.MessageService);
-    result.Errors.Add(error);
+    result.AddError(error);
     context.CommandManager.AddErrorMethod(
       context.CommandModel.PointErrors.DisconnectChainError(
         $"{context.CommandModel.CommandNumber} {context.CommandModel.Mnemonic}",

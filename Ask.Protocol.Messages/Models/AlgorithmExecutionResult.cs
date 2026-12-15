@@ -7,6 +7,8 @@ namespace Ask.Protocol.Messages.Models;
 /// </summary>
 public sealed class AlgorithmExecutionResult
 {
+  private readonly List<(ShowMessageModel Message, bool IsError)> _orderedMessages = new();
+
   /// <summary>
   /// Создаёт пустой результат выполнения алгоритма.
   /// </summary>
@@ -39,6 +41,8 @@ public sealed class AlgorithmExecutionResult
 
     Errors = errors;
     Info = info;
+    _orderedMessages.AddRange(errors.Select(message => (message, true)));
+    _orderedMessages.AddRange(info.Select(message => (message, false)));
   }
 
   /// <summary>
@@ -52,8 +56,44 @@ public sealed class AlgorithmExecutionResult
       return;
     }
 
-    Errors.AddRange(other.Errors);
-    Info.AddRange(other.Info);
+    foreach (var (message, isError) in other.GetOrderedMessages())
+    {
+      if (isError) AddError(message);
+      else AddInformation(message);
+    }
+  }
+
+  public void AddError(ShowMessageModel message)
+  {
+    Errors.Add(message);
+    _orderedMessages.Add((message, true));
+  }
+
+  public void AddInformation(ShowMessageModel message)
+  {
+    Info.Add(message);
+    _orderedMessages.Add((message, false));
+  }
+
+  internal (ShowMessageModel Message, bool IsError)[] GetOrderedMessages()
+  {
+    var legacy = Errors.Select(message => (Message: message, IsError: true))
+      .Concat(Info.Select(message => (Message: message, IsError: false))).ToArray();
+    var remaining = legacy.GroupBy(entry => entry).ToDictionary(group => group.Key, group => group.Count());
+    var ordered = new List<(ShowMessageModel, bool)>(legacy.Length);
+    foreach (var entry in _orderedMessages)
+    {
+      if (!remaining.TryGetValue(entry, out int count) || count == 0) continue;
+      remaining[entry] = count - 1;
+      ordered.Add(entry);
+    }
+    foreach (var entry in legacy)
+    {
+      if (remaining[entry] <= 0) continue;
+      remaining[entry]--;
+      ordered.Add(entry);
+    }
+    return ordered.ToArray();
   }
 
   /// <summary>

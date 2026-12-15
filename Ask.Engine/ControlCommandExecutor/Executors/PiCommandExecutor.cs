@@ -190,13 +190,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       }
 
       var commandName = $"{command.CommandNumber} {command.Mnemonic}";
-      if (!protocolModel.Info.TryGetValue(commandName, out var messages))
-      {
-        messages = new List<ShowMessageModel>();
-        protocolModel.Info[commandName] = messages;
-      }
-
-      messages.Add(MeasurementMessages.BuildInsulationStrengthCommandSummary(
+      protocolModel.AddInformation(commandName, MeasurementMessages.BuildInsulationStrengthCommandSummary(
         selectedVoltage is double voltage ? $"{voltage}В" : command.VoltageSource,
         command.TimeSource));
     }

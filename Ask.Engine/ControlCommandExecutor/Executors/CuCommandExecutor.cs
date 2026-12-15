@@ -58,13 +58,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       }
 
       var commandName = $"{command.CommandNumber} {command.Mnemonic}";
-      if (!protocolModel.Info.TryGetValue(commandName, out var messages))
-      {
-        messages = new List<ShowMessageModel>();
-        protocolModel.Info[commandName] = messages;
-      }
-
-      messages.Add(CommandMessages.BuildControlInstructionDocumentMessage(command.MessageText));
+      protocolModel.AddInformation(commandName, CommandMessages.BuildControlInstructionDocumentMessage(command.MessageText));
     }
 
     private static MessageBoxResult ShowInformation(string message)

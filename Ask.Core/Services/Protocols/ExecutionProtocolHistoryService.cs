@@ -170,13 +170,7 @@ public static class ExecutionProtocolHistoryService
           inspectionExtension = checkType == CheckType.ControlProgram
             ? ProtocolFileExtensions.Report
             : ProtocolFileExtensions.Result;
-          var buildInfo = ApplicationBuildInfo.Current;
-          var lines = new[]
-          {
-            $"Версия ПО: {buildInfo.BuildIdentifier}",
-            $"Ревизия ПО: {buildInfo.GitCommit}{(buildInfo.IsDirty ? " (изменённая рабочая копия)" : string.Empty)}",
-            string.Empty
-          }.Concat(inspectionText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None));
+          var lines = FormatInspectionReportForStorage(inspectionText);
           var inspectionEntry = archive.CreateEntry($"{baseName}{inspectionExtension}", CompressionLevel.SmallestSize);
           await using var entryStream = inspectionEntry.Open();
           await using var writer = new StreamWriter(entryStream, Utf8NoBom);
@@ -212,6 +206,14 @@ public static class ExecutionProtocolHistoryService
     {
       if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
     }
+  }
+
+  internal static IEnumerable<string> FormatInspectionReportForStorage(string text)
+  {
+    yield return $"Версия ПО: {ApplicationBuildInfo.Current.Version}";
+    yield return string.Empty;
+    foreach (string line in text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+      yield return line;
   }
 
   private static void WriteEntry(ZipArchive archive, string entryName, string content)
@@ -256,14 +258,7 @@ public static class ExecutionProtocolHistoryService
     CheckType checkType,
     string? executionProtocolPath = null)
   {
-    var buildInfo = ApplicationBuildInfo.Current;
-    var lines = new[]
-      {
-        $"Версия ПО: {buildInfo.BuildIdentifier}",
-        $"Ревизия ПО: {buildInfo.GitCommit}{(buildInfo.IsDirty ? " (изменённая рабочая копия)" : string.Empty)}",
-        string.Empty
-      }
-      .Concat(protocolText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None));
+    var lines = FormatInspectionReportForStorage(protocolText);
 
     string extension = checkType == CheckType.ControlProgram
       ? ProtocolFileExtensions.Report

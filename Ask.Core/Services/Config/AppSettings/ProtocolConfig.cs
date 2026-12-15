@@ -60,12 +60,15 @@ namespace Ask.Core.Services.Config.AppSettings
     /// </summary>
     /// <param name="enable">true для отображения, false для скрытия.</param>
     public static void SetGenerateProtocol(bool enable) => ProtocolModel.GenerateProtocol = true;
-    public static void SetCleanTextProtocol(string text) => ProtocolModel.CleanTextProtocol = text;
+    public static void SetCleanTextProtocol(string text) =>
+      ProtocolModel.CleanTextProtocol = RestoreDeletedDefaultTemplate(text);
     public static void SetCleanTextErrorProtocol(string text) => ProtocolModel.CleanTextErrorsProtocol = text;
     public static void SetErrorTextProtocol(string text) => ProtocolModel.ErrorTextProtocol = text;
     public static void SetProtocolModel(SettingsProtocolDto protocolModel, bool notify = false)
     {
       ArgumentNullException.ThrowIfNull(protocolModel);
+
+      protocolModel.CleanTextProtocol = RestoreDeletedDefaultTemplate(protocolModel.CleanTextProtocol);
 
       var stepMessagesChanged = ProtocolModel.ShowTestStepMessagesInProtocol != protocolModel.ShowTestStepMessagesInProtocol;
       ProtocolModel = protocolModel;
@@ -173,6 +176,7 @@ namespace Ask.Core.Services.Config.AppSettings
 
     public static async Task SaveProtocolModel(SettingsProtocolDto protocolModel)
     {
+      protocolModel.CleanTextProtocol = RestoreDeletedDefaultTemplate(protocolModel.CleanTextProtocol);
       var role = RoleAuthorizationConfig.CurrentRole;
       protocolModel.AutoSaveProtocol = true;
       protocolModel.GenerateProtocol = true;
@@ -219,6 +223,15 @@ namespace Ask.Core.Services.Config.AppSettings
         await handler(protocolModel);
       }
     }
+
+    // The old template editor protected the three mandatory lines, but not their
+    // delimiters. Deleting all text could leave exactly this concatenated header.
+    private const string DeletedDefaultTemplate = "Протокол($РЕЖИМ) от $ДАТА"
+      + "проверки электромонтажа изделия $ОБОЗНАЧЕНИЕ Зав.N $НОМЕР"
+      + "Программа проверки: $ПРОГРАММА";
+
+    internal static string RestoreDeletedDefaultTemplate(string template) =>
+      string.Equals(template, DeletedDefaultTemplate, StringComparison.Ordinal) ? GetBaseTextProtocol() : template;
 
     public static string GetBaseTextProtocol() =>
 @"Протокол($РЕЖИМ) от $ДАТА

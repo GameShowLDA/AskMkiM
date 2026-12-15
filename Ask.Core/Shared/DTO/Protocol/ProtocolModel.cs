@@ -84,6 +84,64 @@ namespace Ask.Core.Shared.DTO.Protocol
     /// </summary>
     public Dictionary<string, List<ShowMessageModel>> Info { get; set; } = new();
 
+    private readonly object _reportGate = new();
+    private readonly List<ReportEntry> _reportJournal = new();
+
+    /// <summary>Записывает ошибку в итоговый протокол в порядке её поступления.</summary>
+    public void AddError(string command, ShowMessageModel message) =>
+      AppendReportEntry(command, message, ProtocolMessageKind.Error, Errors);
+
+    /// <summary>Записывает документацию в итоговый протокол в порядке её поступления.</summary>
+    public void AddInformation(string command, ShowMessageModel message) =>
+      AppendReportEntry(command, message, ProtocolMessageKind.Information, Info);
+
+    private void AppendReportEntry(string command, ShowMessageModel message, ProtocolMessageKind kind,
+      Dictionary<string, List<ShowMessageModel>> index)
+    {
+      lock (_reportGate)
+      {
+        var snapshot = CaptureReportEntry(command, message, kind);
+        if (!index.TryGetValue(command, out var entries))
+          index.Add(command, entries = new List<ShowMessageModel>());
+        entries.Add(message);
+        _reportJournal.Add(snapshot);
+      }
+    }
+
+    private sealed record ReportEntry(string Command, ProtocolMessageKind Kind, ShowMessageModel Source, string Text, string Signature);
+
+    private static ReportEntry CaptureReportEntry(string command, ShowMessageModel source, ProtocolMessageKind kind) =>
+      new(command, kind, source, BuildProtocolMessage(source), BuildMessageSignature(source));
+
+    private ReportEntry[] GetOrderedReportEntries()
+    {
+      lock (_reportGate)
+      {
+        // Older callers can still populate the dictionaries directly. Such entries
+        // lack timestamps/order and are appended in their historical grouped order.
+        var legacy = Messages.SelectMany(group => group.Value.Select(entry =>
+          (Command: group.Key, entry.Kind, Source: entry.Message))).ToArray();
+        var remaining = legacy.GroupBy(entry => entry).ToDictionary(group => group.Key, group => group.Count());
+        var ordered = new List<ReportEntry>(legacy.Length);
+        foreach (var entry in _reportJournal)
+        {
+          var key = (entry.Command, entry.Kind, entry.Source);
+          if (remaining.TryGetValue(key, out int count) && count > 0)
+          {
+            remaining[key] = count - 1;
+            ordered.Add(entry);
+          }
+        }
+        foreach (var entry in legacy)
+        {
+          if (remaining[entry] <= 0) continue;
+          remaining[entry]--;
+          ordered.Add(CaptureReportEntry(entry.Command, entry.Source, entry.Kind));
+        }
+        return ordered.ToArray();
+      }
+    }
+
     /// <summary>
     /// Единый список сообщений программы контроля по командам.
     /// </summary>
@@ -149,7 +207,7 @@ namespace Ask.Core.Shared.DTO.Protocol
 
     static public void SetTemplate(string templatePath)
     {
-      Template = templatePath;
+      Template = Ask.Core.Services.Config.AppSettings.ProtocolConfig.RestoreDeletedDefaultTemplate(templatePath);
     }
 
     static public void SetErrorsTemplate(string templatePath)
@@ -235,43 +293,29 @@ namespace Ask.Core.Shared.DTO.Protocol
 
     private static string BuildMessagesBlock(ProtocolModel protocolModel)
     {
-      if (protocolModel.TotalMessageCount == 0)
+      var entries = protocolModel.GetOrderedReportEntries();
+      if (entries.Length == 0)
         return string.Empty;
 
+      // Preserve the existing suppression of a DOC with the same normalized
+      // content and command as an ERR, without moving surviving entries.
+      var errors = entries.Where(entry => entry.Kind == ProtocolMessageKind.Error)
+        .Select(entry => (entry.Command, entry.Signature)).ToHashSet();
       var sb = new StringBuilder();
-
       sb.AppendLine().AppendLine().AppendLine();
 
       int sequenceIndex = 1;
       ProtocolMessageKind? previousKind = null;
-
-      foreach (var (command, entries) in protocolModel.Messages)
+      foreach (var entry in entries)
       {
-        var errorSignatures = entries
-          .Where(item => item.Kind == ProtocolMessageKind.Error)
-          .Select(item => BuildMessageSignature(item.Message))
-          .ToHashSet(StringComparer.Ordinal);
+        if (entry.Kind == ProtocolMessageKind.Information && errors.Contains((entry.Command, entry.Signature)))
+          continue;
+        if (previousKind.HasValue && previousKind.Value != entry.Kind)
+          sb.AppendLine();
 
-        foreach (var (message, kind) in entries)
-        {
-          if (kind == ProtocolMessageKind.Information &&
-              errorSignatures.Contains(BuildMessageSignature(message)))
-          {
-            continue;
-          }
-          if (previousKind.HasValue && previousKind.Value != kind)
-          {
-            sb.AppendLine();
-          }
-          var messageText = BuildProtocolMessage(message);
-
-          var prefix = kind == ProtocolMessageKind.Error
-            ? $"ERR{sequenceIndex++}"
-            : $"DOC";
-
-          sb.AppendLine($"{prefix} {command}: {messageText}");
-          previousKind = kind;
-        }
+        var prefix = entry.Kind == ProtocolMessageKind.Error ? $"ERR{sequenceIndex++}" : "DOC";
+        sb.AppendLine($"{prefix} {entry.Command}: {entry.Text}");
+        previousKind = entry.Kind;
       }
 
       return sb.ToString();

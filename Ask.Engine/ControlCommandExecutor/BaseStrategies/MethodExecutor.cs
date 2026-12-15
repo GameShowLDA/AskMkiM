@@ -64,7 +64,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
             methodExecutionContext.MessageService,
             dischargeNumber,
             stepStr);
-          executionResult.Errors.Add(MeasurementMessages.BuildFullNodeFallbackResult(
+          executionResult.AddError(MeasurementMessages.BuildFullNodeFallbackResult(
             methodExecutionContext.TypeCommand,
             new Ask.Core.Shared.DTO.Devices.Measurements.MeasurementRange(
               result.Value,
