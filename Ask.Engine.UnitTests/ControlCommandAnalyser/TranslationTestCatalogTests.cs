@@ -8,6 +8,35 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
 
   [Theory]
+  [InlineData("1<нФ<2")]
+  [InlineData("1000<пФ<2000")]
+  [InlineData("0.001<мкФ<0.002")]
+  public void IeNormalizesLimitsAndPreservesCommonPoint(string range)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Ёмкость",
+      $"10 ОК TEST\n30 РМ Х3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 ИЕ Д {range} *Х3/35,Х3/53*\n90 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", "Д"), new(1, "Единица", "нФ"),
+        new(1, "Нижняя граница (< C)", "1"), new(1, "Верхняя граница (C <)", "2"),
+        new(1, "Схема", "Х3/35,Х3/53")],
+      ExpectationReason: "Преобразование в нФ не должно менять порядок точек.");
+    TranslationTestCatalog.Save(_root, "ИЕ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ИЕ"));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ИЕ").Status);
+    var changed = saved with { Source = saved.Source.Replace("Х3/35,Х3/53", "Х3/53,Х3/35") };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(changed, command: "ИЕ").Status);
+  }
+
+  [Fact]
+  public void IeRejectsReversedBoundsWithReferenceMeter()
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Обратные границы",
+      "10 ОК TEST\n30 РМ Х3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 ИЕ 2<нФ<1 *Х3/35,Х3/53*\n90 КЦ\n",
+      [new("Ie_CapacityLimitsConflict", 4, false)]);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ИЕ").Status);
+  }
+
+  [Theory]
   [InlineData("4,12В,100мА,+А2,-В2")]
   [InlineData("04,0.100А,12000мВ,-B2,+A2")]
   public void ViNormalizesUnitsWithoutLosingPolarityOrFastKey(string block)

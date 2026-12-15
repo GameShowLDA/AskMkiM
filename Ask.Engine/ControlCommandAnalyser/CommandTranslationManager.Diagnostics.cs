@@ -42,6 +42,13 @@ public partial class CommandTranslationManager
         new(8, 23, 2, 0.1m, 30m, 0.1m, 0.001m, 1m, 0.001m)
       ])));
 
+  internal static CommandTranslationManager CreateIeRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Ie.IeCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
+      .Append(new Parser.Ie.IeCommandParser(referenceMeter: true)));
+
   internal static CommandTranslationManager CreateSiRegressionAnalyzer() =>
     new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser))
       .Append(new Parser.Rm.RmCommandParser(() => []))
