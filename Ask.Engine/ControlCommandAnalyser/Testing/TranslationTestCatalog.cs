@@ -1,5 +1,6 @@
 using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Extensions;
+using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using System.Globalization;
 using Ask.Core.Shared.DTO.Executor;
@@ -59,7 +60,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -83,7 +84,8 @@ public static class TranslationTestCatalog
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
     foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = command.Equals("КЦ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 12
+    int version = command.Equals("НЭ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 13
+      : command.Equals("КЦ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 12
       : (command.Equals("КС", StringComparison.OrdinalIgnoreCase) || command.Equals("ПР", StringComparison.OrdinalIgnoreCase))
       && cases.Any(item => item.ExpectedText != null) ? 11
       : command.Equals("ИЕ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 10
@@ -138,16 +140,17 @@ public static class TranslationTestCatalog
       bool isKs = string.Equals(command, "КС", StringComparison.OrdinalIgnoreCase);
       bool isPr = string.Equals(command, "ПР", StringComparison.OrdinalIgnoreCase);
       bool isKsc = string.Equals(command, "КЦ", StringComparison.OrdinalIgnoreCase);
-      bool captureText = isKsc || isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
+      bool isNe = string.Equals(command, "НЭ", StringComparison.OrdinalIgnoreCase);
+      bool captureText = isNe || isKsc || isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
       if (item.ExpectedText != null && !captureText)
-        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС, ПР или КЦ.");
+        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС, ПР, КЦ или НЭ.");
       TranslationTextField[]? textFields = captureText ? [] : null;
       TranslationUpSnapshot[]? up = isUp ? [] : null;
       TranslationJumpSnapshot[]? bp = isBp ? [] : null;
       TranslationPiSnapshot[]? pi = isPi ? [] : null;
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
-      var analyzer = isKs || isPr ? CommandTranslationManager.CreateResistanceRegressionAnalyzer() : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isVsh || isKsc ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var analyzer = isKs || isPr ? CommandTranslationManager.CreateResistanceRegressionAnalyzer() : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isVsh || isKsc || isNe ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
       var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp && !captureText ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
@@ -155,6 +158,7 @@ public static class TranslationTestCatalog
         if (isSi) si = models.OfType<Model.SiCommandModel>().Select(CaptureSi).ToArray();
         if (isBp) bp = CaptureBp(models);
         if (isUp) up = CaptureUp(models);
+        if (isNe) textFields = CaptureNe(models).ToArray();
         if (isKsc) textFields = CaptureKsc(models).ToArray();
         if (isOk) textFields = models.OfType<Model.OkCommandModel>().SelectMany(CaptureOk).ToArray();
         if (isSp) textFields = models.OfType<Model.CpCommandModel>().SelectMany(CaptureSp).ToArray();
@@ -275,6 +279,40 @@ public static class TranslationTestCatalog
         if (pr.Amperage is double current) yield return new(index, "Ток, А", Number(current));
         if (pr.Scheme != null) yield return new(index, "Схема", CaptureScheme(pr.Scheme));
       }
+    }
+  }
+
+  private static IEnumerable<TranslationTextField> CaptureNe(IReadOnlyList<BaseCommandModel> models)
+  {
+    int index = 0;
+    foreach (var model in models.OfType<Model.NeCommandModel>())
+    {
+      index++;
+      yield return new(index, "Метка", model.CommandNumber);
+      yield return new(index, "Ключи", CaptureKeys(model.AlgorithmKey));
+      if (model.LowerLimitVoltage is double low)
+        yield return new(index, "Нижняя граница, В", low.ToString("G15", CultureInfo.InvariantCulture));
+      if (model.HigherLimitVoltage is double high)
+        yield return new(index, "Верхняя граница, В", high.ToString("G15", CultureInfo.InvariantCulture));
+      if (model.Voltage is double voltage)
+        yield return new(index, "Рабочее напряжение, В", voltage.ToString("G15", CultureInfo.InvariantCulture));
+      if (model.Amperage is double current)
+        yield return new(index, "Ток, А", current.ToString("G15", CultureInfo.InvariantCulture));
+      if (model.Scheme == null) continue;
+      yield return new(index, "Схема", CaptureScheme(model.Scheme));
+
+      // Unsigned chains have no entry. Match by chain identity, not by position.
+      var signs = new Dictionary<ChainModel, string>(ReferenceEqualityComparer.Instance);
+      foreach (var (chain, direction) in model.ElementEnablingType)
+        signs[chain] = direction switch
+        {
+          ElementEnabling.Type.Direct => "+",
+          ElementEnabling.Type.Reverse => "-",
+          _ => direction.ToString()
+        };
+      int number = 0;
+      foreach (var chain in model.Scheme.GroupModels.SelectMany(group => group.ChainModels))
+        yield return new(index, $"Знак цепи {++number}", signs.GetValueOrDefault(chain, "Нет"));
     }
   }
 

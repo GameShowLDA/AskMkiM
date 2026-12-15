@@ -7,6 +7,28 @@ public sealed class TranslationTestCatalogTests : IDisposable
   private readonly string _root = Directory.CreateTempSubdirectory("ask-apktt-").FullName;
 
 
+  [Theory]
+  [InlineData("0.5<В<0.7, 5В")]
+  [InlineData("500<мВ<700, 5000мВ")]
+  public void NeKeepsUnsignedChainBetweenOppositeDirections(string parameters)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Смешанное включение",
+      $"10 ОК TEST\n30 РМ Х1/1-6=1.2.1-6\n40 ВШ *2Ш:1*\n50 НЭ {parameters} *+Х1/1,Х1/2*Х1/3,Х1/4*-Х1/5,Х1/6*\n90 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""),
+        new(1, "Нижняя граница, В", "0.5"), new(1, "Верхняя граница, В", "0.7"),
+        new(1, "Рабочее напряжение, В", "5"), new(1, "Схема", "Х1/1,Х1/2 | Х1/3,Х1/4 | Х1/5,Х1/6"),
+        new(1, "Знак цепи 1", "+"), new(1, "Знак цепи 2", "Нет"), new(1, "Знак цепи 3", "-")],
+      ExpectationReason: "Знак последней цепи не должен перейти на соседнюю.");
+    TranslationTestCatalog.Save(_root, "НЭ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "НЭ"));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "НЭ").Status);
+    var changed = saved with { Source = saved.Source.Replace("*-Х1/5", "*+Х1/5") };
+    var result = TranslationTestCatalog.Run(changed, command: "НЭ");
+    Assert.Empty(result.Diagnostics);
+    Assert.Equal(TranslationTestStatus.Mismatch, result.Status);
+  }
+
   [Fact]
   public void EndCommandRoundTripsSourcePlacementAndLinkedObject()
   {
