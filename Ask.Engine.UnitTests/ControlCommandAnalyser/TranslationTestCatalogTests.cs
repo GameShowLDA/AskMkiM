@@ -8,6 +8,25 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
 
   [Theory]
+  [InlineData("ОС", "360 ОС", "361 ОС")]
+  [InlineData("СК", "350 СК *А1,В2*", "350 СК *В2,А1*")]
+  public void ResetArchiveDetectsChangesWithoutDiagnostics(string mnemonic, string command, string altered)
+  {
+    var source = $"10 ОК TEST\n30 РМ Х1/1=1.2.1\n40 ВШ *4Ш:1*\n{command}\n900 КЦ\n";
+    TranslationTextField[] fields = mnemonic == "ОС"
+      ? [new(1, "Метка", "360"), new(1, "Строка", "4")]
+      : [new(1, "Метка", "350"), new(1, "Строка", "4"), new(1, "Ключи", ""), new(1, "Шины", "A1,B2")];
+    var item = new TranslationTestCase(Guid.NewGuid(), mnemonic, source, [], ExpectedText: fields);
+    TranslationTestCatalog.Save(_root, mnemonic, [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, mnemonic));
+    Assert.Equal(fields, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: mnemonic).Status);
+    var result = TranslationTestCatalog.Run(saved with { Source = source.Replace(command, altered) }, command: mnemonic);
+    Assert.Empty(result.Diagnostics);
+    Assert.Equal(TranslationTestStatus.Mismatch, result.Status);
+  }
+
+  [Theory]
   [InlineData("0.5<В<0.7, 5В")]
   [InlineData("500<мВ<700, 5000мВ")]
   public void NeKeepsUnsignedChainBetweenOppositeDirections(string parameters)

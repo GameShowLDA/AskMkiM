@@ -60,7 +60,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -84,7 +84,9 @@ public static class TranslationTestCatalog
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
     foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = command.Equals("НЭ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 13
+    int version = (command.Equals("ОС", StringComparison.OrdinalIgnoreCase) || command.Equals("СК", StringComparison.OrdinalIgnoreCase))
+      && cases.Any(item => item.ExpectedText != null) ? 14
+      : command.Equals("НЭ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 13
       : command.Equals("КЦ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 12
       : (command.Equals("КС", StringComparison.OrdinalIgnoreCase) || command.Equals("ПР", StringComparison.OrdinalIgnoreCase))
       && cases.Any(item => item.ExpectedText != null) ? 11
@@ -141,16 +143,18 @@ public static class TranslationTestCatalog
       bool isPr = string.Equals(command, "ПР", StringComparison.OrdinalIgnoreCase);
       bool isKsc = string.Equals(command, "КЦ", StringComparison.OrdinalIgnoreCase);
       bool isNe = string.Equals(command, "НЭ", StringComparison.OrdinalIgnoreCase);
-      bool captureText = isNe || isKsc || isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
+      bool isOc = string.Equals(command, "ОС", StringComparison.OrdinalIgnoreCase);
+      bool isCk = string.Equals(command, "СК", StringComparison.OrdinalIgnoreCase);
+      bool captureText = isOc || isCk || isNe || isKsc || isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
       if (item.ExpectedText != null && !captureText)
-        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС, ПР, КЦ или НЭ.");
+        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС, ПР, КЦ, НЭ, ОС или СК.");
       TranslationTextField[]? textFields = captureText ? [] : null;
       TranslationUpSnapshot[]? up = isUp ? [] : null;
       TranslationJumpSnapshot[]? bp = isBp ? [] : null;
       TranslationPiSnapshot[]? pi = isPi ? [] : null;
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
-      var analyzer = isKs || isPr ? CommandTranslationManager.CreateResistanceRegressionAnalyzer() : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isVsh || isKsc || isNe ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var analyzer = isKs || isPr ? CommandTranslationManager.CreateResistanceRegressionAnalyzer() : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isVsh || isKsc || isNe || isOc || isCk ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
       var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp && !captureText ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
@@ -158,6 +162,7 @@ public static class TranslationTestCatalog
         if (isSi) si = models.OfType<Model.SiCommandModel>().Select(CaptureSi).ToArray();
         if (isBp) bp = CaptureBp(models);
         if (isUp) up = CaptureUp(models);
+        if (isOc || isCk) textFields = CaptureReset(models, isCk).ToArray();
         if (isNe) textFields = CaptureNe(models).ToArray();
         if (isKsc) textFields = CaptureKsc(models).ToArray();
         if (isOk) textFields = models.OfType<Model.OkCommandModel>().SelectMany(CaptureOk).ToArray();
@@ -278,6 +283,23 @@ public static class TranslationTestCatalog
         }
         if (pr.Amperage is double current) yield return new(index, "Ток, А", Number(current));
         if (pr.Scheme != null) yield return new(index, "Схема", CaptureScheme(pr.Scheme));
+      }
+    }
+  }
+
+  private static IEnumerable<TranslationTextField> CaptureReset(IReadOnlyList<BaseCommandModel> models, bool commutator)
+  {
+    int index = 0;
+    foreach (var model in models)
+    {
+      if (commutator ? model is not Model.CkCommandModel : model is not Model.OcCommandModel) continue;
+      index++;
+      yield return new(index, "Метка", model.CommandNumber);
+      yield return new(index, "Строка", model.StartLineNumber.ToString(CultureInfo.InvariantCulture));
+      if (model is Model.CkCommandModel ck)
+      {
+        yield return new(index, "Ключи", CaptureKeys(ck.AlgorithmKey));
+        yield return new(index, "Шины", string.Join(",", ck.BusList));
       }
     }
   }
