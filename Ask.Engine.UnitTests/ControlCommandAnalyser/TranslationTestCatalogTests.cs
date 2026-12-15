@@ -7,6 +7,25 @@ public sealed class TranslationTestCatalogTests : IDisposable
   private readonly string _root = Directory.CreateTempSubdirectory("ask-apktt-").FullName;
 
 
+  [Theory]
+  [InlineData("31 ВШ *2Ш:1*\n", false)]
+  [InlineData("", true)]
+  public void VshSnapshotDistinguishesAutomaticStructure(string body, bool automatic)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Источник ВШ",
+      $"10 ОК TEST\n30 РМ Х1/1=1.2.1\n{body}90 КЦ\n",
+      automatic ? [new("Gen_VshCommandAddedAutomatically", 2, true)] : [],
+      ExpectedText: [new(1, "Метка", "31"), new(1, "Источник", automatic ? "Автоматически" : "Программа"),
+        new(1, "2Ш", automatic ? "Без разрешения оборудования" : "1")],
+      ExpectationReason: "Одинаковая метка не означает одинаковое происхождение.");
+    TranslationTestCatalog.Save(_root, "ВШ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ВШ"));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ВШ").Status);
+    var wrong = saved with { ExpectedText = [.. item.ExpectedText!.Take(2), new(1, "2Ш", "2")] };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(wrong, command: "ВШ").Status);
+  }
+
   [Fact]
   public void CuTextSnapshotRoundTripsAndChecksConditionalQuestion()
   {

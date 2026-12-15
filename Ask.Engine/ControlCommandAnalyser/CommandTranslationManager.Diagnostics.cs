@@ -22,6 +22,11 @@ public partial class CommandTranslationManager
     new(GetAllParsers().Where(parser => parser is not Parser.Rm.RmCommandParser)
       .Append(new Parser.Rm.RmCommandParser(() => [])));
 
+  internal static CommandTranslationManager CreateVshRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) }));
+
   internal static CommandTranslationManager CreateSiRegressionAnalyzer() =>
     new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser))
       .Append(new Parser.Rm.RmCommandParser(() => []))

@@ -59,7 +59,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -83,7 +83,8 @@ public static class TranslationTestCatalog
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
     foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = command.Equals("ЦУ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 7
+    int version = command.Equals("ВШ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 8
+      : command.Equals("ЦУ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 7
       : cases.Any(item => item.ExpectedText != null || item.ExpectationReason != null) ? 6
       : cases.Any(item => item.ExpectedUp != null) ? 5
       : cases.Any(item => item.ExpectedBp != null) ? 4
@@ -126,16 +127,17 @@ public static class TranslationTestCatalog
       bool isOk = string.Equals(command, "ОК", StringComparison.OrdinalIgnoreCase);
       bool isSp = string.Equals(command, "СП", StringComparison.OrdinalIgnoreCase);
       bool isCu = string.Equals(command, "ЦУ", StringComparison.OrdinalIgnoreCase);
-      bool captureText = isOk || isSp || isCu;
+      bool isVsh = string.Equals(command, "ВШ", StringComparison.OrdinalIgnoreCase);
+      bool captureText = isOk || isSp || isCu || isVsh;
       if (item.ExpectedText != null && !captureText)
-        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП или ЦУ.");
+        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ или ВШ.");
       TranslationTextField[]? textFields = captureText ? [] : null;
       TranslationUpSnapshot[]? up = isUp ? [] : null;
       TranslationJumpSnapshot[]? bp = isBp ? [] : null;
       TranslationPiSnapshot[]? pi = isPi ? [] : null;
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
-      var analyzer = isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var analyzer = isVsh ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
       var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp && !captureText ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
@@ -145,13 +147,14 @@ public static class TranslationTestCatalog
         if (isUp) up = CaptureUp(models);
         if (isOk) textFields = models.OfType<Model.OkCommandModel>().SelectMany(CaptureOk).ToArray();
         if (isSp) textFields = models.OfType<Model.CpCommandModel>().SelectMany(CaptureSp).ToArray();
+        if (isVsh) textFields = CaptureVsh(models).ToArray();
         if (isCu) textFields = CaptureCu(models).ToArray();
         if (isPi) pi = models.OfType<Model.PiCommandModel>().Select(model =>
           new TranslationPiSnapshot(model.VoltageType.ToString(), model.Voltage, model.Time, CaptureKeys(model.AlgorithmKey),
             model.VoltageOptions?.Primary, model.VoltageOptions == null ? null :
               string.Join(";", model.VoltageOptions.Alternatives.Select(value => value.ToString("R", CultureInfo.InvariantCulture))),
             CaptureScheme(model.Scheme), model.SiCommand == null ? null : CaptureSi(model.SiCommand))).ToArray();
-      }, token, includeGeneratedModels: isBp || isUp || isCu);
+      }, token, includeGeneratedModels: isBp || isUp || isCu || isVsh);
       if (item.Expected == null && item.ExpectedRmPairs == null && item.ExpectedSi == null && item.ExpectedErrorLine == null && item.ExpectedPi == null && item.ExpectedBp == null && item.ExpectedUp == null && item.ExpectedText == null)
         return new(item, TranslationTestStatus.NoExpectation, diagnostics, RmPairs: rmPairs, Si: si, Pi: pi, Bp: bp, Up: up, TextFields: textFields);
 
@@ -197,6 +200,24 @@ public static class TranslationTestCatalog
         ? Regex.Replace(model.SourceLines[j], @"^\s*\d+\s+СП(?=\s|$)\s*", "", RegexOptions.IgnoreCase)
         : model.SourceLines[j];
       if (!string.IsNullOrWhiteSpace(text)) yield return new(i, $"Строка схемы {++row}", text.TrimEnd());
+    }
+  }
+
+  private static IEnumerable<TranslationTextField> CaptureVsh(IReadOnlyList<BaseCommandModel> models)
+  {
+    int index = 0;
+    foreach (var model in models.OfType<Model.VshCommandModel>())
+    {
+      index++;
+      bool generated = model.Warnings.Any(w => w.CodeString == nameof(WarningCode.Gen_VshCommandAddedAutomatically));
+      yield return new(index, "Метка", model.CommandNumber);
+      yield return new(index, "Источник", generated ? "Автоматически" : "Программа");
+      foreach (var (bus, stands) in model.BusStructure.OrderBy(pair => pair.Key))
+      {
+        var label = bus.ToString().Replace("BusCombined", "К").Replace("Bus", "") + "Ш";
+        yield return new(index, label, generated && stands.Count == 0
+          ? "Без разрешения оборудования" : string.Join(", ", stands.OrderBy(value => value)));
+      }
     }
   }
 
