@@ -8,6 +8,25 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
 
   [Theory]
+  [InlineData("ПТ", "Выдержка, с", "0.2")]
+  [InlineData("ОТ", "Выдержка, мс", "200")]
+  public void BusPointsArchiveKeepsTimingUnitAndPointOrder(string mnemonic, string timerField, string timerValue)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), mnemonic,
+      $"10 ОК TEST\n30 РМ Х1/1-2=1.2.1-2\n40 ВШ *4Ш:1*\n50 {mnemonic} 200мс *A2:Х1/2,Х1/1*\n90 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), new(1, timerField, timerValue),
+        new(1, "Шина A2", "Х1/2,Х1/1")]);
+    TranslationTestCatalog.Save(_root, mnemonic, [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, mnemonic));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: mnemonic).Status);
+    var changed = saved with { Source = saved.Source.Replace("Х1/2,Х1/1", "Х1/1,Х1/2") };
+    var result = TranslationTestCatalog.Run(changed, command: mnemonic);
+    Assert.Empty(result.Diagnostics);
+    Assert.Equal(TranslationTestStatus.Mismatch, result.Status);
+  }
+
+  [Theory]
   [InlineData("ОС", "360 ОС", "361 ОС")]
   [InlineData("СК", "350 СК *А1,В2*", "350 СК *В2,А1*")]
   public void ResetArchiveDetectsChangesWithoutDiagnostics(string mnemonic, string command, string altered)

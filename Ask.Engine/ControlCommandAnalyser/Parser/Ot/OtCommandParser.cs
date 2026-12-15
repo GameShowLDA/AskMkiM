@@ -1,6 +1,7 @@
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
 using Ask.Core.Shared.DTO.Executor;
+using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.ParserContext;
 using Ask.Engine.ControlCommandAnalyser.Model;
@@ -24,6 +25,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Ot
     /// <returns>
     /// <c>true</c>, если мнемоника соответствует команде ОТ; иначе <c>false</c>.
     /// </returns>
+    internal Func<int, int, SwitchingBusNew?>? ReferenceBus { get; init; }
+
     public override bool CanParse(MnemonicIdentifier mnemonic)
       => mnemonic.Mnemonic.MatchesEnum(OrganizationalComands.OT);
 
@@ -69,7 +72,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Ot
         numberLine,
         commandNumber,
         mnemonic,
-        ref remainder);
+        ref remainder, ReferenceBus);
 
     /// <summary>
     /// Обрабатывает нераспознанные параметры команды.

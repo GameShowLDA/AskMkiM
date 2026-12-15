@@ -57,6 +57,23 @@ public partial class CommandTranslationManager
       .Append(new Parser.Kc.KcCommandParser { ReferenceMeter = true })
       .Append(new Parser.Pr.PrCommandParser { ReferenceMeter = true }));
 
+  internal static CommandTranslationManager CreateBusPointsRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Ot.OtCommandParser or Parser.Pt.PtCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
+      .Append(new Parser.Ot.OtCommandParser { ReferenceBus = ReferenceModuleBus })
+      .Append(new Parser.Pt.PtCommandParser { ReferenceBus = ReferenceModuleBus }));
+
+  private static SwitchingBusNew? ReferenceModuleBus(int chassis, int module) => (chassis, module) switch
+  {
+    (1, 1) => SwitchingBusNew.AB1,
+    (1, 2) => SwitchingBusNew.AB2,
+    (1, 3) => SwitchingBusNew.AB3,
+    (2, 4) => SwitchingBusNew.AB4,
+    _ => null
+  };
+
   internal static CommandTranslationManager CreateSiRegressionAnalyzer() =>
     new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser))
       .Append(new Parser.Rm.RmCommandParser(() => []))
