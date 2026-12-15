@@ -7,6 +7,33 @@ public sealed class TranslationTestCatalogTests : IDisposable
   private readonly string _root = Directory.CreateTempSubdirectory("ask-apktt-").FullName;
 
 
+  [Fact]
+  public void EndCommandRoundTripsSourcePlacementAndLinkedObject()
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Конец программы",
+      "10 ОК TEST\n30 РМ Ш3/35=1.2.35\n40 ВШ *2Ш:1*\n\n60 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "60"), new(1, "Строка КЦ", "5"), new(1, "Последняя команда", "Да"),
+        new(1, "Метка ОК", "10"), new(1, "Строка ОК", "1"), new(1, "Обозначение ОК", "TEST")],
+      ExpectationReason: "Проверка привязки к исходной ОК и позиции в тексте.");
+    TranslationTestCatalog.Save(_root, "КЦ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "КЦ"));
+    Assert.Equal(item.ExpectedText, saved.ExpectedText);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "КЦ").Status);
+    var altered = saved with { Source = saved.Source.Replace("TEST", "OTHER") };
+    var result = TranslationTestCatalog.Run(altered, command: "КЦ");
+    Assert.Empty(result.Diagnostics);
+    Assert.Equal(TranslationTestStatus.Mismatch, result.Status);
+  }
+
+  [Fact]
+  public void EndCommandCanBeAbsentFromInvalidProgram()
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Нет КЦ",
+      "10 ОК TEST\n30 РМ Ш3/35=1.2.35\n40 ВШ *2Ш:1*\n",
+      [new("Gen_MissingRequiredCommand", 1, false), new("Gen_LastMustBeKc", 3, false)], ExpectedText: []);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "КЦ").Status);
+  }
+
   [Theory]
   [InlineData("КС", "0.2<кОм<0.22", "0.2<кОм<0.23")]
   [InlineData("ПР", "R=3.3 кОм+-7%, 150мс", "R=3.3 кОм+-7%, 151мс")]

@@ -59,7 +59,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -83,7 +83,8 @@ public static class TranslationTestCatalog
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
     foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = (command.Equals("КС", StringComparison.OrdinalIgnoreCase) || command.Equals("ПР", StringComparison.OrdinalIgnoreCase))
+    int version = command.Equals("КЦ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 12
+      : (command.Equals("КС", StringComparison.OrdinalIgnoreCase) || command.Equals("ПР", StringComparison.OrdinalIgnoreCase))
       && cases.Any(item => item.ExpectedText != null) ? 11
       : command.Equals("ИЕ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 10
       : command.Equals("ВИ", StringComparison.OrdinalIgnoreCase) && cases.Any(item => item.ExpectedText != null) ? 9
@@ -136,16 +137,17 @@ public static class TranslationTestCatalog
       bool isIe = string.Equals(command, "ИЕ", StringComparison.OrdinalIgnoreCase);
       bool isKs = string.Equals(command, "КС", StringComparison.OrdinalIgnoreCase);
       bool isPr = string.Equals(command, "ПР", StringComparison.OrdinalIgnoreCase);
-      bool captureText = isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
+      bool isKsc = string.Equals(command, "КЦ", StringComparison.OrdinalIgnoreCase);
+      bool captureText = isKsc || isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
       if (item.ExpectedText != null && !captureText)
-        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС или ПР.");
+        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС, ПР или КЦ.");
       TranslationTextField[]? textFields = captureText ? [] : null;
       TranslationUpSnapshot[]? up = isUp ? [] : null;
       TranslationJumpSnapshot[]? bp = isBp ? [] : null;
       TranslationPiSnapshot[]? pi = isPi ? [] : null;
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
-      var analyzer = isKs || isPr ? CommandTranslationManager.CreateResistanceRegressionAnalyzer() : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isVsh ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var analyzer = isKs || isPr ? CommandTranslationManager.CreateResistanceRegressionAnalyzer() : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isVsh || isKsc ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
       var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp && !captureText ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
@@ -153,6 +155,7 @@ public static class TranslationTestCatalog
         if (isSi) si = models.OfType<Model.SiCommandModel>().Select(CaptureSi).ToArray();
         if (isBp) bp = CaptureBp(models);
         if (isUp) up = CaptureUp(models);
+        if (isKsc) textFields = CaptureKsc(models).ToArray();
         if (isOk) textFields = models.OfType<Model.OkCommandModel>().SelectMany(CaptureOk).ToArray();
         if (isSp) textFields = models.OfType<Model.CpCommandModel>().SelectMany(CaptureSp).ToArray();
         if (isKs || isPr) textFields = CaptureResistance(models, isKs).ToArray();
@@ -176,6 +179,23 @@ public static class TranslationTestCatalog
     catch (Exception ex) when (ex is not OperationCanceledException)
     {
       return new(item, TranslationTestStatus.Error, [], ex.Message);
+    }
+  }
+
+  private static IEnumerable<TranslationTextField> CaptureKsc(IReadOnlyList<BaseCommandModel> models)
+  {
+    int index = 0;
+    for (int position = 0; position < models.Count; position++)
+    {
+      if (models[position] is not Model.KscCommandModel end) continue;
+      index++;
+      var start = end.OkCommandModel;
+      yield return new(index, "Метка", end.CommandNumber);
+      yield return new(index, "Строка КЦ", end.StartLineNumber.ToString(CultureInfo.InvariantCulture));
+      yield return new(index, "Последняя команда", position == models.Count - 1 ? "Да" : "Нет");
+      yield return new(index, "Метка ОК", start?.CommandNumber);
+      yield return new(index, "Строка ОК", start?.StartLineNumber.ToString(CultureInfo.InvariantCulture));
+      yield return new(index, "Обозначение ОК", start?.ObjectCode);
     }
   }
 
