@@ -60,7 +60,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -84,7 +84,9 @@ public static class TranslationTestCatalog
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
     foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = (command.Equals("ОТ", StringComparison.OrdinalIgnoreCase) || command.Equals("ПТ", StringComparison.OrdinalIgnoreCase))
+    int version = (command.Equals("ПЭ", StringComparison.OrdinalIgnoreCase) || command.Equals("ЭТ", StringComparison.OrdinalIgnoreCase))
+      && cases.Any(item => item.ExpectedText != null) ? 16
+      : (command.Equals("ОТ", StringComparison.OrdinalIgnoreCase) || command.Equals("ПТ", StringComparison.OrdinalIgnoreCase))
       && cases.Any(item => item.ExpectedText != null) ? 15
       : (command.Equals("ОС", StringComparison.OrdinalIgnoreCase) || command.Equals("СК", StringComparison.OrdinalIgnoreCase))
       && cases.Any(item => item.ExpectedText != null) ? 14
@@ -149,16 +151,19 @@ public static class TranslationTestCatalog
       bool isCk = string.Equals(command, "СК", StringComparison.OrdinalIgnoreCase);
       bool isOt = string.Equals(command, "ОТ", StringComparison.OrdinalIgnoreCase);
       bool isPt = string.Equals(command, "ПТ", StringComparison.OrdinalIgnoreCase);
-      bool captureText = isOt || isPt || isOc || isCk || isNe || isKsc || isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
+      bool isPe = string.Equals(command, "ПЭ", StringComparison.OrdinalIgnoreCase);
+      bool isEht = string.Equals(command, "ЭТ", StringComparison.OrdinalIgnoreCase);
+      bool captureText = isPe || isEht || isOt || isPt || isOc || isCk || isNe || isKsc || isOk || isSp || isCu || isVsh || isVi || isIe || isKs || isPr;
       if (item.ExpectedText != null && !captureText)
-        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС, ПР, КЦ, НЭ, ОС, СК, ОТ или ПТ.");
+        throw new InvalidDataException("Для сравнения текстовых полей укажите команду ОК, СП, ЦУ, ВШ, ВИ, ИЕ, КС, ПР, КЦ, НЭ, ОС, СК, ОТ, ПТ, ПЭ или ЭТ.");
       TranslationTextField[]? textFields = captureText ? [] : null;
       TranslationUpSnapshot[]? up = isUp ? [] : null;
       TranslationJumpSnapshot[]? bp = isBp ? [] : null;
       TranslationPiSnapshot[]? pi = isPi ? [] : null;
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
-      var analyzer = isKs || isPr ? CommandTranslationManager.CreateResistanceRegressionAnalyzer() : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isOt || isPt ? CommandTranslationManager.CreateBusPointsRegressionAnalyzer() : isVsh || isKsc || isNe || isOc || isCk ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var convertedPe = new HashSet<Model.Pr.PrCommandModel>(ReferenceEqualityComparer.Instance);
+      var analyzer = isKs || isPr || isPe || isEht ? CommandTranslationManager.CreateResistanceRegressionAnalyzer(isPe ? model => convertedPe.Add(model) : null) : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isOt || isPt ? CommandTranslationManager.CreateBusPointsRegressionAnalyzer() : isVsh || isKsc || isNe || isOc || isCk ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
       var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp && !captureText ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
@@ -172,6 +177,12 @@ public static class TranslationTestCatalog
         if (isKsc) textFields = CaptureKsc(models).ToArray();
         if (isOk) textFields = models.OfType<Model.OkCommandModel>().SelectMany(CaptureOk).ToArray();
         if (isSp) textFields = models.OfType<Model.CpCommandModel>().SelectMany(CaptureSp).ToArray();
+        if (isPe)
+        {
+          var peModels = models.OfType<Model.Pr.PrCommandModel>().Where(convertedPe.Contains).ToArray();
+          textFields = CaptureResistance(peModels, false, showMnemonic: true).ToArray();
+        }
+        if (isEht) textFields = CaptureEht(models).ToArray();
         if (isKs || isPr) textFields = CaptureResistance(models, isKs).ToArray();
         if (isIe) textFields = CaptureIe(models).ToArray();
         if (isVi) textFields = CaptureVi(models).ToArray();
@@ -248,7 +259,31 @@ public static class TranslationTestCatalog
     }
   }
 
-  private static IEnumerable<TranslationTextField> CaptureResistance(IReadOnlyList<BaseCommandModel> models, bool isKs)
+  private static IEnumerable<TranslationTextField> CaptureEht(IReadOnlyList<BaseCommandModel> models)
+  {
+    static string Number(double value) => value.ToString("G15", CultureInfo.InvariantCulture);
+    int index = 0;
+    foreach (var model in models.OfType<Model.EhtCommandModel>())
+    {
+      index++;
+      yield return new(index, "Метка", model.CommandNumber);
+      yield return new(index, "Ключи", CaptureKeys(model.AlgorithmKey));
+      if (model.LowerLimitResistance is double low) yield return new(index, "Нижняя граница, Ом", Number(low));
+      if (model.HigherLimitResistance is double high) yield return new(index, "Верхняя граница, Ом", Number(high));
+      if (model.CabelResistance is double cable) yield return new(index, "Кабель, Ом", Number(cable));
+      if (model.Amperage is double amps) yield return new(index, "Ток, А", Number(amps));
+      if (model.Time is double time)
+      {
+        string source = model.TimeSource ?? string.Empty;
+        bool milliseconds = source.EndsWith("мс", StringComparison.OrdinalIgnoreCase)
+          || source.EndsWith("мc", StringComparison.OrdinalIgnoreCase) || source.EndsWith("ms", StringComparison.OrdinalIgnoreCase);
+        yield return new(index, milliseconds ? "Выдержка, мс" : "Выдержка, с", Number(time));
+      }
+      if (model.Scheme != null) yield return new(index, "Схема", CaptureScheme(model.Scheme));
+    }
+  }
+
+  private static IEnumerable<TranslationTextField> CaptureResistance(IReadOnlyList<BaseCommandModel> models, bool isKs, bool showMnemonic = false)
   {
     static string Number(double value) => value.ToString("G15", CultureInfo.InvariantCulture);
 
@@ -259,6 +294,7 @@ public static class TranslationTestCatalog
       index++;
       yield return new(index, "Метка", model.CommandNumber);
       yield return new(index, "Ключи", CaptureKeys(model.AlgorithmKey));
+      if (showMnemonic) yield return new(index, "Мнемоника модели", model.Mnemonic);
       if (model is Model.Ks.KsCommandModel ks)
       {
         if (ks.LowerLimitResistance is double lower)

@@ -49,13 +49,14 @@ public partial class CommandTranslationManager
       .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
       .Append(new Parser.Ie.IeCommandParser(referenceMeter: true)));
 
-  internal static CommandTranslationManager CreateResistanceRegressionAnalyzer() =>
+  internal static CommandTranslationManager CreateResistanceRegressionAnalyzer(Action<PrCommandModel>? onPeConverted = null) =>
     new(GetAllParsers().Where(parser => parser is not
-        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Kc.KcCommandParser or Parser.Pr.PrCommandParser))
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Kc.KcCommandParser or Parser.Pr.PrCommandParser or Parser.Pe.PeCommandParser))
       .Append(new Parser.Rm.RmCommandParser(() => []))
       .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
       .Append(new Parser.Kc.KcCommandParser { ReferenceMeter = true })
-      .Append(new Parser.Pr.PrCommandParser { ReferenceMeter = true }));
+      .Append(new Parser.Pr.PrCommandParser { ReferenceMeter = true })
+      .Append(new Parser.Pe.PeCommandParser { ReferenceMeter = true, OnConverted = onPeConverted }));
 
   internal static CommandTranslationManager CreateBusPointsRegressionAnalyzer() =>
     new(GetAllParsers().Where(parser => parser is not

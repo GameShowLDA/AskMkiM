@@ -21,6 +21,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pe
   /// </summary>
   internal class PeCommandParser : ICommandParser
   {
+    internal Action<PrCommandModel>? OnConverted { get; init; }
+
+    internal bool ReferenceMeter { get; init; }
+
     public bool CanParse(MnemonicIdentifier mnemonic) => mnemonic.Mnemonic.MatchesEnum(MeasurementTypeCommand.PE);
 
     public BaseCommandModel Parse(string commandNumber, string mnemonic, int numberLine, List<string> lines)
@@ -41,7 +45,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pe
       remainder = TextRemoveManager.RemoveCommandPrefix(remainder);
 
       var ctx = ParameterContext.Create(commandNumber, mnemonic, numberLine);
-      var meter = FastMeters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
+      var meter = ReferenceMeter ? null : FastMeters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
       remainder = PeParameterPipeline.Execute(model, remainder, ctx, meter);
       model.Scheme = SchemeManager.GetScheme(model, rmCommandModel, numberLine, ref remainder);
       UnparsedParametersManager.HandleUnparsedParameters(model, numberLine, remainder);
@@ -79,6 +83,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pe
       LogInformation($"Завершён парсинг команды: {commandNumber} {mnemonic}");
       prModel.Warnings.Add(GeneralWarnings.PeToPrCommandAddedAutomatically(prModel.StartLineNumber, $"{prModel.CommandNumber} {prModel.Mnemonic}"));
 
+      OnConverted?.Invoke(prModel);
       return prModel;
     }
   }

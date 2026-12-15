@@ -7,6 +7,38 @@ public sealed class TranslationTestCatalogTests : IDisposable
   private readonly string _root = Directory.CreateTempSubdirectory("ask-apktt-").FullName;
 
 
+  [Fact]
+  public void PeArchiveSeparatesConvertedModelsFromRealPrAfterComment()
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "ПЭ после ПР",
+      "10 ОК TEST\n30 РМ Х1/1-4=1.1.1-4\n40 ВШ *4Ш:1*\n50 ПР Ом<20 *Х1/1,Х1/2*Х1/3,Х1/4*\n/**/ 60 ПЭ *Х1/1,Х1/2*Х1/3,Х1/4*\n90 КЦ\n",
+      [new("Gen_PeToPrCommandAddedAutomatically", 5, true)],
+      ExpectedText: [new(1, "Метка", "60"), new(1, "Ключи", ""), new(1, "Мнемоника модели", "ПР"),
+        new(1, "Сообщение от, Ом", "0"), new(1, "Сообщение до, Ом", "80"),
+        new(1, "Разобщение от, Ом", "80"), new(1, "Разобщение до, Ом", "∞"),
+        new(1, "Схема", "Х1/1,Х1/2 | Х1/3,Х1/4")]);
+    TranslationTestCatalog.Save(_root, "ПЭ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ПЭ"));
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ПЭ").Status);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved with { Source = saved.Source.Replace("Ом<20", "Ом<21") }, command: "ПЭ").Status);
+  }
+
+  [Fact]
+  public void EhtArchiveDetectsCableChangesWithoutDiagnosticChanges()
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Сопротивление кабеля",
+      "10 ОК TEST\n30 РМ Х1/1-2=1.1.1-2\n40 ВШ *4Ш:1*\n50 ЭТ 0.15Ом, 1<Ом<2, 50мА, 100мс *Х1/1,Х1/2*\n90 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), new(1, "Нижняя граница, Ом", "1"),
+        new(1, "Верхняя граница, Ом", "2"), new(1, "Кабель, Ом", "0.15"), new(1, "Ток, А", "0.05"),
+        new(1, "Выдержка, мс", "100"), new(1, "Схема", "Х1/1,Х1/2")]);
+    TranslationTestCatalog.Save(_root, "ЭТ", [item]);
+    var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ЭТ"));
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ЭТ").Status);
+    var changed = TranslationTestCatalog.Run(saved with { Source = saved.Source.Replace("0.15Ом", "0.16Ом") }, command: "ЭТ");
+    Assert.Empty(changed.Diagnostics);
+    Assert.Equal(TranslationTestStatus.Mismatch, changed.Status);
+  }
+
   [Theory]
   [InlineData("ПТ", "Выдержка, с", "0.2")]
   [InlineData("ОТ", "Выдержка, мс", "200")]

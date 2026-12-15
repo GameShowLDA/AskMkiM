@@ -29,7 +29,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
         PeCommandModel model,
         string remainder,
         ParameterContext ctx,
-        IMultimeter meter)
+        IMultimeter? meter)
         => _pipeline.Execute(model, remainder, ctx with { Fastmeter = meter });
   }
 }
