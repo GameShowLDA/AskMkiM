@@ -28,6 +28,19 @@ public class ProtocolOutputTextTests : IDisposable
   }
 
   [Fact]
+  public void StoredReportUsesOnlyFunctionalVersionAndKeepsPrintRoleFiltering()
+  {
+    const string body = "Протокол\r\n\r\nЗаключение: годен";
+    var lines = Ask.Core.Services.Protocols.ExecutionProtocolHistoryService.FormatInspectionReportForStorage(body).ToArray();
+    Assert.Equal(new[] { $"Версия ПО: {Ask.Core.Services.App.ApplicationBuildInfo.Current.Version}", "", "Протокол", "", "Заключение: годен" }, lines);
+    var text = string.Join(Environment.NewLine, lines);
+    RoleAuthorizationConfig.SetCurrentRole(RoleType.Root, "root");
+    Assert.Equal(text, ProtocolOutputText.Prepare(text));
+    RoleAuthorizationConfig.SetCurrentRole(RoleType.Developer, "dev");
+    Assert.Equal(body.ReplaceLineEndings(Environment.NewLine), ProtocolOutputText.Prepare(text));
+  }
+
+  [Fact]
   public void NoRole_HidesBuildMetadata()
   {
     RoleAuthorizationConfig.Clear();

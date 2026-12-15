@@ -348,7 +348,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
           false,
           failedMeasurement.Chain,
           indentLevel: 2);
-        messages.Errors.Add(error);
+        messages.AddError(error);
 
         RegisterDisconnectChainError(context, error.Header, error.Message);
       }
@@ -373,7 +373,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
         indentLevel: 2);
       var valueForProtocol = MeasurementValueFormatter.FormatWithUnit(value, ResolveUnit(context));
 
-      messages.Errors.Add(error);
+      messages.AddError(error);
       RegisterDisconnectChainError(context, chainStr, valueForProtocol);
     }
 
@@ -682,7 +682,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
         chainStr,
         indentLevel + 1);
 
-      state.Result.Messages.Info.Add(info);
+      state.Result.Messages.AddInformation(info);
     }
 
     /// <summary>
