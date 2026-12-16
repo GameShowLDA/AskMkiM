@@ -35,10 +35,19 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors
 
       double? timeValue = TimeManager.GetTime(model, timeRaw, unitRaw);
 
-      if (timeValue.HasValue && timeValue > -1)
+      bool isMilliseconds = unitRaw?.Equals("ms", StringComparison.OrdinalIgnoreCase) == true
+        || unitRaw?.Equals("мс", StringComparison.OrdinalIgnoreCase) == true
+        || unitRaw?.Equals("мc", StringComparison.OrdinalIgnoreCase) == true;
+
+      if (timeValue.HasValue && isMilliseconds)
+        timeValue /= 1000;
+
+      if (!string.IsNullOrEmpty(timeRaw) && timeValue.HasValue)
         model.Time = timeValue.Value;
 
-      model.TimeSource = timeRaw + unitRaw;
+      model.TimeSource = timeValue.HasValue && isMilliseconds
+        ? MeasurementSourceValueFormatter.FormatCompact(timeValue.Value, "с")
+        : timeRaw + unitRaw;
       if (timeValue.GetValueOrDefault(-1) < 0)
       {
         if (model is PiCommandModel)

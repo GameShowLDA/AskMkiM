@@ -376,6 +376,14 @@ namespace Ask.Core.Services.Errors.Models
     [ErrorCodeTag("IE003")]
     Ie_EmptyPoints,
 
+    /// <summary> В команде ИЕ время задано без ключа Д. </summary>
+    [ErrorCodeTag("IE004")]
+    Ie_TimeRequiresDocumentationKey,
+
+    /// <summary> Время в команде ИЕ находится вне допустимого диапазона. </summary>
+    [ErrorCodeTag("IE005")]
+    Ie_TimeOutOfRange,
+
     /// <summary> Ошибка при проверке точки про методе полного узла в команде ИЕ. </summary>
     [ErrorCodeTag("IE006")]
     Ie_NodeExecutePointError,

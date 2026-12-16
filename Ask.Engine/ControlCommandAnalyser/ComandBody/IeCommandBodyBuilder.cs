@@ -24,6 +24,10 @@ namespace Ask.Engine.ControlCommandAnalyser.ComandBody
       {
         commandBody.Append($"<{ie.HigherLimitCapacity} ");
       }
+      if (!string.IsNullOrEmpty(ie.TimeSource))
+      {
+        commandBody.Append($", {ie.TimeSource}");
+      }
 
       newSourseLines.Append(commandBody.ToString());
 

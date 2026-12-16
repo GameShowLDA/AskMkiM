@@ -21,7 +21,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
     {
       var match = Regex.Match(
           input,
-          @"(?<=^|\s)(?<val>\d+(?:[.,]\d+)?)\s*(?<unit>(?:м[сc]|ms|с|c))\b",
+          @"(?<![\p{L}\p{N}_])(?<val>-?\d+(?:[.,]\d+)?)\s*(?<unit>(?:м[сc]|ms|с|c))\b",
           RegexOptions.IgnoreCase
           );
 

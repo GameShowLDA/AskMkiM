@@ -32,6 +32,7 @@ public class PrResistanceToleranceTests
     Assert.Equal(upper, pr.DisconnectedLowerLimitResistance);
     Assert.Null(pr.DisconnectedHigherLimitResistance);
     Assert.NotNull(pr.Time);
+    Assert.Equal("0.1с", pr.TimeSource);
     Assert.Equal(2, Assert.Single(Assert.Single(pr.Scheme.GroupModels).ChainModels).PointModels.Count);
     Assert.NotNull(pr.NominalResistanceOhms);
   }

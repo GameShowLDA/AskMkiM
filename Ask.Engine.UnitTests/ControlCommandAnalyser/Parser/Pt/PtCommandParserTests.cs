@@ -42,12 +42,14 @@ namespace Ask.Engine.UnitTests.ControlCommandAnalyser.Parser.Pt
       var model = Parse("10 ПТ 10мс");
 
       Assert.Equal(0.01, model.Time);
+      Assert.Equal("0.01с", model.TimeSource);
       Assert.Empty(model.BusPointsDictionary);
       Assert.DoesNotContain(model.Errors, error => error.Code == ErrorCode.Gen_NoPointsBody);
     }
 
     [Theory]
     [InlineData("5мс", 0.005)]
+    [InlineData("99989мс", 99.989)]
     [InlineData("99990мс", 99.99)]
     [InlineData("0.005с", 0.005)]
     [InlineData("99.99с", 99.99)]

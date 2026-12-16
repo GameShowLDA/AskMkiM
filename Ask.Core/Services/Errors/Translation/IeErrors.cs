@@ -53,6 +53,30 @@ namespace Ask.Core.Services.Errors.Translation
         Description = "Не указаны точки для измерения."
       };
 
+    public static ErrorItem TimeRequiresDocumentationKey(int startLineNumber, string command,
+      [CallerMemberName] string callerName = "",
+      [CallerFilePath] string callerFile = "",
+      [CallerLineNumber] int callerLine = 0) => new()
+      {
+        SourceLineNumber = startLineNumber,
+        Command = command,
+        Code = ErrorCode.Ie_TimeRequiresDocumentationKey,
+        DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
+        Description = "Для задания времени в команде ИЕ необходимо указать ключ Д."
+      };
+
+    public static ErrorItem TimeOutOfRange(int startLineNumber, string command, string timeSource,
+      [CallerMemberName] string callerName = "",
+      [CallerFilePath] string callerFile = "",
+      [CallerLineNumber] int callerLine = 0) => new()
+      {
+        SourceLineNumber = startLineNumber,
+        Command = command,
+        Code = ErrorCode.Ie_TimeOutOfRange,
+        DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
+        Description = $"Время {timeSource} в команде ИЕ должно быть больше 0 и не больше 99990 мс."
+      };
+
     public ErrorItem PairError(string command, string pointFirst, string pointLast, int sourceLineNumber, int formaterLineNumber,
       [CallerMemberName] string callerName = "",
       [CallerFilePath] string callerFile = "",

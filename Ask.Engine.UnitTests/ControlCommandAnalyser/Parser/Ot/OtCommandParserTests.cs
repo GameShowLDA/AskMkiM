@@ -36,6 +36,25 @@ namespace Ask.Engine.UnitTests.ControlCommandAnalyser.Parser.Ot
     }
 
     [Fact]
+    public void Parse_Milliseconds_ConvertsTimeToSeconds()
+    {
+      var parser = new OtCommandParser();
+
+      var model = Assert.IsType<OtCommandModel>(
+          parser.Parse(
+              "10",
+              "ОТ",
+              1,
+              new List<string>
+              {
+                        "10 ОТ 99989мс"
+              }));
+
+      Assert.Equal(99.989, model.Time);
+      Assert.Equal("99.989с", model.TimeSource);
+    }
+
+    [Fact]
     public void Parse_Key_ParsesCorrectly()
     {
       var parser = new OtCommandParser();

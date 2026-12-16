@@ -83,6 +83,21 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Ie
       List<string> lines,
       ref string remainder)
     {
+      if (model.Time.HasValue && !model.AlgorithmKey.Contains("Д", StringComparer.OrdinalIgnoreCase))
+      {
+        model.Errors.Add(IeErrors.TimeRequiresDocumentationKey(
+          numberLine,
+          $"{commandNumber} {mnemonic}"));
+      }
+
+      if (model.Time is <= 0 or > 99.99)
+      {
+        model.Errors.Add(IeErrors.TimeOutOfRange(
+          numberLine,
+          $"{commandNumber} {mnemonic}",
+          model.TimeSource ?? string.Empty));
+      }
+
       if (InvalidParametersOrderManager.HasInvalidParameterOrder(
             remainder,
             model.AlgorithmKey,

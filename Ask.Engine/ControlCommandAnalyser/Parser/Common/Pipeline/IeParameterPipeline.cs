@@ -20,6 +20,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
         {
             Keys<IeCommandModel>(),
             new IeCapacityProcessor(referenceMeter),
+            Time<IeCommandModel>(),
         });
 
     /// <summary>

@@ -61,7 +61,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       if (!hasErrors)
       {
-        return ApplyCapacityToModel(model, lower.Value, higher, unit, limits.MaxCapacity, numberLine, commandNumber, mnemonic);
+        return ApplyCapacityToModel(model, lower.Value, higher, unit, limits.HigherLimit, numberLine, commandNumber, mnemonic);
       }
 
       return model;
@@ -132,7 +132,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       var lowerValue = UnitsConvertor.TryParseValue($"{lower.Value}", unit);
 
-      if (lowerValue < limits.LowerLimit)
+      if (lowerValue < limits.LowerLimit
+          && Math.Abs(lowerValue.Value - limits.LowerLimit) > limits.LowerLimit * 1e-12)
       {
         AddLowerTooSmallError(model, numberLine, commandNumber, mnemonic,
             lowerValue.Value, unit, limits);
@@ -192,12 +193,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       if (!higher.HasValue)
       {
         finalHigher = maxCapacity;
+        var defaultHigher = UnitsConvertor.FormatNanoFarads(finalHigher);
 
         model.Warnings.Add(
             GeneralWarnings.DefaultCapacityHighLimit(
                 model.StartLineNumber,
                 $"{commandNumber} {mnemonic}",
-                MeasurementSourceValueFormatter.FormatWithSpace(finalHigher, model.CapacityUnit)));
+                MeasurementSourceValueFormatter.FormatWithSpace(defaultHigher.Item1, defaultHigher.Item2)));
       }
       else
       {

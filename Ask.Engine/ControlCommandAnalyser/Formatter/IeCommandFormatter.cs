@@ -17,6 +17,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter
 
       yield return CapacityFormatter.FormatCapacityLowerLimit(ie);
       yield return CapacityFormatter.FormatCapacityHigherLimit(ie);
+      yield return TimeFormatter.FormatTime(ie, "Время выдержки", showNotSet: false);
 
       foreach (var line in FormatComments(ie))
       {

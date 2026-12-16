@@ -27,10 +27,10 @@ public sealed class TranslationTestCatalogTests : IDisposable
   public void EhtArchiveDetectsCableChangesWithoutDiagnosticChanges()
   {
     var item = new TranslationTestCase(Guid.NewGuid(), "Сопротивление кабеля",
-      "10 ОК TEST\n30 РМ Х1/1-2=1.1.1-2\n40 ВШ *4Ш:1*\n50 ЭТ 0.15Ом, 1<Ом<2, 50мА, 100мс *Х1/1,Х1/2*\n90 КЦ\n", [],
+      "10 ОК TEST\n30 РМ Х1/1-2=1.1.1-2\n40 ВШ *4Ш:1*\n50 ЭТ 0.15Ом, 1<Ом<2, 50мА,99989мс *Х1/1,Х1/2*\n90 КЦ\n", [],
       ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), new(1, "Нижняя граница, Ом", "1"),
         new(1, "Верхняя граница, Ом", "2"), new(1, "Кабель, Ом", "0.15"), new(1, "Ток, А", "0.05"),
-        new(1, "Выдержка, мс", "100"), new(1, "Схема", "Х1/1,Х1/2")]);
+        new(1, "Выдержка, с", "99.989"), new(1, "Схема", "Х1/1,Х1/2")]);
     TranslationTestCatalog.Save(_root, "ЭТ", [item]);
     var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ЭТ"));
     Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ЭТ").Status);
@@ -41,7 +41,7 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
   [Theory]
   [InlineData("ПТ", "Выдержка, с", "0.2")]
-  [InlineData("ОТ", "Выдержка, мс", "200")]
+  [InlineData("ОТ", "Выдержка, с", "0.2")]
   public void BusPointsArchiveKeepsTimingUnitAndPointOrder(string mnemonic, string timerField, string timerValue)
   {
     var item = new TranslationTestCase(Guid.NewGuid(), mnemonic,
@@ -169,12 +169,70 @@ public sealed class TranslationTestCatalogTests : IDisposable
     Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(changed, command: "ИЕ").Status);
   }
 
+  [Theory]
+  [InlineData("200<пФ<1000")]
+  [InlineData("0,2<нФ<1")]
+  public void IeAcceptsMinimumLowerCapacity(string range)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Минимальная ёмкость",
+      $"10 ОК TEST\n30 РМ Х3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 ИЕ {range} *Х3/35,Х3/53*\n90 КЦ\n", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), new(1, "Единица", "нФ"),
+        new(1, "Нижняя граница (< C)", "0.2"), new(1, "Верхняя граница (C <)", "1"),
+        new(1, "Схема", "Х3/35,Х3/53")]);
+
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ИЕ").Status);
+  }
+
   [Fact]
   public void IeRejectsReversedBoundsWithReferenceMeter()
   {
     var item = new TranslationTestCase(Guid.NewGuid(), "Обратные границы",
       "10 ОК TEST\n30 РМ Х3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 ИЕ 2<нФ<1 *Х3/35,Х3/53*\n90 КЦ\n",
       [new("Ie_CapacityLimitsConflict", 4, false)]);
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ИЕ").Status);
+  }
+
+  [Theory]
+  [InlineData("Д", "", true)]
+  [InlineData("", "Ie_TimeRequiresDocumentationKey", false)]
+  public void IeAllowsTimeOnlyWithDocumentationKey(string key, string errorCode, bool valid)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Выдержка ИЕ",
+      $"10 ОК TEST\n30 РМ Х3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 ИЕ {key} 1<нФ<2, 1000мс *Х3/35,Х3/53*\n90 КЦ\n",
+      valid ? [] : [new(errorCode, 4, false)],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", key), new(1, "Единица", "нФ"),
+        new(1, "Нижняя граница (< C)", "1"), new(1, "Верхняя граница (C <)", "2"),
+        new(1, "Выдержка, с", "1"), new(1, "Схема", "Х3/35,Х3/53")]);
+
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ИЕ").Status);
+  }
+
+  [Theory]
+  [InlineData("-1мс", "-0.001")]
+  [InlineData("0мс", "0")]
+  [InlineData("99991мс", "99.991")]
+  public void IeRejectsTimeOutsideAllowedRange(string sourceTime, string expectedSeconds)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Недопустимая выдержка ИЕ",
+      $"10 ОК TEST\n30 РМ Х3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 ИЕ Д 1<нФ<2, {sourceTime} *Х3/35,Х3/53*\n90 КЦ\n",
+      [new("Ie_TimeOutOfRange", 4, false)],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", "Д"), new(1, "Единица", "нФ"),
+        new(1, "Нижняя граница (< C)", "1"), new(1, "Верхняя граница (C <)", "2"),
+        new(1, "Выдержка, с", expectedSeconds), new(1, "Схема", "Х3/35,Х3/53")]);
+
+    Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ИЕ").Status);
+  }
+
+  [Fact]
+  public void IeUsesMaximumCapacityWhenUpperLimitIsMissing()
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Верхняя граница ИЕ по умолчанию",
+      "10 ОК TEST\n30 РМ Х3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 ИЕ 1<нФ *Х3/35,Х3/53*\n90 КЦ\n",
+      [new("Gen_DefaultResistainceHighLimit", 4, true)],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), new(1, "Единица", "нФ"),
+        new(1, "Нижняя граница (< C)", "1"), new(1, "Верхняя граница (C <)", "100000"),
+        new(1, "Схема", "Х3/35,Х3/53")]);
+
     Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(item, command: "ИЕ").Status);
   }
 

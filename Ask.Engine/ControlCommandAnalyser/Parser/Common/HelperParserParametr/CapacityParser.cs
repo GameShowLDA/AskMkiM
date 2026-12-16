@@ -21,7 +21,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
     public (string? Min, string? Max, string? Unit, string Remainder) ParseCapacityRange(string input)
     {
       var m = Regex.Match(input,
-                              @"(?:(?<low>\d+(?:[.,]\d+)?)\s*<\s*)?(?<unit>нф|мкф|пф)(?:\s*<\s*(?<high>\d+(?:[.,]\d+)?))?",
+                              @"(?:(?<low>-?\d+(?:[.,]\d+)?)\s*<\s*)?(?<unit>нф|мкф|пф)(?:\s*<\s*(?<high>-?\d+(?:[.,]\d+)?))?",
                               RegexOptions.IgnoreCase);
 
       if (!m.Success)
@@ -34,7 +34,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
 
       string remainder = Regex.Replace(
         input,
-        $@"\b{Regex.Escape(m.Value)}\s*,?",
+        $@"{Regex.Escape(m.Value)}\s*,?",
         "",
         RegexOptions.IgnoreCase
       ).Trim();

@@ -84,14 +84,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pt
         return true;
       }
 
-      bool isMilliseconds = model.TimeSource.EndsWith("ms", StringComparison.OrdinalIgnoreCase)
-        || model.TimeSource.EndsWith("мс", StringComparison.OrdinalIgnoreCase)
-        || model.TimeSource.EndsWith("мc", StringComparison.OrdinalIgnoreCase);
-
-      double milliseconds = isMilliseconds ? model.Time.Value : model.Time.Value * 1000;
-      model.Time = milliseconds / 1000;
-
-      if (milliseconds is < 5 or > 99990)
+      if (model.Time.Value is < 0.005 or > 99.99)
       {
         model.Errors.Add(PtErrors.TimeOutOfRange(
           numberLine,
