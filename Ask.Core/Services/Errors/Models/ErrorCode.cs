@@ -518,10 +518,6 @@ namespace Ask.Core.Services.Errors.Models
     [ErrorCodeTag("VSH004")]
     Vsh_InvalidRackNumber,
 
-    /// <summary> В цепи команды ВШ соединяются блоки одной стойки коммутации. </summary>
-    [ErrorCodeTag("VSH005")]
-    Vsh_BlocksFromSameRack,
-
     #endregion
 
     #region Режим НЭ

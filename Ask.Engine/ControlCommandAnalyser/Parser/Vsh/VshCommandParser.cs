@@ -1,4 +1,5 @@
-﻿using Ask.Core.Services.Errors.Translation;
+using System.Text.RegularExpressions;
+using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
 using Ask.Core.Shared.DTO.Executor;
@@ -67,17 +68,24 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Vsh
                             ? new List<string>()
                             : new List<string>(lines),
         StartLineNumber = numberLine,
+        BusStructure = [],
       };
 
       List<string> processedLines = CommentsParser.ParseComments(lines, model);
 
-      if (lines == null || lines.Count == 0)
+      var body = string.Join(Environment.NewLine, processedLines);
+      body = Regex.Replace(body, @"\A\s*" + Regex.Escape(commandNumber) + @"\s+" +
+        Regex.Escape(mnemonic) + @"(?=\z|[\s*])", string.Empty, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+      if (string.IsNullOrWhiteSpace(body))
       {
         LogWarning($"Пустое тело команды: {commandNumber} {mnemonic} (строка {numberLine})");
-        model.Errors.Add(SiErrors.EmptyCommandBody(numberLine, $"{commandNumber} {mnemonic}"));
+        model.Errors.Add(VshErrors.NoneVshBusStructure(numberLine, $"{commandNumber} {mnemonic}"));
       }
-
-      model = BusStructureParser.ParseVshCommand(string.Join(Environment.NewLine, processedLines), model, Inventory);
+      else
+      {
+        BusStructureParser.ParseVshCommand(body, model, Inventory);
+      }
 
       model.SourceLines = model.SourceLines
         .Where(l => !string.IsNullOrWhiteSpace(l))

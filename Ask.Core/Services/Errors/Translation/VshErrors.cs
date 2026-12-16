@@ -29,7 +29,7 @@ namespace Ask.Core.Services.Errors.Translation
       };
 
     /// <summary>
-    /// Ошибка: в команде ВШ не указана структура стойки коммутации в конфигурации.
+    /// Ошибка: в команде ВШ не указана структура шин.
     /// </summary>
     public static ErrorItem NoneVshBusStructure(int startLineNumber, string command,
       [CallerMemberName] string callerName = "",
@@ -40,7 +40,7 @@ namespace Ask.Core.Services.Errors.Translation
         Command = command,
         Code = ErrorCode.Vsh_NoneVshBusStructure,
         DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
-        Description = "Системная ошибка: в конфигурации не указана структура стройки коммутации. Проверьте конфигурацию."
+        Description = "В команде ВШ не указана структура шин. Укажите 2Ш, 4Ш, 6Ш или 8Ш."
       };
 
     /// <summary>
@@ -73,27 +73,6 @@ namespace Ask.Core.Services.Errors.Translation
         SourceFragment = sourceFragment,
         DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
         Description = $"Стойка {rackNumber} отсутствует в конфигурации системы."
-      };
-
-    /// <summary>
-    /// Ошибка: одна цепь соединяет несколько блоков одной стойки коммутации.
-    /// </summary>
-    public static ErrorItem BlocksFromSameRack(
-      int startLineNumber,
-      string command,
-      int rackNumber,
-      IEnumerable<int> blockNumbers,
-      string sourceFragment,
-      [CallerMemberName] string callerName = "",
-      [CallerFilePath] string callerFile = "",
-      [CallerLineNumber] int callerLine = 0) => new()
-      {
-        SourceLineNumber = startLineNumber,
-        Command = command,
-        Code = ErrorCode.Vsh_BlocksFromSameRack,
-        SourceFragment = sourceFragment,
-        DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
-        Description = $"В цепи подключения указаны блоки {string.Join(", ", blockNumbers)} одной стойки коммутации {rackNumber}."
       };
   }
 }

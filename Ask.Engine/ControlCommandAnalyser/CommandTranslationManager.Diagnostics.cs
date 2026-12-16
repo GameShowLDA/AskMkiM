@@ -106,9 +106,9 @@ public partial class CommandTranslationManager
 
     if (!HasCriticalStructuralErrors(models))
     {
-      // Only the bus type is needed for validation. Resolve devices when translating.
-      CheckVshModel(models, resolveEquipment: false);
-      CkCommandValidator.ValidateVshCompatibility(models);
+      // Keep the default 2Ш diagnostic in the editor without resolving generated equipment.
+      var unresolvedGeneratedVsh = CheckVshModel(models, resolveEquipment: false);
+      CkCommandValidator.ValidateVshCompatibility(models, unresolvedGeneratedVsh);
     }
     CommandPostAnalyzer.Analyze(models);
     cancellationToken.ThrowIfCancellationRequested();
