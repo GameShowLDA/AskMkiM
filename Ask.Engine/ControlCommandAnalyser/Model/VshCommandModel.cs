@@ -11,6 +11,6 @@ namespace Ask.Engine.ControlCommandAnalyser.Model
     /// <inheritdoc />
     public override string Mnemonic => EnumExtensions.GetCommandOrganizationalInfo(OrganizationalComands.VSH).DisplayName;
 
-    public Dictionary<BusStructureEnum.Type, List<int?>> BusStructure { get; set; }
+    public Dictionary<BusStructureEnum.Type, List<int?>> BusStructure { get; set; } = new();
   }
 }

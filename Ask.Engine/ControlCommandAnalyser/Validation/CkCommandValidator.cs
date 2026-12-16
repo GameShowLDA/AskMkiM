@@ -9,8 +9,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Validation
   public static class CkCommandValidator
   {
     public static void ValidateVshCompatibility(IReadOnlyList<BaseCommandModel> models)
+      => ValidateVshCompatibility(models, unresolvedGeneratedVsh: null);
+
+    // Editor analysis does not resolve the inventory of its synthesized default ВШ.
+    internal static void ValidateVshCompatibility(IReadOnlyList<BaseCommandModel> models,
+      VshCommandModel? unresolvedGeneratedVsh)
     {
-      if (!HasTwoBusStructure(models))
+      if (unresolvedGeneratedVsh is null && !HasTwoBusStructure(models))
         return;
 
       foreach (var ckCommand in models.OfType<CkCommandModel>())
@@ -28,7 +33,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Validation
     {
       return models
         .OfType<VshCommandModel>()
-        .Any(vsh => vsh.BusStructure?.ContainsKey(BusStructureEnum.Type.Bus2) == true);
+        .Any(vsh => vsh.BusStructure is { } structure &&
+          structure.TryGetValue(BusStructureEnum.Type.Bus2, out var stands) &&
+          stands.Any(stand => stand.HasValue));
     }
 
     private static bool HasForbiddenTwoBusStructureError(CkCommandModel ckCommand)

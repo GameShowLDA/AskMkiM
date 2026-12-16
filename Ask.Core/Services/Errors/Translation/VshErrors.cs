@@ -29,7 +29,7 @@ namespace Ask.Core.Services.Errors.Translation
       };
 
     /// <summary>
-    /// Ошибка: в команде ВШ не указана структура стойки коммутации в конфигурации.
+    /// Ошибка: в команде ВШ не указана структура шин.
     /// </summary>
     public static ErrorItem NoneVshBusStructure(int startLineNumber, string command,
       [CallerMemberName] string callerName = "",
@@ -40,7 +40,7 @@ namespace Ask.Core.Services.Errors.Translation
         Command = command,
         Code = ErrorCode.Vsh_NoneVshBusStructure,
         DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
-        Description = "Системная ошибка: в конфигурации не указана структура стройки коммутации. Проверьте конфигурацию."
+        Description = "В команде ВШ не указана структура шин. Укажите 2Ш, 4Ш, 6Ш или 8Ш."
       };
 
     /// <summary>

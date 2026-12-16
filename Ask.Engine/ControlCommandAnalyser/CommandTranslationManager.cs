@@ -161,7 +161,7 @@ namespace Ask.Engine.ControlCommandAnalyser
       return new TranslationBuildResult(models, formattedText);
     }
 
-    private static void CheckVshModel(List<BaseCommandModel> models, bool resolveEquipment = true)
+    private static VshCommandModel? CheckVshModel(List<BaseCommandModel> models, bool resolveEquipment = true)
     {
       if (models.FirstOrDefault(model => (model is VshCommandModel) == true) == null)
       {
@@ -201,8 +201,10 @@ namespace Ask.Engine.ControlCommandAnalyser
           }
           vshModel.Warnings.Add(GeneralWarnings.VshCommandAddedAutomatically(vshModel.StartLineNumber, $"{vshModel.CommandNumber} {vshModel.Mnemonic}"));
           models.Insert(rmIndex + 1, vshModel);
+          return vshModel;
         }
       }
+      return null;
     }
 
     private TranslationBuildResult CompleteCriticalTranslation(List<BaseCommandModel> models, IProgress<string>? progress)
