@@ -72,9 +72,10 @@
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
 		<Content Include="Resources\АСКМ.ico" />
-		<Content Include="Resources\Startup\StartupMkrFrames.zip" Condition="Exists('Resources\Startup\StartupMkrFrames.zip')">
+		<Content Include="Resources\Startup\StartupMkr.askanim" Condition="Exists('Resources\Startup\StartupMkr.askanim')">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+			<ExcludeFromSingleFile>true</ExcludeFromSingleFile>
 		</Content>
 	</ItemGroup>
 

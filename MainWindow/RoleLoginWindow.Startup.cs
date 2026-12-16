@@ -11,7 +11,7 @@ namespace MainWindowProgram;
 
 public partial class RoleLoginWindow
 {
-  private const string StartupFramesFile = "StartupMkrFrames.zip";
+  private const string StartupFramesFile = "StartupMkr.askanim";
   private const int StartupFrameCount = 87;
   private const int StartupFramesPerSecond = 30;
   // Match the original welcome panel; the left and final right curves lie off-window.
