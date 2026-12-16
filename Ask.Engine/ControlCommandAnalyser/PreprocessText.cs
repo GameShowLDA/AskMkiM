@@ -32,7 +32,8 @@ namespace Ask.Engine.ControlCommandAnalyser
     /// </list>
     /// </returns>
     public static (Dictionary<int, string> CleanLines, List<(int LineIndex, string Text)> Comments)
-      PreprocessTextAndExtractComments(string text, Action<int, int>? onUnclosedComment = null)
+      PreprocessTextAndExtractComments(string text, Action<int, int>? onUnclosedComment = null,
+        Dictionary<int, List<int>>? sourceColumns = null)
     {
       var lines = SplitLines(text);
       var cleanLines = new Dictionary<int, string>();
@@ -42,7 +43,7 @@ namespace Ask.Engine.ControlCommandAnalyser
 
       for (int i = 0; i < lines.Count; i++)
       {
-        ProcessLine(lines[i], i, context, cleanLines, comments);
+        ProcessLine(lines[i], i, context, cleanLines, comments, sourceColumns);
       }
 
       if (context.InComment) onUnclosedComment?.Invoke(context.StartLine, context.StartColumn);
@@ -62,11 +63,13 @@ namespace Ask.Engine.ControlCommandAnalyser
     /// Обрабатывает одну строку текста:
     /// выделяет комментарии и сохраняет очищенный код.
     /// </summary>
-    private static void ProcessLine(string line, int lineIndex, CommentContext context, Dictionary<int, string> cleanLines, List<(int, string)> comments)
+    private static void ProcessLine(string line, int lineIndex, CommentContext context, Dictionary<int, string> cleanLines, List<(int, string)> comments,
+      Dictionary<int, List<int>>? sourceColumns)
     {
       int index = 0;
       var cleanBuilder = new StringBuilder();
       bool commentLine = false;
+      List<int>? columns = null;
 
       while (index < line.Length)
       {
@@ -84,11 +87,18 @@ namespace Ask.Engine.ControlCommandAnalyser
                         cleanBuilder, cleanLines, comments, ref commentLine))
           break;
 
+        if (sourceColumns != null && index != cleanBuilder.Length)
+        {
+          columns ??= Enumerable.Range(0, cleanBuilder.Length).ToList();
+          columns.Add(index);
+        }
         cleanBuilder.Append(line[index]);
         index++;
       }
 
       FinalizeCleanLine(lineIndex, cleanBuilder, context, cleanLines, commentLine);
+      if (columns != null)
+        sourceColumns![lineIndex] = columns;
 
       if (context.InComment)
         context.CurrentComment.Append('\n');

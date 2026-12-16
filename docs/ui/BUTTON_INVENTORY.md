@@ -361,16 +361,6 @@
 | X173 / 167 | Button | Отмена | Закрытие диалога (IsCancel=True) | — | — |
 | X174 / 171 | ConvertButton / Button | Конвертировать | Click → ConvertButton_Click | — | — |
 
-### [MainWindow/Windows/RunAskMkiWindow.xaml](../../MainWindow/Windows/RunAskMkiWindow.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X175 / 161 | Button | × | Click → CancelButton_Click | — | — |
-| X176 / 214 | Button | Выбрать | Click → SelectMkiButton_Click | — | — |
-| X177 / 252 | Button | Выбрать | Click → SelectProgramButton_Click | — | — |
-| X178 / 273 | Button | Отмена | Click → CancelButton_Click | — | — |
-| X179 / 279 | RunButton / Button | Запустить | Click → RunButton_Click | — | — |
-
 ### [Message/MessageBoxCustom.xaml](../../Message/MessageBoxCustom.xaml)
 
 | ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
@@ -497,19 +487,6 @@
 | X219 / 101 | Button | Показать файл в папке | Click → OpenActiveDocumentFolderButton_Click | Показать файл в папке | — |
 | X220 / 111 | ExportPdfButton / Button | Экспортировать протокол в PDF | Click → ExportActiveDocumentPdfButton_Click | Экспортировать протокол в PDF | — |
 | X221 / 120 | Button | Печать файла | Click → PrintActiveDocumentButton_Click | Печать файла | — |
-
-### [UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml](../../UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X222 / 921 | Button | Редактировать параметры | Click → EditGroupButton_Click | Редактировать параметры | — |
-
-### [UI/Controls/Settings/AskMkiConfig/AskMkiGroupEditorDrawerControl.xaml](../../UI/Controls/Settings/AskMkiConfig/AskMkiGroupEditorDrawerControl.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X223 / 270 | Button | Отменить | Click → CancelButton_Click | — | — |
-| X224 / 278 | Button | Сохранить | Click → SaveButton_Click | — | — |
 
 ### [UI/Controls/Settings/DeviceConfig/Base/BaseSettingsConfig/DeviceSettingsControl.xaml](../../UI/Controls/Settings/DeviceConfig/Base/BaseSettingsConfig/DeviceSettingsControl.xaml)
 
@@ -730,12 +707,6 @@
 | --- | --- | --- | --- | --- | --- |
 | X289 / 44 | Border | {Binding RelativeSource={RelativeSource AncestorType=Window}, Path=Title} | PreviewMouseLeftButtonDown → HeaderBorder_MouseLeftButtonDown | — | — |
 
-### [MainWindow/Windows/RunAskMkiWindow.xaml](../../MainWindow/Windows/RunAskMkiWindow.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X290 / 146 | Border | Выполнение АСК-МКИ OLD | MouseLeftButtonDown → TitleBar_MouseLeftButtonDown | — | — |
-
 ### [UI/Components/SearchControls/ReplaseAllWordsButton.xaml](../../UI/Components/SearchControls/ReplaseAllWordsButton.xaml)
 
 | ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
@@ -766,13 +737,6 @@
 | ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
 | --- | --- | --- | --- | --- | --- |
 | X296 / 201 | TextBlock | {Binding AppVersion, RelativeSource={RelativeSource AncestorType=UserControl}} | MouseLeftButtonDown → VersionText_MouseLeftButtonDown | — | — |
-
-### [UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml](../../UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X297 / 1048 | SuccessAskMkiConfig / SuccessIconControlV2 | Без текстовой подписи | PreviewMouseDown → SaveConfigIcon_PreviewMouseDown | {StaticResource AskMki.Text.SaveTooltip} | Collapsed |
-| X298 / 1062 | ErrorAskMkiConfig / ErrorIconControlV2 | Без текстовой подписи | PreviewMouseDown → CancelConfigIcon_PreviewMouseDown | {StaticResource AskMki.Text.CancelTooltip} | Collapsed |
 
 ### [UI/Controls/Settings/Delays/DelaySettingsControl.xaml](../../UI/Controls/Settings/Delays/DelaySettingsControl.xaml)
 
@@ -877,12 +841,6 @@
 | ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
 | --- | --- | --- | --- | --- | --- |
 | X319 / 513 | PART_Button / Button | Выбрать дату | В code-behind / шаблоне; см. примечания | Выбрать дату | — |
-
-### [UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml](../../UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X320 / 659 | HeaderSite / ToggleButton | Без текстовой подписи | В code-behind / шаблоне; см. примечания | — | — |
 
 ### [UI/Resources/StyleApp/DataGridStyle.xaml](../../UI/Resources/StyleApp/DataGridStyle.xaml)
 
@@ -1030,22 +988,6 @@
 | --- | --- | --- | --- | --- | --- |
 | X364 / 283 | CheckBox | Без текстовой подписи | Click → BreakpointEnabled_Click | — | — |
 
-### [UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml](../../UI/Controls/Settings/AskMkiConfig/AskMkiConfigControl.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X365 / 758 | InlineToggleCheckBox / CheckBox | Без текстовой подписи | В code-behind / шаблоне; см. примечания | — | — |
-| X366 / 850 | CheckBox | Без текстовой подписи | В code-behind / шаблоне; см. примечания | — | — |
-| X367 / 1155 | InlineToggleCheckBox / CheckBox | Без текстовой подписи | В code-behind / шаблоне; см. примечания | — | — |
-| X368 / 1306 | CheckBox | Без текстовой подписи | В code-behind / шаблоне; см. примечания | — | — |
-
-### [UI/Controls/Settings/AskMkiConfig/AskMkiGroupEditorDrawerControl.xaml](../../UI/Controls/Settings/AskMkiConfig/AskMkiGroupEditorDrawerControl.xaml)
-
-| ID / строка | Имя / тип | Кнопка или подпись | Действие / привязка | ToolTip (разметка / стиль) | Visibility |
-| --- | --- | --- | --- | --- | --- |
-| X369 / 84 | ToggleEditorHost / CheckBox | {Binding Label} | В code-behind / шаблоне; см. примечания | — | Collapsed |
-| X370 / 144 | PresentCheckBox / CheckBox | Без текстовой подписи | В code-behind / шаблоне; см. примечания | — | — |
-
 ## Меню
 
 ### [Ask.UI/Features/Archive/Views/ArchiveControl.xaml](../../Ask.UI/Features/Archive/Views/ArchiveControl.xaml)
@@ -1121,7 +1063,6 @@
 | X432 / 213 | Run / MenuItem | Запуск | Command → {Binding Translation.RunCommand} | — | — |
 | X433 / 214 | MenuItem | Без текстовой подписи | Command → {Binding Translation.RunStepByStepModeCommand} | — | Collapsed |
 | X434 / 215 | MenuItem | Без текстовой подписи | Command → {Binding Translation.RunStepIntoModeCommand} | — | Collapsed |
-| X435 / 216 | runAskMkiMenuItem / MenuItem | Выполнение АСК-МКИ(OLD) | Command → {Binding File.RunAskMkiActiveFileCommand} | — | — |
 | X436 / 219 | Settings / MenuItem | Настройки | Command → {Binding Settings.SettingsCommand} | — | — |
 | X437 / 221 | HelpText / MenuItem | Справка | В code-behind / шаблоне; см. примечания | — | — |
 | X438 / 222 | HelpReleaseNotes / MenuItem | Что нового | Command → {Binding Settings.HelpOpenReleaseNotesCommand} | — | — |

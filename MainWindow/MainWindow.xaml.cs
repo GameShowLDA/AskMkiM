@@ -602,6 +602,8 @@ namespace MainWindowProgram
     {
       if (DrawerHostService.Instance.ShouldBlockGlobalInput ||
           SystemStateManager.GetIsLocked() ||
+          Ask.UI.Features.ProtocolNew.Execution.ExecutionRunGuard.GetActivity().IsBusy ||
+          SystemStateManager.GetIsControlProgramActive() ||
           _isUserSwitchInProgress)
       {
         return;
@@ -637,7 +639,8 @@ namespace MainWindowProgram
 
         RoleApplicationConfigurator.Apply(authenticatedRole);
 
-        AdminConfig.SetAdminRights(authenticatedRole.Role == RoleType.Root);
+        await DatabaseInitializer.ApplyRoleSettingsAsync();
+        HotkeyBinderManager.AttachAllHotkeys(this, DataContext);
         RestoreWorkspaceSession(authenticatedRole.Role);
         UpdateCurrentUserBadge();
         await loginWindowManager.CloseAsync();
@@ -722,11 +725,11 @@ namespace MainWindowProgram
         return;
       }
 
-      DarkThemeButton.Visibility = IsDarkTheme(theme)
+      DarkThemeButton.Visibility = theme == ThemeMode.Dark
         ? Visibility.Visible
         : Visibility.Collapsed;
 
-      LightThemeButton.Visibility = IsLightTheme(theme)
+      LightThemeButton.Visibility = theme == ThemeMode.Light
         ? Visibility.Visible
         : Visibility.Collapsed;
     }
@@ -740,7 +743,7 @@ namespace MainWindowProgram
         return;
       }
 
-      var nextTheme = GetOppositeTheme(ThemeSettings.CurrentTheme);
+      var nextTheme = ThemeSettings.CurrentTheme == ThemeMode.Light ? ThemeMode.Dark : ThemeMode.Light;
 
       try
       {
@@ -760,22 +763,6 @@ namespace MainWindowProgram
         _isThemeToggleInProgress = false;
       }
     }
-
-    private static bool IsDarkTheme(ThemeMode theme) =>
-      theme == ThemeMode.Dark || theme == ThemeMode.DarkCustom;
-
-    private static bool IsLightTheme(ThemeMode theme) =>
-      theme == ThemeMode.Light || theme == ThemeMode.LightCustom;
-
-    private static ThemeMode GetOppositeTheme(ThemeMode theme) =>
-      theme switch
-      {
-        ThemeMode.Dark => ThemeMode.Light,
-        ThemeMode.Light => ThemeMode.Dark,
-        ThemeMode.DarkCustom => ThemeMode.LightCustom,
-        ThemeMode.LightCustom => ThemeMode.DarkCustom,
-        _ => ThemeMode.Dark,
-      };
 
     /// <summary>
     /// Глобальная обработка ввода и навигации по ошибкам.
@@ -828,6 +815,9 @@ namespace MainWindowProgram
       {
         return;
       }
+
+      if (StatusBar.HandlesZoomKey(globalKeyArgs.Key))
+        return;
 
       if (_searchPanel?.IsVisible == true)
       {

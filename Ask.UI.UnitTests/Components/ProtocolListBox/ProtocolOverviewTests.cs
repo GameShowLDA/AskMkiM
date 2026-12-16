@@ -4,6 +4,7 @@ using Ask.Core.Shared.DTO.Protocol;
 using Ask.UI.Components.ProtocolListBox;
 using Ask.UI.Controls.TextEditorControl;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
 namespace Ask.UI.UnitTests.Components.ProtocolListBox;
@@ -91,6 +92,65 @@ public sealed class ProtocolOverviewTests
       Assert.True(viewer.ScrollableHeight > 0);
       Assert.True(viewer.VerticalOffset < viewer.ScrollableHeight / 2,
         $"Переход к началу вытеснен автопрокруткой: {viewer.VerticalOffset}/{viewer.ScrollableHeight}");
+    });
+  }
+
+  [Fact]
+  public void DraggingBackToBottomResumesFollowingNewProtocolEntries()
+  {
+    RunInSta(() =>
+    {
+      var control = new ProtocolListBoxUI();
+      control.LoadMessages(Enumerable.Range(1, 200).Select(index =>
+        new ShowMessageModel { Header = $"Строка {index}", Message = new string('т', 150) }).ToArray());
+      control.Measure(new System.Windows.Size(500, 300));
+      control.Arrange(new System.Windows.Rect(0, 0, 500, 300));
+      control.UpdateLayout();
+      control.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));
+      var viewer = FindDescendant<ScrollViewer>((ListBox)control.FindName("ProtocolListBox"))!;
+      var bar = (ScrollBar)control.FindName("ProtocolVerticalScrollBar");
+
+      void FlushLayout()
+      {
+        for (int i = 0; i < 3; i++)
+        {
+          control.UpdateLayout();
+          System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { },
+            System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+      }
+
+      void DragTo(double destination)
+      {
+        bar.RaiseEvent(new ScrollEventArgs(ScrollEventType.ThumbTrack, destination)
+          { RoutedEvent = ScrollBar.ScrollEvent });
+        FlushLayout();
+        bar.RaiseEvent(new ScrollEventArgs(ScrollEventType.EndScroll, bar.Value)
+          { RoutedEvent = ScrollBar.ScrollEvent });
+        FlushLayout();
+      }
+
+      viewer.ScrollToEnd();
+      FlushLayout();
+      Assert.True(bar.Maximum > 0);
+
+      for (int pass = 0; pass < 2; pass++)
+      {
+        DragTo(0);
+        WaitForDispatcherTasks(control.AppendLineAsync(new ShowMessageModel
+          { Header = $"История {pass}", Message = new string('а', 180) }));
+        FlushLayout();
+        Assert.InRange(viewer.VerticalOffset, 0, 2);
+
+        DragTo(bar.Maximum);
+        Assert.InRange(viewer.ScrollableHeight - viewer.VerticalOffset, 0, 2);
+        var previousExtent = viewer.ExtentHeight;
+        WaitForDispatcherTasks(control.AppendLineAsync(new ShowMessageModel
+          { Header = $"Конец {pass}", Message = new string('б', 180) }));
+        FlushLayout();
+        Assert.True(viewer.ExtentHeight > previousExtent);
+        Assert.InRange(viewer.ScrollableHeight - viewer.VerticalOffset, 0, 2);
+      }
     });
   }
 

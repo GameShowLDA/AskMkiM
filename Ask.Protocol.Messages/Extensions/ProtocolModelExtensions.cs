@@ -23,26 +23,10 @@ public static class ProtocolModelExtensions
     ArgumentException.ThrowIfNullOrWhiteSpace(commandKey);
     ArgumentNullException.ThrowIfNull(result);
 
-    AddMessages(protocolModel.Errors, commandKey, result.Errors);
-    AddMessages(protocolModel.Info, commandKey, result.Info);
-  }
-
-  private static void AddMessages(
-    Dictionary<string, List<ShowMessageModel>> destination,
-    string commandKey,
-    List<ShowMessageModel> messages)
-  {
-    if (messages.Count == 0)
+    foreach (var (message, isError) in result.GetOrderedMessages())
     {
-      return;
+      if (isError) protocolModel.AddError(commandKey, message);
+      else protocolModel.AddInformation(commandKey, message);
     }
-
-    if (destination.TryGetValue(commandKey, out var existing))
-    {
-      existing.AddRange(messages);
-      return;
-    }
-
-    destination[commandKey] = new List<ShowMessageModel>(messages);
   }
 }

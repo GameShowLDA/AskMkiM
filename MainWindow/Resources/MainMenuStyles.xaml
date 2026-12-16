@@ -56,6 +56,10 @@
                     <ContentPresenter x:Name="ItemIcon" ContentSource="Icon" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
                     <TextBlock x:Name="GestureText" Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource ForegrounfBrushes45}" Margin="24,0,0,0" VerticalAlignment="Center"/>
+                    <Path x:Name="UnavailableLock" Grid.Column="2" Width="12" Height="14" Stretch="Uniform"
+                          HorizontalAlignment="Left" VerticalAlignment="Center" Margin="24,0,0,0"
+                          Data="M3,6 V4 A3,3 0 0 1 9,4 V6 M1,6 H11 V12 H1 Z M6,8 V10"
+                          Stroke="{DynamicResource ForegrounfBrushes}" StrokeThickness="1.2" Visibility="Collapsed"/>
                     <Path x:Name="Arrow" Grid.Column="3" Data="M0,0 L4,4 L0,8" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="5" Height="9" Margin="14,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </Grid>
             </Border>
@@ -92,6 +96,22 @@
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="0.4"/>
             </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsEnabled" Value="False"/>
+                    <Condition Property="Tag" Value="Build"/>
+                </MultiTrigger.Conditions>
+                <Setter TargetName="GestureText" Property="Visibility" Value="Hidden"/>
+                <Setter TargetName="UnavailableLock" Property="Visibility" Value="Visible"/>
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsEnabled" Value="False"/>
+                    <Condition Property="Tag" Value="Run"/>
+                </MultiTrigger.Conditions>
+                <Setter TargetName="GestureText" Property="Visibility" Value="Hidden"/>
+                <Setter TargetName="UnavailableLock" Property="Visibility" Value="Visible"/>
+            </MultiTrigger>
             <EventTrigger RoutedEvent="PreviewMouseLeftButtonDown">
                 <BeginStoryboard>
                     <Storyboard>

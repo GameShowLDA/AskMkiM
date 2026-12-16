@@ -30,6 +30,12 @@ namespace UI.Components.MultiEditorMethods
     /// <summary>
     /// Удаляет указанный элемент управления и соответствующую вкладку.
     /// </summary>
+    public Task RemoveControlAsync(UserControl control)
+    {
+      int index = fileManager.EditorWorkspaceModel.UserControls.IndexOf(control);
+      return index < 0 ? Task.CompletedTask : RemoveControl(fileManager.EditorWorkspaceModel.OpenPages[index], control);
+    }
+
     public void RemoveControl(EditorType editorType)
     {
       var control = fileManager.ContainerService.GetEditorContainer(editorType);

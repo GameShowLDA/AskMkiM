@@ -6,11 +6,18 @@
              xmlns:local="clr-namespace:Ask.UI.Controls.ExecutorControls.MetrologyControls"
              xmlns:Protocol="clr-namespace:Ask.UI.Controls.ProtocolNew"
              xmlns:Custom="clr-namespace:Ask.UI.Components.InputField"
+             xmlns:commands="clr-namespace:Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;assembly=Ask.Core"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_KNDCW}, Path=Value}" Tag="knDcwMetrologyHelp">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
+    </UserControl.Resources>
+
+    <Protocol:ProtocolUI x:Name="ProtocolUI" IsMetrologyPanel="True" Style="{StaticResource MetrologyProtocolPanelStyle}" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_KNDCW}, Path=Value}" Tag="knDcwMetrologyHelp">
         <Protocol:ProtocolUI.ContentView>
-            <Custom:InputField Height="Auto" UnitElectrical=",В"/>
+            <Custom:InputField Style="{StaticResource MetrologyInputFieldStyle}"
+                               ElectricalRangeCommand="{x:Static commands:MeasurementTypeCommand.KN_DCW}"
+                               RequiredMeasurementFields="FirstPoint, LastPoint, Electrical" UnitElectrical=",В"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>
 </UserControl>

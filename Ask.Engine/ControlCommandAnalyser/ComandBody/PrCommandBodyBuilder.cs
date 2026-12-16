@@ -16,6 +16,15 @@ namespace Ask.Engine.ControlCommandAnalyser.ComandBody
         return newSourseLines;
       }
       var commandBody = new StringBuilder();
+      if (pr.ResistanceToleranceSource is { } tolerance)
+      {
+        commandBody.Append(tolerance);
+        if (!string.IsNullOrEmpty(pr.TimeSource))
+          commandBody.Append($", {pr.TimeSource}");
+
+        return newSourseLines.Append(commandBody.ToString());
+      }
+
       if (!string.IsNullOrEmpty(pr.ConnectedLowerLimitResistanceSource))
       {
         commandBody.Append($"{pr.ConnectedLowerLimitResistance}<");

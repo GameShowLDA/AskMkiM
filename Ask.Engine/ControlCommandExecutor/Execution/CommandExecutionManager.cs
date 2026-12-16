@@ -1,5 +1,6 @@
 ﻿using Ask.Core.Services.App;
 using Ask.Core.Services.Errors.Models;
+using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.EventCore.Events;
 using Ask.Core.Services.EventCore.Services;
 using Ask.Core.Services.UI;
@@ -74,6 +75,7 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
     /// используемый для вывода сообщений и уведомлений.
     /// </summary>
     private readonly IUserInteractionService _console;
+    private readonly Func<PiCommandModel, CancellationToken, Task<double?>>? _selectPiVoltageAsync;
 
     /// <summary>
     /// Адаптер текстового редактора,
@@ -186,9 +188,11 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
      IUserInteractionService console,
      ITextEditorAdapter textEditor,
      List<BaseCommandModel> controlProgram,
-     string? opkFilePath, string? sourceArchiveName = null)
+     string? opkFilePath, string? sourceArchiveName = null,
+     Func<PiCommandModel, CancellationToken, Task<double?>>? selectPiVoltageAsync = null)
     {
       _console = console;
+      _selectPiVoltageAsync = selectPiVoltageAsync;
       _textEditor = textEditor;
       _opkFilePath = opkFilePath;
       _protocolModel.SourceArchiveName = sourceArchiveName;
@@ -287,7 +291,9 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
               this, command, _console, _textEditor, _opkFilePath);
             context.JumpToCommandNumber = targetLabel =>
             {
-              jumpToIndex = ResolveJumpIndex(targetLabel);
+              jumpToIndex = command is BpCommandModel bp
+                ? ResolveBpJumpIndex(bp)
+                : ResolveJumpIndex(targetLabel);
             };
 
             int executionErrorCount;
@@ -391,6 +397,9 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         //}
         catch (Exception ex)
         {
+          if (ex is OperationCanceledException)
+            _protocolModel.CompletionStatus = ExecutionCompletionStatus.Interrupted;
+
           FlushAttemptErrors();
           if (ex is not Ask.Core.Services.Errors.Device.DeviceNoResponseException)
             await _console.CompleteCommandAsync(true);
@@ -401,6 +410,39 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         index++;
       }
     }
+
+    internal async Task<double> ResolvePiVoltageAsync(PiCommandModel command)
+    {
+      var token = _console.GetCancellationToken();
+      token.ThrowIfCancellationRequested();
+
+      if (command.VoltageOptions is not { } options)
+        return command.Voltage ?? throw PiVoltageSelectionUnavailable();
+
+      var select = _selectPiVoltageAsync ?? throw PiVoltageSelectionUnavailable();
+      double? selected = await select(command, token);
+      token.ThrowIfCancellationRequested();
+
+      if (selected is not double voltage)
+        throw new OperationCanceledException(
+          $"Команда {command.CommandNumber} {command.Mnemonic}: выбор напряжения отменён.", token);
+
+      if (!double.IsFinite(voltage) ||
+          (voltage != options.Primary && !options.Alternatives.Contains(voltage)))
+        throw new InputValidationException(new ErrorItem
+        {
+          Code = ErrorCode.Metrology_Validation_InvalidVoltage,
+          Description = $"Команда {command.CommandNumber} {command.Mnemonic}: выбранного напряжения нет в списке."
+        });
+
+      return voltage;
+    }
+
+    private static InputValidationException PiVoltageSelectionUnavailable() => new(new ErrorItem
+    {
+      Code = ErrorCode.Metrology_Validation_InvalidVoltage,
+      Description = "Не удалось получить выбранное напряжение ПИ."
+    });
 
     private async Task ValidateInputsAsync()
     {
@@ -413,6 +455,9 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
           _console.GetCancellationToken().ThrowIfCancellationRequested();
           if (command.Errors.Count > 0)
             throw new InputValidationException(command.Errors[0]);
+
+          if (command is BpCommandModel bp)
+            ResolveBpJumpIndex(bp);
 
           if (command is RmCommandModel rm)
           {
@@ -442,6 +487,8 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
           try
           {
             BreakdownInputValidator.ValidateCommand(tester, command);
+            if (command is PiCommandModel { VoltageOptions: not null } && _selectPiVoltageAsync == null)
+              throw PiVoltageSelectionUnavailable();
           }
           catch (InputValidationException ex)
           {
@@ -563,6 +610,29 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         _pauseAfterCommandJump = false;
         return command;
       }
+    }
+
+    private int ResolveBpJumpIndex(BpCommandModel jump)
+    {
+      var label = jump.TargetLabel;
+      var command = $"{jump.CommandNumber} {jump.Mnemonic}";
+
+      if (string.IsNullOrEmpty(label) || !label.All(char.IsDigit))
+        throw new InputValidationException(BpErrors.InvalidLabel(label, jump.StartLineNumber, command));
+
+      if (string.Equals(label, jump.CommandNumber, StringComparison.Ordinal))
+        throw new InputValidationException(BpErrors.SelfReference(label, jump.StartLineNumber, command));
+
+      // Match labels exactly, as the translator does, rather than by their numeric value.
+      for (int index = 0; index < _commands.Count; index++)
+      {
+        var target = _commands[index];
+        if (target is not UnknownCommandModel &&
+            string.Equals(target.CommandNumber, label, StringComparison.Ordinal))
+          return index;
+      }
+
+      throw new InputValidationException(BpErrors.LabelNotFound(label, jump.StartLineNumber, command));
     }
 
     private int? ResolveJumpIndex(string targetLabel)

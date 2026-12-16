@@ -9,6 +9,7 @@ using Ask.Core.Shared.Metadata.Enums.FileEnums;
 using Ask.Core.Shared.Metadata.Enums.UiEnums;
 using Ask.Core.Shared.Metadata.View.EditorHost.TextEditor;
 using Ask.Support;
+using Ask.UI.Controls.TextEditorControl;
 using Ask.UI.Controls.TextEditorControl.Suggestions;
 using Ask.UI.Shared.Contracts.Ask.UI.Shared.Contracts;
 using ICSharpCode.AvalonEdit.Document;
@@ -43,6 +44,7 @@ namespace UI.Controls.TextEditorControl
     /// в левой области редактора.
     /// </summary>
     private ExecutionGlyphMargin _executionMargin;
+    private Border? _lineNumberGutter;
 
     /// <summary>
     /// Менеджер управления сворачиваемыми областями текста в редакторе.
@@ -409,7 +411,9 @@ namespace UI.Controls.TextEditorControl
 
       textEditor.ScrollToLine(lineNumber);
       ApplyIssueSelectionBrush(issue);
-      if (IssueSelectionHintResolver.TryResolve(issue, lineText, out var hint))
+      if ((!(useFormattedLineNumber && issue.FormattedLineNumber > 0) &&
+          IssueSelectionHintResolver.TryResolveSourceSelection(issue, line.Length, out var hint)) ||
+          IssueSelectionHintResolver.TryResolve(issue, lineText, out hint))
         textEditor.Select(line.Offset + hint.StartIndex, hint.Length);
       else
         textEditor.Select(line.Offset, line.Length);
@@ -540,6 +544,7 @@ namespace UI.Controls.TextEditorControl
       foldingStrategy.UpdateFoldings(foldingManager, textEditor.Document);
       ReplaceLineNumberMargin();
       ReplaceFoldingMargin();
+      PlaceLineNumberGutter();
     }
 
     /// <summary>
@@ -551,6 +556,10 @@ namespace UI.Controls.TextEditorControl
     /// </summary>
     private void ApplySyntaxHighlighting(bool enableHighlighting)
     {
+      var transformers = textEditor.TextArea.TextView.LineTransformers;
+      foreach (var colorizer in transformers.OfType<Ask.UI.Shared.TextEditor.BracesCommentColorizer>().ToList())
+        transformers.Remove(colorizer);
+
       if (!enableHighlighting)
       {
         textEditor.SyntaxHighlighting = null;
@@ -574,7 +583,7 @@ namespace UI.Controls.TextEditorControl
         return;
       }
 
-      using var stream = OpenHighlightingStream(xshdFile);
+      using var stream = SyntaxHighlightingResources.Open(ThemeSettings.CurrentTheme, xshdFile);
       if (stream == null)
       {
         textEditor.SyntaxHighlighting = null;
@@ -589,10 +598,11 @@ namespace UI.Controls.TextEditorControl
         if (FileTypeResolver.SupportsBraceCommentColorizer(FileType))
         {
           // Keep comment coloring after the XSHD highlighter, including after theme changes.
-          var transformers = textEditor.TextArea.TextView.LineTransformers;
-          foreach (var colorizer in transformers.OfType<UI.Components.SearchControls.BracesCommentColorizer>().ToList())
-            transformers.Remove(colorizer);
-          transformers.Add(new UI.Components.SearchControls.BracesCommentColorizer());
+
+          var commentColor = FileType is FileType.PK or FileType.PKW
+            ? textEditor.SyntaxHighlighting.GetNamedColor("Comment")?.Foreground?.GetColor(null)
+            : null;
+          transformers.Add(new Ask.UI.Shared.TextEditor.BracesCommentColorizer(commentColor));
         }
         ApplyProtocolRuntimeColors();
         LogDebug($"Подсветка включена: {textEditor.SyntaxHighlighting?.Name}");
@@ -626,39 +636,6 @@ namespace UI.Controls.TextEditorControl
       if (highlightingColor != null)
         highlightingColor.Foreground = new SimpleHighlightingBrush(brush.Color);
     }
-
-    private static Stream? OpenHighlightingStream(string fileName)
-    {
-      foreach (var resourceUri in GetHighlightingResourceCandidates(fileName))
-      {
-        var resourceInfo = Application.GetResourceStream(resourceUri);
-        if (resourceInfo?.Stream != null)
-        {
-          return resourceInfo.Stream;
-        }
-      }
-
-      return null;
-    }
-
-    private static IEnumerable<Uri> GetHighlightingResourceCandidates(string fileName)
-    {
-      var preferredThemeFolder = ThemeSettings.CurrentTheme is ThemeMode.Light or ThemeMode.LightCustom
-        ? "Light"
-        : "Dark";
-
-      yield return BuildHighlightingResourceUri(preferredThemeFolder, fileName);
-
-      if (!string.Equals(preferredThemeFolder, "Dark", StringComparison.Ordinal))
-      {
-        yield return BuildHighlightingResourceUri("Dark", fileName);
-      }
-    }
-
-    private static Uri BuildHighlightingResourceUri(string themeFolder, string fileName) =>
-      new(
-        $"pack://application:,,,/Ask.UI;component/Resources/Assets/SyntaxHighlighting/{themeFolder}/{fileName}",
-        UriKind.Absolute);
 
     #region Конструкторы
 
@@ -696,6 +673,8 @@ namespace UI.Controls.TextEditorControl
         ReplaceFoldingMargin();
       }
 
+      PlaceLineNumberGutter();
+
       if (_markerService == null)
       {
         if (textEditor.Document == null)
@@ -711,9 +690,18 @@ namespace UI.Controls.TextEditorControl
           services.AddService(typeof(TextMarkerService), _markerService);
       }
 
-      Loaded += (s, e) =>
+      void OnSyntaxHighlighting(ThemeEvent.SyntaxHighlighting e) => ApplySyntaxHighlighting(e.IsEnabled);
+      void OnThemeChanged(ThemeEvent.Change _) => ApplySyntaxHighlighting(UserInterfaceConfig.GetSyntaxHighlighting());
+      Loaded += (_, _) =>
       {
+        EventAggregator.Subscribe<ThemeEvent.SyntaxHighlighting>(OnSyntaxHighlighting);
+        EventAggregator.Subscribe<ThemeEvent.Change>(OnThemeChanged);
         ApplySyntaxHighlighting(UserInterfaceConfig.GetSyntaxHighlighting());
+      };
+      Unloaded += (_, _) =>
+      {
+        EventAggregator.Unsubscribe<ThemeEvent.SyntaxHighlighting>(OnSyntaxHighlighting);
+        EventAggregator.Unsubscribe<ThemeEvent.Change>(OnThemeChanged);
       };
 
       HelpProvider.SetHelpKeyProvider(textEditor, () =>
@@ -724,13 +712,6 @@ namespace UI.Controls.TextEditorControl
           : sel;
       });
 
-      EventAggregator.Subscribe<ThemeEvent.SyntaxHighlighting>(
-        e => ApplySyntaxHighlighting(e.IsEnabled)
-      );
-
-      EventAggregator.Subscribe<ThemeEvent.Change>(
-        _ => ApplySyntaxHighlighting(UserInterfaceConfig.GetSyntaxHighlighting())
-      );
 
       if (textEditor.Document == null)
         textEditor.Document = new TextDocument();
@@ -740,6 +721,7 @@ namespace UI.Controls.TextEditorControl
       _liveDiagnostics = new Ask.UI.Controls.TextEditorControl.Diagnostics.LiveDiagnosticsController(textEditor);
       _inlineCommandSuggestion.Attach(_liveDiagnostics);
       _liveDiagnostics.Configure(FileType);
+      InitializeCommandSpacing();
     }
 
     /// <summary>
@@ -810,6 +792,33 @@ namespace UI.Controls.TextEditorControl
       textEditor.SetResourceReference(
         ICSharpCode.AvalonEdit.TextEditor.LineNumbersForegroundProperty,
         "TextEditorLineNumberBrush");
+    }
+
+    private void PlaceLineNumberGutter()
+    {
+      if (_lineNumberGutter is null)
+      {
+        _lineNumberGutter = new Border { Width = 8, IsHitTestVisible = false };
+        _lineNumberGutter.SetBinding(Border.BackgroundProperty, new Binding(nameof(textEditor.Background))
+        {
+          Source = textEditor,
+          Mode = BindingMode.OneWay
+        });
+        _lineNumberGutter.SetBinding(VisibilityProperty, new Binding(nameof(textEditor.ShowLineNumbers))
+        {
+          Source = textEditor,
+          Converter = new BooleanToVisibilityConverter(),
+          Mode = BindingMode.OneWay
+        });
+      }
+
+      var margins = textEditor.TextArea.LeftMargins;
+      if (margins.Count > 0 && ReferenceEquals(margins[margins.Count - 1], _lineNumberGutter))
+        return;
+
+      // Keep the gutter next to the text even when folding adds its own margin.
+      margins.Remove(_lineNumberGutter);
+      margins.Add(_lineNumberGutter);
     }
 
     /// <summary>

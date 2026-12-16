@@ -93,10 +93,11 @@ public static class ExecutionProtocolDiagnosticFormatter
     var payload = new CompressedProtocolPayload(
       environment,
       messageList.Select(ExecutionProtocolMessageSnapshot.FromModel).ToList(), logs);
-    byte[] json = JsonSerializer.SerializeToUtf8Bytes(payload);
+    // Serialize directly to the compressor instead of buffering the entire JSON.
     using var output = new MemoryStream();
-    using (var brotli = new BrotliStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
-      brotli.Write(json);
+    // Maximum Brotli compression stalls finalization on long diagnostic traces.
+    using (var brotli = new BrotliStream(output, CompressionLevel.Optimal, leaveOpen: true))
+      JsonSerializer.Serialize(brotli, payload);
 
     yield return CompressedProtocolMarker + Convert.ToBase64String(output.ToArray());
   }

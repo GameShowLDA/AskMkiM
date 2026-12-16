@@ -1,5 +1,3 @@
-using Ask.Core.Services.EventCore.Events;
-using Ask.Core.Services.EventCore.Services;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -11,6 +9,35 @@ using System.Windows.Media;
 namespace Ask.UI.Components.TextBoxPlaceholder
 {
   /// <summary>
+  /// Определяет, можно ли показать подсказку поверх пустого поля.
+  /// </summary>
+  internal sealed class EmptyInputTextConverter : IValueConverter
+  {
+    /// <inheritdoc />
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+      => value is string text && string.IsNullOrWhiteSpace(text);
+
+    /// <inheritdoc />
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+      => Binding.DoNothing;
+  }
+
+  internal sealed class InlineUnitConverter : IValueConverter
+  {
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+      var unit = (value as string)?.Trim().TrimStart(',').TrimStart() ?? string.Empty;
+      if (parameter is "HasUnit")
+        return unit.Length != 0;
+
+      return unit;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+      => Binding.DoNothing;
+  }
+
+  /// <summary>
   /// TextBox с Placeholder внутри самого поля.
   /// </summary>
   public partial class TextBoxPlaceholder : UserControl
@@ -18,6 +45,24 @@ namespace Ask.UI.Components.TextBoxPlaceholder
     /// <summary>
     /// Свойство зависимости для текста placeholder'а, отображаемого внутри поля ввода.
     /// </summary>
+    public static readonly DependencyProperty UseParameterFrameProperty =
+      DependencyProperty.Register(nameof(UseParameterFrame), typeof(bool), typeof(TextBoxPlaceholder), new PropertyMetadata(false));
+
+    public bool UseParameterFrame
+    {
+      get => (bool)GetValue(UseParameterFrameProperty);
+      set => SetValue(UseParameterFrameProperty, value);
+    }
+
+    public static readonly DependencyProperty UseRoundedFrameProperty =
+      DependencyProperty.Register(nameof(UseRoundedFrame), typeof(bool), typeof(TextBoxPlaceholder), new PropertyMetadata(false));
+
+    public bool UseRoundedFrame
+    {
+      get => (bool)GetValue(UseRoundedFrameProperty);
+      set => SetValue(UseRoundedFrameProperty, value);
+    }
+
     public static readonly DependencyProperty PlaceholderProperty =
         DependencyProperty.Register(
             nameof(Placeholder),
@@ -131,63 +176,16 @@ namespace Ask.UI.Components.TextBoxPlaceholder
     public TextBoxPlaceholder()
     {
       InitializeComponent();
-      Loaded += (_, _) => InitPlaceholder();
-      EventAggregator.Subscribe<ThemeEvent.Change>(OnThemeChanged);
-    }
-
-    private void InitPlaceholder()
-    {
-      if (string.IsNullOrWhiteSpace(Text))
-      {
-        InputBox.Text = Placeholder;
-        InputBox.Foreground = (Brush)FindResource("TestsInputDescriptionSolidColorBrush");
-      }
-      else
-      {
-        InputBox.Foreground = (Brush)FindResource("TestsInputHeaderSolidColorBrush");
-      }
     }
 
     /// <summary>
-    /// Обработчик события смены темы. Вызывается, когда тема меняется глобально.
+    /// Снимает подсветку ошибки при переходе в поле ввода.
     /// </summary>
-    private async void OnThemeChanged(ThemeEvent.Change e)
-    {
-      if (string.IsNullOrWhiteSpace(Text))
-      {
-        InputBox.Text = Placeholder;
-        InputBox.Foreground = (Brush)FindResource("TestsInputDescriptionSolidColorBrush");
-      }
-      else
-      {
-        InputBox.Foreground = (Brush)FindResource("TestsInputHeaderSolidColorBrush");
-      }
-    }
-
     private void InputBox_GotFocus(object sender, RoutedEventArgs e)
     {
       ClearError();
-
-      if (InputBox.Text == Placeholder)
-      {
-        InputBox.Text = "";
-      }
-
     }
 
-    private void InputBox_LostFocus(object sender, RoutedEventArgs e)
-    {
-      if (string.IsNullOrWhiteSpace(InputBox.Text) || InputBox.Text == Placeholder)
-      {
-        InputBox.Text = Placeholder;
-        InputBox.Foreground = (Brush)FindResource("TestsInputDescriptionSolidColorBrush");
-      }
-      else
-      {
-        Text = InputBox.Text;
-      }
-
-    }
 
     private void InputBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {

@@ -1,5 +1,8 @@
 using Ask.Core.Services.Errors.Models;
+using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
+using Ask.UI.Components.InputField;
 using Ask.UI.Components.InputField.Controls;
+using System.Globalization;
 
 namespace Ask.UI.UnitTests.Components.InputField
 {
@@ -91,6 +94,23 @@ namespace Ask.UI.UnitTests.Components.InputField
 
         Assert.Null(error);
       });
+    }
+
+    [Theory]
+    [InlineData(false, "", false)]
+    [InlineData(false, "1001", false)]
+    [InlineData(true, "1001", true)]
+    [InlineData(true, "0", true)]
+    [InlineData(true, "", true)]
+    [InlineData(true, "1", false)]
+    [InlineData(true, "1000", false)]
+    public void RangeWarning_OnlyShowsInvalidValueAfterLeavingEditor(bool hasLeftEditor, string value, bool showWarning)
+    {
+      var warning = new ElectricalRangeHintConverter().Convert(
+        new object[] { MeasurementTypeCommand.SI, "Allowed range: {0} {1}", ", MOhm", hasLeftEditor, value },
+        typeof(string), null!, CultureInfo.InvariantCulture);
+
+      Assert.Equal(showWarning ? "Allowed range: 1–1000 MOhm" : string.Empty, warning);
     }
 
     private static void RunInSta(Action action)

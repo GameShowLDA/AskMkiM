@@ -8,11 +8,19 @@
              d:DesignHeight="450" d:DesignWidth="800"
              xmlns:Protocol="clr-namespace:Ask.UI.Controls.ProtocolNew"
              xmlns:Custom="clr-namespace:Ask.UI.Components.InputField"
+             xmlns:commands="clr-namespace:Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;assembly=Ask.Core"
              >
     
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Header="СИ - Групповой метод">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
+    </UserControl.Resources>
+
+    <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}" Header="СИ - Групповой метод">
         <Protocol:ProtocolUI.ContentView>
-            <Custom:InputField Height="Auto" IsTimeVisible="True" IsVoltageVisible="True" IsBusVisible="True" UnitElectrical=",МОм"/>
+            <Custom:InputField Style="{StaticResource MetrologyInputFieldStyle}"
+                               VoltageRangeCommand="{x:Static commands:MeasurementTypeCommand.SI}"
+                               RequiredMeasurementFields="FirstPoint, LastPoint, Electrical, Time, Voltage"
+                               IsTimeVisible="True" IsVoltageVisible="True" IsBusVisible="True" UnitElectrical=",МОм"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>
     

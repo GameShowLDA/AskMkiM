@@ -200,16 +200,6 @@
 | 167 | — | Отмена |
 | 171 | ConvertButton | Конвертировать |
 
-### [MainWindow/Windows/RunAskMkiWindow.xaml](../../MainWindow/Windows/RunAskMkiWindow.xaml)
-
-| Строка | Элемент | Подпись / обозначение |
-| --- | --- | --- |
-| 161 | — | × |
-| 214 | — | Выбрать |
-| 252 | — | Выбрать |
-| 273 | — | Отмена |
-| 279 | RunButton | Запустить |
-
 ### [Message/MessageBoxCustom.xaml](../../Message/MessageBoxCustom.xaml)
 
 | Строка | Элемент | Подпись / обозначение |
@@ -279,13 +269,6 @@
 | Строка | Элемент | Подпись / обозначение |
 | --- | --- | --- |
 | 16 | — | Отправить |
-
-### [UI/Controls/Settings/AskMkiConfig/AskMkiGroupEditorDrawerControl.xaml](../../UI/Controls/Settings/AskMkiConfig/AskMkiGroupEditorDrawerControl.xaml)
-
-| Строка | Элемент | Подпись / обозначение |
-| --- | --- | --- |
-| 270 | — | Отменить |
-| 278 | — | Сохранить |
 
 ### [UI/Controls/Settings/DeviceConfig/Base/BaseSettingsConfig/DeviceSettingsControl.xaml](../../UI/Controls/Settings/DeviceConfig/Base/BaseSettingsConfig/DeviceSettingsControl.xaml)
 

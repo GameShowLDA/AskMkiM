@@ -69,7 +69,7 @@ namespace MainWindowProgram.ViewModels
 
     /// <summary>Команда загрузки архива в папку Archives.</summary>
     [RelayCommand]
-    private void UploadArchive() => _fileService.UploadArchive();
+    private Task UploadArchiveAsync() => _fileService.UploadArchiveAsync();
 
     /// <summary>Команда создания нового файла.</summary>
     [RelayCommand]
@@ -89,18 +89,11 @@ namespace MainWindowProgram.ViewModels
 
     /// <summary>Команда конвертации APK в APKW.</summary>
     [RelayCommand]
-    private void ConvertApkToApkw() => _fileService.ConvertApkToApkw();
+    private Task ConvertApkToApkwAsync() => _fileService.ConvertApkToApkwAsync();
 
     /// <summary>Команда конвертации APKW в APK.</summary>
     [RelayCommand]
     private void ConvertApkwToApk() => _fileService.ConvertApkwToApk();
 
-    /// <summary>Команда выполнения АСК-МКИ через старую программу mkiw.exe.</summary>
-    [RelayCommand]
-    private async Task RunAskMki() => await _fileService.RunAskMkiAsync();
-
-    /// <summary>Команда выполнения текущего открытого файла через старую программу АСК-МКИ.</summary>
-    [RelayCommand]
-    private async Task RunAskMkiActiveFile() => await _fileService.RunAskMkiActiveFileAsync();
   }
 }

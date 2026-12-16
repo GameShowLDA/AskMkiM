@@ -212,7 +212,7 @@ internal sealed class ApplicationAutoConfigurationService
 
     var defaultInterfaceSettings = await UserInterfaceConfig.GetParameterModel();
     defaultInterfaceSettings.Language = "ru";
-    defaultInterfaceSettings.Theme = ThemeMode.DarkCustom;
+    defaultInterfaceSettings.Theme = ThemeMode.Dark;
     defaultInterfaceSettings.UseSyntaxHighlighting = true;
     defaultInterfaceSettings.UseCommandBodyBackgroundHighlighting = true;
     defaultInterfaceSettings.UseChainPointBodyBackgroundHighlighting = true;

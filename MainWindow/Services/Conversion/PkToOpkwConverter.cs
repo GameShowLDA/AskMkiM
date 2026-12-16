@@ -41,7 +41,8 @@ namespace MainWindowProgram.Services.Conversion
 
         Directory.CreateDirectory(targetDirectory);
 
-        var sourceText = ReadSourceText(sourcePath);
+        var originalText = ReadSourceText(sourcePath);
+        var sourceText = NormalizeSourceText(originalText);
         var manager = new CommandTranslationManager();
         var translation = manager.BuildTranslation(sourceText);
         var warningCount = translation.Models.Sum(model => model.Warnings?.Count ?? 0);
@@ -63,7 +64,7 @@ namespace MainWindowProgram.Services.Conversion
         }
 
         var outputPath = BuildUniqueOutputPath(sourcePath, targetDirectory);
-        File.WriteAllText(outputPath, translation.FormattedText, new UTF8Encoding(false));
+        File.WriteAllText(outputPath, originalText, new UTF8Encoding(false));
 
         return new PkToOpkwConversionResult
         {
@@ -71,7 +72,7 @@ namespace MainWindowProgram.Services.Conversion
           OutputPath = outputPath,
           Success = true,
           ErrorCount = 0,
-          LinesCount = CountLines(translation.FormattedText),
+          LinesCount = CountLines(sourceText),
           WarningCount = warningCount,
         };
       }
@@ -120,11 +121,14 @@ namespace MainWindowProgram.Services.Conversion
         ? Encoding.UTF8
         : Encoding.GetEncoding(866);
 
-      return CommandTranslationManager.NormalizeCommandMnemonics(
-          TextSanitizer.RemoveLegacyControlChars(File.ReadAllText(path, encoding)))
+      return File.ReadAllText(path, encoding);
+    }
+
+    private static string NormalizeSourceText(string text) =>
+      CommandTranslationManager.NormalizeCommandMnemonics(TextSanitizer.RemoveLegacyControlChars(text))
         .Replace("\r\n", "\n")
         .Replace('\r', '\n');
-    }
+
     private static string BuildUniqueOutputPath(string inputPath, string outputDirectory)
     {
       var baseFileName = Path.GetFileNameWithoutExtension(inputPath);

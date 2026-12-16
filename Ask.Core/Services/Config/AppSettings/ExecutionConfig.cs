@@ -54,7 +54,12 @@ namespace Ask.Core.Services.Config.AppSettings
     /// </summary>
     /// <returns><see langword="true"/>, если выполнение останавливается при ошибке.</returns>
     public static bool GetStopOnErrorEnabled() => SettingsExecutionModel?.StopOnError ?? false;
-    public static void SetLegacyCompatibilityMode(bool enable) => SettingsExecutionModel.LegacyCompatibilityMode = enable;
+    public static void SetLegacyCompatibilityMode(bool enable)
+    {
+      if (SettingsExecutionModel.LegacyCompatibilityMode == enable) return;
+      SettingsExecutionModel.LegacyCompatibilityMode = enable;
+      SystemStateEventAdapter.RaiseLegacyCompatibilityModeChanged();
+    }
 
     /// <summary>
     /// Включает или отключает проверку питания перед запуском выполнения.
@@ -89,7 +94,6 @@ namespace Ask.Core.Services.Config.AppSettings
 
     public static Task SetExecutionModel(SettingsExecutionDto protocolModel)
     {
-      SetIdleMode(protocolModel.IdleModeExecution);
       SetErroneousMeasurementType(protocolModel.ErroneousMeasurementType);
       SetIsHardwareErrorSimulationMode(protocolModel.IsHardwareErrorSimulationMode);
       SettingsExecutionModel.StepByStepMode = false;
@@ -97,6 +101,8 @@ namespace Ask.Core.Services.Config.AppSettings
       SettingsExecutionModel.RepeatMeasurement = protocolModel.RepeatMeasurement;
       SetLegacyCompatibilityMode(protocolModel.LegacyCompatibilityMode);
       SetDisablePowerCheck(protocolModel.DisablePowerCheck);
+      if (GetIsIdleModeEnabled() != protocolModel.IdleModeExecution)
+        SetIdleMode(protocolModel.IdleModeExecution);
 
       return Task.CompletedTask;
     }

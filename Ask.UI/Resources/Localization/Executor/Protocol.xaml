@@ -2,13 +2,32 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:LocalizeStrings="clr-namespace:Ask.UI.Infrastructure.Localization">
 
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Mode_Working" Key="protocol.mode.working" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Mode_Idle" Key="protocol.mode.idle" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Banner_Working" Key="protocol.mode.banner.working" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Banner_Idle" Key="protocol.mode.banner.idle" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Header_File"        Key="protocol.header.file" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Header_Title"       Key="protocol.header.title" />
+
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Metrology_StartBlocked" Key="protocol.metrology.start.blocked" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Start" Key="protocol.metrology.button.start" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Repeat" Key="protocol.metrology.button.repeat" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Pause" Key="protocol.metrology.button.pause" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Continue" Key="protocol.metrology.button.continue" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_Stop" Key="protocol.metrology.button.stop" />
+
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_StepOver" Key="protocol.metrology.button.stepover" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_MetrologyBtn_StepInto" Key="protocol.metrology.button.stepinto" />
 
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Start"          Key="protocol.button.start" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Repeat"         Key="protocol.button.repeat" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Loop"           Key="protocol.button.loop" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Stop"           Key="protocol.button.stop" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Stopping"           Key="protocol.status.stopping" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Finalization_Finishing" Key="protocol.finalization.finishing" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Finalization_Collecting" Key="protocol.finalization.collecting" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Finalization_Saving" Key="protocol.finalization.saving" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Finalization_Failed" Key="protocol.finalization.archive_failed" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_StepOver"       Key="protocol.button.stepover" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_StepInto"       Key="protocol.button.stepinto" />
     <LocalizeStrings:LocalizedString x:Key="LS_Protocol_Btn_Continue"       Key="protocol.button.continue" />

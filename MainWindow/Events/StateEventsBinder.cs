@@ -30,7 +30,7 @@ namespace MainWindowProgram.Events
     {
       EventAggregator.Subscribe<SystemStateEvents.LockedChanged>(e => OnLockedChanged(e.IsLocked));
       EventAggregator.Subscribe<SystemStateEvents.AdminRightsChanged>(e => OnAdminRightsChanged(e.IsAdmin));
-      EventAggregator.Subscribe<SystemStateEvents.ControlProgramActiveChanged>(e => OnControlProgramActiveRightsChanged(e.IsControlProgramActive));
+      EventAggregator.Subscribe<SystemStateEvents.ControlProgramActiveChanged>(_ => _mainWindow.Dispatcher.Invoke(CommandManager.InvalidateRequerySuggested));
       EventAggregator.Subscribe<SystemStateEvents.ConsoleAccessChanged>(e => OnConsoleAccessChanged(e.IsEnabled));
       EventAggregator.Subscribe<SystemStateEvents.TestsMenuVisibilityChanged>(e => OnTestsMenuVisibilityChanged(e.IsVisible));
       EventAggregator.Subscribe<SystemStateEvents.PowerChanged>(OnPowerChanged);
@@ -217,19 +217,6 @@ namespace MainWindowProgram.Events
         _mainWindow.TestMenu.Visibility = isVisible
           ? Visibility.Visible
           : Visibility.Collapsed;
-      });
-    }
-
-    private void OnControlProgramActiveRightsChanged(bool isControlProgramActive)
-    {
-      Application.Current.Dispatcher.Invoke(() =>
-      {
-        _mainWindow.Translation.Visibility = Visibility.Visible;
-        _mainWindow.Translation.IsEnabled = true;
-        _mainWindow.Build.Visibility = Visibility.Visible;
-        _mainWindow.Build.IsEnabled = true;
-        _mainWindow.Run.Visibility = Visibility.Visible;
-        _mainWindow.Run.IsEnabled = true;
       });
     }
 

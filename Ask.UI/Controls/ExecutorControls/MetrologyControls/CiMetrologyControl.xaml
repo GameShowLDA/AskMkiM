@@ -6,12 +6,21 @@
              xmlns:local="clr-namespace:Ask.UI.Controls.ExecutorControls.MetrologyControls"
              xmlns:Protocol="clr-namespace:Ask.UI.Controls.ProtocolNew"
              xmlns:Custom="clr-namespace:Ask.UI.Components.InputField"
+             xmlns:commands="clr-namespace:Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;assembly=Ask.Core"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
     
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_CI}, Path=Value}">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
+    </UserControl.Resources>
+
+    <Protocol:ProtocolUI x:Name="ProtocolUI" IsMetrologyPanel="True" Style="{StaticResource MetrologyProtocolPanelStyle}"
+                         Header="{Binding Source={StaticResource LS_Menu_Test_Metrology_CI}, Path=Value}">
         <Protocol:ProtocolUI.ContentView>
-            <Custom:InputField Height="Auto" IsTimeVisible="True" IsVoltageVisible="True" UnitElectrical=",МОм"/>
+            <Custom:InputField Style="{StaticResource MetrologyInputFieldStyle}"
+                               ElectricalRangeCommand="{x:Static commands:MeasurementTypeCommand.SI}"
+                               RequiredMeasurementFields="FirstPoint, LastPoint, Electrical, Time, Voltage"
+                               IsTimeVisible="True" IsVoltageVisible="True" UnitElectrical=",МОм"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>
     

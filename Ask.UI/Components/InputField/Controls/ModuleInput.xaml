@@ -4,56 +4,87 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="clr-namespace:Ask.UI.Shared.Components.Icons"
              xmlns:inputControls="clr-namespace:Ask.UI.Components.TextBoxPlaceholder"
              mc:Ignorable="d"
              FocusVisualStyle="{x:Null}"
              d:DesignHeight="100"
              d:DesignWidth="250">
 
-    <Border CornerRadius="10">
+    <Border Margin="0" Padding="3,0,0,0" CornerRadius="10" BorderThickness="1"
+            Background="{DynamicResource MeasurementPointsHeaderBackgroundBrush}"
+            BorderBrush="{DynamicResource TestsInteractiveBorderSolidColorBrush}">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition/>
-                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-
-            <Border x:Name="HeaderBorder"
-                    Background="{DynamicResource TestsInputBackgroundHeaderPanelBrush}"
-                    Padding="5"
-                    CornerRadius="10,10,0,0">
-                <Grid>
-                    <TextBlock x:Name="EditingHeaderTextBlock"
-                               Text="{Binding Header, ElementName=Root}"
-                               FontFamily="{DynamicResource WinstonMedium}"
-                               TextWrapping="Wrap"
-                               FontSize="18"
-                               Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"
-                               Margin="0,5"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="ExecutionHeaderTextBlock"
-                               FontFamily="{DynamicResource WinstonMedium}"
-                               TextWrapping="Wrap"
-                               FontSize="18"
-                               Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"
-                               Margin="0,5"
-                               HorizontalAlignment="Center"
-                               Visibility="Collapsed">
-                        <Run Text="{Binding ExecutionHeader, ElementName=Root, Mode=OneWay}"/>
-                        <Run Text=": "/>
-                        <Run Text="{Binding Text, ElementName=Root, Mode=OneWay}"/>
-                    </TextBlock>
-                </Grid>
-            </Border>
-
-            <inputControls:TextBoxPlaceholder Grid.Row="1"
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="214"/>
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0" Margin="5,0">
+                <Path Width="18" Height="18" Margin="7,0,0,0" HorizontalAlignment="Left"
+                      VerticalAlignment="Center" Stretch="Uniform" StrokeThickness="2"
+                      Stroke="{DynamicResource NotificationInfoIconBrush}"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                    <Path.Style>
+                        <Style TargetType="Path">
+                            <Setter Property="Data" Value="M 2,3 L 18,3 18,17 2,17 Z M 6,8 L 14,8 M 6,12 L 14,12"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsNumberInputEnabled, ElementName=Root}" Value="False">
+                                    <Setter Property="Data" Value="M 3,4 L 17,4 M 3,10 L 17,10 M 3,16 L 17,16"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Path.Style>
+                </Path>
+                <TextBlock x:Name="EditingHeaderTextBlock"
+                           Text="{Binding Header, ElementName=Root}"
+                           Margin="42,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                           FontFamily="{DynamicResource WinstonMedium}" FontSize="14"
+                           Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+            </Grid>
+            <inputControls:TextBoxPlaceholder Grid.Column="1" MinHeight="44"
                                               x:Name="ModuleTextBox"
+                                              IsKeyboardFocusWithinChanged="ModuleTextBox_IsKeyboardFocusWithinChanged"
                                               FontFamily="{DynamicResource WinstonLight}"
                                               Placeholder="{Binding Placeholder, ElementName=Root}"
                                               Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
                                               IsNumberInputEnabled="{Binding IsNumberInputEnabled, ElementName=Root}"
-                                              Visibility="{Binding PlaceholderVisibility, ElementName=Root}"
-                                              Height="40"
+                                              UseParameterFrame="True"
                                               Background="{DynamicResource TestsInputBackgroundInputPanelBrush}"/>
+            <TextBlock x:Name="ExecutionHeaderTextBlock" Grid.ColumnSpan="2" MinHeight="44"
+                       Margin="47,0,8,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Visibility="Collapsed" FontFamily="{DynamicResource WinstonMedium}" FontSize="14"
+                       Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}">
+                <Run Text="{Binding ExecutionHeader, ElementName=Root, Mode=OneWay}"/>
+                <Run Text=": "/>
+                <Run Text="{Binding Text, ElementName=Root, Mode=OneWay}"/>
+            </TextBlock>
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="5,0,8,6" IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=RangeWarningText}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsExecuting, ElementName=Root}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <icons:TiangleWarningIcon Size="14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                <TextBlock x:Name="RangeWarningText" Grid.Column="1" Margin="10,0,0,0"
+                           Text="{Binding WarningText, ElementName=Root}"
+                           TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TestsInputHeaderSolidColorBrush}"/>
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

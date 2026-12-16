@@ -36,6 +36,9 @@ namespace MainWindowProgram.ViewModels
     [RelayCommand]
     private void Database() => _service.OpenDatabase();
 
+    [RelayCommand]
+    private void AutoTests() => _service.OpenAutoTests();
+
     /// <summary>Сбрасывает просмотр текущего выпуска для роли root.</summary>
     [RelayCommand]
     private async Task ResetReleaseNotesView() => await _service.ResetReleaseNotesViewAsync();

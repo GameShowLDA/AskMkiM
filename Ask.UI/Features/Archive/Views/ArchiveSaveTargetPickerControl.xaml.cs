@@ -1,7 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace Ask.UI.Features.Archive.Views
 {
@@ -10,6 +11,7 @@ namespace Ask.UI.Features.Archive.Views
     public ArchiveSaveTargetPickerControl()
     {
       InitializeComponent();
+      Loaded += (_, _) => ScheduleSelectionFocus();
     }
 
     public event RoutedEventHandler? CreateArchiveRequested;
@@ -18,12 +20,10 @@ namespace Ask.UI.Features.Archive.Views
 
     public string? SelectedArchivePath => (ArchivesListBox.SelectedItem as ArchiveItem)?.ArchivePath;
 
-    public void Initialize(FrameworkElement ownerElement, IReadOnlyList<string> archivePaths)
+    public void Initialize(IReadOnlyList<string> archivePaths, string fileName)
     {
-      ApplyTheme(ownerElement);
-      PromptTextBlock.Text = archivePaths.Count == 0
-        ? "Архивы не найдены. Создайте новый архив:"
-        : "Выберите архив для сохранения:";
+      SourceFileTextBlock.Text = fileName;
+      SourceFileTextBlock.ToolTip = fileName;
 
       ArchivesListBox.Items.Clear();
       foreach (var archivePath in archivePaths)
@@ -46,21 +46,39 @@ namespace Ask.UI.Features.Archive.Views
       ArchivesListBox.SelectedItem = archiveItem;
       ArchivesListBox.ScrollIntoView(archiveItem);
       UpdateSaveState();
+      ScheduleSelectionFocus();
     }
 
-    private void ApplyTheme(FrameworkElement ownerElement)
+    private void ScheduleSelectionFocus()
     {
-      Resources["DialogShellBackgroundBrush"] = ArchiveDialogStyling.GetBrush(ownerElement, "IsCheckedColorSolidColorBrush", Color.FromRgb(230, 232, 236));
-      Resources["DialogShellBorderBrush"] = ArchiveDialogStyling.GetBrush(ownerElement, "ForegroundSolidColorBrush60", Color.FromRgb(120, 130, 140));
-      Resources["DialogForegroundBrush"] = ArchiveDialogStyling.GetBrush(ownerElement, "ForegroundSolidColorBrush", Colors.Black);
-      Resources["DialogListBackgroundBrush"] = ArchiveDialogStyling.GetBrush(ownerElement, "PrimarySolidColorBrush", Color.FromRgb(239, 239, 224));
-      Resources["DialogListBorderBrush"] = ArchiveDialogStyling.GetBrush(ownerElement, "ForegroundSolidColorBrush60", Color.FromArgb(120, 0, 0, 0));
-      Resources["DialogListAccentBrush"] = ArchiveDialogStyling.GetBrush(ownerElement, "ActiveForegroundSolidColorBrush80", Color.FromArgb(120, 164, 235, 158));
+      // Wait for the modal window and the selected item container to finish loading.
+      _ = Dispatcher.InvokeAsync(() =>
+      {
+        if (!IsLoaded || !IsVisible)
+          return;
 
-      PromptTextBlock.FontFamily = ArchiveDialogStyling.GetMediumFontFamily();
-      ArchiveDialogStyling.TryApplyButtonStyle(ownerElement, CreateArchiveButton);
-      ArchiveDialogStyling.TryApplyButtonStyle(ownerElement, SaveButton);
-      ArchiveDialogStyling.TryApplyButtonStyle(ownerElement, CancelButton);
+        if (ArchivesListBox.SelectedItem is not { } selected)
+        {
+          CreateArchiveButton.Focus();
+          return;
+        }
+
+        ArchivesListBox.ScrollIntoView(selected);
+        ArchivesListBox.UpdateLayout();
+        if (ArchivesListBox.ItemContainerGenerator.ContainerFromItem(selected) is ListBoxItem item)
+          item.Focus();
+        else
+          ArchivesListBox.Focus();
+      }, DispatcherPriority.Input);
+    }
+
+    private void ArchivesListBox_OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+      if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || !SaveButton.IsEnabled)
+        return;
+
+      e.Handled = true;
+      ConfirmRequested?.Invoke(this, e);
     }
 
     private void ArchivesListBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -81,6 +99,7 @@ namespace Ask.UI.Features.Archive.Views
     private void UpdateSaveState()
     {
       SaveButton.IsEnabled = SelectedArchivePath != null;
+      EmptyState.Visibility = ArchivesListBox.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private sealed class ArchiveItem

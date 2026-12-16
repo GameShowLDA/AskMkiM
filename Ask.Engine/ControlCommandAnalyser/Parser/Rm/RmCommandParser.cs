@@ -1,5 +1,6 @@
 using Ask.Core.Services.Config.AppSettings;
 using Ask.Core.Services.Config.Base;
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
@@ -44,13 +45,17 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
       };
 
       var bodyBuilder = new StringBuilder();
-      var processedLines = CommentsParser.ParseComments(lines, model);
-      lines.Clear();
-      lines.AddRange(processedLines);
+      var bodyLines = new List<BodyLine>();
+      var sourceColumns = new Dictionary<int, List<int>>();
+      var processedLines = CommentsParser.ParseComments(lines, model, sourceColumns);
 
+      // CommentsParser retains the input row indices in lines, even when its
+      // compact result drops a blank or comment-only row.
       for (int i = 0; i < lines.Count; i++)
       {
-        var line = lines[i].Trim();
+        var source = lines[i];
+        int column = source.Length - source.TrimStart().Length;
+        var line = source.Trim();
         if (i == 0)
         {
           var match = Regex.Match(
@@ -58,16 +63,25 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
             @"^\s*\d+\s+[\p{L}_]{2,}(?=\s|$)\s*(.*)$",
             RegexOptions.IgnoreCase);
           if (match.Success)
-            line = match.Groups[1].Value.Trim();
+          {
+            column += match.Groups[1].Index;
+            line = match.Groups[1].Value.TrimEnd();
+          }
         }
 
-        if (!string.IsNullOrWhiteSpace(line))
-          bodyBuilder.AppendLine(line);
+        if (line.Length == 0)
+          continue;
+
+        bodyLines.Add(new BodyLine(bodyBuilder.Length, line.Length, i, column));
+        bodyBuilder.Append(line).Append('\n');
       }
+
+      lines.Clear();
+      lines.AddRange(processedLines);
 
       var body = bodyBuilder.ToString();
       model.PointsSourse = body.Trim();
-      var pairs = ParseParts(body, model);
+      var pairs = ParseParts(body, model, bodyLines, sourceColumns);
       model.Pairs = pairs;
 
       foreach (var pair in pairs)
@@ -76,26 +90,35 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
       return model;
     }
 
-    private List<RmPairModel> ParseParts(string body, RmCommandModel model)
+    private readonly record struct BodyLine(int Start, int Length, int Index, int Column);
+    private static readonly IComparer<BodyLine> BodyLineStartComparer =
+      Comparer<BodyLine>.Create((left, right) => left.Start.CompareTo(right.Start));
+
+    private List<RmPairModel> ParseParts(string body, RmCommandModel model,
+      List<BodyLine> bodyLines, Dictionary<int, List<int>> sourceColumns)
     {
       var result = new List<RmPairModel>();
       var hasPartSeparators = body.Contains('*');
       var sourceParts = hasPartSeparators
-        ? body.Replace("\r", string.Empty).Split('*')
+        ? body.Split('*')
         : new[] { body };
       ControlAddressTranslationEngine? translationEngine = null;
 
+      int nextPartOffset = 0;
       foreach (var sourcePart in sourceParts)
       {
+        int partOffset = nextPartOffset + sourcePart.Length - sourcePart.TrimStart().Length;
+        nextPartOffset += sourcePart.Length + 1; // include the separator
         var partText = sourcePart.Trim();
         if (partText.Length == 0)
           continue;
 
-        var part = CreatePart(partText, hasPartSeparators, model);
+        var part = CreatePart(partText, hasPartSeparators, model, out int partBodyOffset);
         translationEngine ??= new ControlAddressTranslationEngine(CreateTranslationOptions());
         var translation = translationEngine.Translate(part.SourceText);
         foreach (var diagnostic in translation.Diagnostics)
-          AddDiagnostic(model, diagnostic, part.SourceText);
+          AddDiagnostic(model, diagnostic, part.SourceText,
+            partOffset + partBodyOffset, bodyLines, sourceColumns);
 
         foreach (var duplicate in translation.Entries
           .GroupBy(entry => entry.MachineAddress)
@@ -203,15 +226,19 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
         .ToArray();
     }
 
-    private static RmPartModel CreatePart(string partText, bool requirePartNumber, RmCommandModel model)
+    private static RmPartModel CreatePart(string partText, bool requirePartNumber, RmCommandModel model,
+      out int partBodyOffset)
     {
       var part = new RmPartModel();
+      partBodyOffset = 0;
       var match = Regex.Match(partText, @"^\s*[Чч]\s*=\s*(?<number>\d+)\b\s*(?<tail>.*)$", RegexOptions.Singleline);
 
       if (match.Success)
       {
         part.PartNumber = int.Parse(match.Groups["number"].Value);
-        part.SourceText = match.Groups["tail"].Value.Trim();
+        var tail = match.Groups["tail"];
+        partBodyOffset = tail.Index + tail.Length - tail.Value.TrimStart().Length;
+        part.SourceText = tail.Value.Trim();
       }
       else
       {
@@ -272,7 +299,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
     private static void AddDiagnostic(
       RmCommandModel model,
       RmDiagnostic diagnostic,
-      string sourceText)
+      string sourceText,
+      int bodyOffset,
+      List<BodyLine> bodyLines,
+      Dictionary<int, List<int>> sourceColumns)
     {
       if (diagnostic.Severity != DiagnosticSeverity.Error)
         return;
@@ -283,11 +313,40 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
           ? sourceText[diagnostic.Span.Start..diagnostic.Span.End]
           : null;
 
-      model.Errors.Add(RmErrors.TranslationDiagnostic(
+      int lineNumber = model.StartLineNumber;
+      IssueSelectionHint? selection = null;
+      if (sourceFragment != null)
+      {
+        int start = bodyOffset + diagnostic.Span.Start;
+        int rowIndex = bodyLines.BinarySearch(
+          new BodyLine(start, 0, 0, 0), BodyLineStartComparer);
+        if (rowIndex < 0) rowIndex = ~rowIndex - 1;
+        if (rowIndex >= 0)
+        {
+          var row = bodyLines[rowIndex];
+          int offset = start - row.Start;
+          int length = Math.Min(diagnostic.Span.Length, row.Length - offset);
+          if (length > 0)
+          {
+            lineNumber += row.Index;
+            int column = row.Column + offset;
+            if (sourceColumns.TryGetValue(row.Index, out var columns))
+            {
+              length = columns[column + length - 1] - columns[column] + 1;
+              column = columns[column];
+            }
+            selection = new IssueSelectionHint(column, length);
+          }
+        }
+      }
+
+      var error = RmErrors.TranslationDiagnostic(
         diagnostic.Message,
         sourceFragment,
-        model.StartLineNumber,
-        $"{model.CommandNumber} {model.Mnemonic}"));
+        lineNumber,
+        $"{model.CommandNumber} {model.Mnemonic}");
+      error.SourceSelection = selection;
+      model.Errors.Add(error);
     }
 
   }

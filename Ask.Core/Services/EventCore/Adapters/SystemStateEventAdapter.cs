@@ -14,6 +14,11 @@ namespace Ask.Core.Services.EventCore.Adapters
   /// </remarks>
   public static class SystemStateEventAdapter
   {
+    private static long _analysisEnvironmentVersion;
+
+    /// <summary>Версия конфигурации, влияющей на анализ программ, в том числе для выгруженных редакторов.</summary>
+    public static long AnalysisEnvironmentVersion => System.Threading.Interlocked.Read(ref _analysisEnvironmentVersion);
+
     /// <summary>
     /// Генерирует событие изменения состояния питания.
     /// </summary>
@@ -98,7 +103,17 @@ namespace Ask.Core.Services.EventCore.Adapters
     /// <summary>
     /// Генерирует событие изменения состава или параметров оборудования.
     /// </summary>
-    public static void RaiseDeviceConfigurationChanged() =>
+    public static void RaiseDeviceConfigurationChanged()
+    {
+      System.Threading.Interlocked.Increment(ref _analysisEnvironmentVersion);
       EventAggregator.Publish(new SystemStateEvents.DeviceConfigurationChanged());
+    }
+
+    /// <summary>Генерирует событие изменения режима совместимости со старой системой.</summary>
+    public static void RaiseLegacyCompatibilityModeChanged()
+    {
+      System.Threading.Interlocked.Increment(ref _analysisEnvironmentVersion);
+      EventAggregator.Publish(new SystemStateEvents.LegacyCompatibilityModeChanged());
+    }
   }
 }

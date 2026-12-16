@@ -13,6 +13,16 @@
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Bus_Group_AB4" Key="input.bus.group.ab4" />
 
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Electrical_Title" Key="input.electrical.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ElectricalRange" Key="input.electrical.range" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ElectricalNumber" Key="input.electrical.number" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Title" Key="input.modeParameters.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Electrical" Key="input.modeParameters.electrical" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Time" Key="input.modeParameters.time" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Ramp" Key="input.modeParameters.ramp" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModeParameters_Voltage" Key="input.modeParameters.voltage" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_MeasurementPoints_Title" Key="input.measurementPoints.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_MeasurementPoints_First" Key="input.measurementPoints.first" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_MeasurementPoints_Second" Key="input.measurementPoints.second" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_First_Title" Key="input.first.title" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Second_Title" Key="input.second.title" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Time_Title" Key="input.time.title" />
@@ -21,9 +31,31 @@
 
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Placeholder" Key="input.placeholder" />
     <LocalizeStrings:LocalizedString x:Key="LS_Input_Placeholder_Time" Key="input.time.placeholder" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ExecutionRange" Key="input.time.range" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_RampRange" Key="input.timeramp.range" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_VoltageInteger" Key="input.voltage.integer" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_VoltageRange" Key="input.voltage.range" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_VoltageRangeExceptions" Key="input.voltage.range.exceptions" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Placeholder_Ramp" Key="input.timeramp.placeholder" />
     <LocalizeStrings:LocalizedString x:Key="LS_Unit_Seconds" Key="unit.seconds.suffix" />
     <LocalizeStrings:LocalizedString x:Key="LS_Unit_Volts" Key="unit.volts.suffix" />
 
     <LocalizeStrings:LocalizedString x:Key="Point_StartingPoint" Key="point.startingPoint" />
     <LocalizeStrings:LocalizedString x:Key="Point_FinalPoint" Key="point.finalPoint" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Title" Key="input.cross.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Tested" Key="input.cross.tested" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Tester" Key="input.cross.tester" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Points" Key="input.cross.points" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_ModuleExample" Key="input.cross.module.example" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_RangeExample" Key="input.cross.range.example" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_ModuleFormat" Key="input.cross.module.format" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_RangeFormat" Key="input.cross.range.format" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_Cross_Duplicate" Key="input.cross.duplicate" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_Title" Key="input.moduleself.title" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_Device" Key="input.moduleself.device" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_Type" Key="input.moduleself.type" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_DevicePrompt" Key="input.moduleself.device.prompt" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_ModuleSelf_TypePrompt" Key="input.moduleself.type.prompt" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_SystemSelf_Scope" Key="input.systemself.scope" />
+    <LocalizeStrings:LocalizedString x:Key="LS_Input_SystemSelf_Description" Key="input.systemself.description" />
 </ResourceDictionary>

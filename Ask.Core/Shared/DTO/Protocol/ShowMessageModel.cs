@@ -1,7 +1,8 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Ask.Core.Shared.DTO.Protocol
 {
@@ -54,13 +55,13 @@ namespace Ask.Core.Shared.DTO.Protocol
     /// Сообщение и цвет для успешного выполнения.
     /// </summary>
     static public (string Title, Color TitleColor) SuccessMessage =>
-      ("НОРМА", GetResourceColor("TestsProtocolMessageSuccesForeground", Colors.Green));
+      ("НОРМА", GetThemePalette().Success ?? Colors.Green);
 
     /// <summary>
     /// Сообщение и цвет для ошибки.
     /// </summary>
     static public (string Title, Color TitleColor) ErrorMessage =>
-      ("БРАК", GetResourceColor("TestsProtocolMessageErrorForeground", Colors.Red));
+      ("БРАК", GetThemePalette().Error ?? Colors.Red);
 
     /// <summary>
     /// Признак режима измерения.
@@ -204,23 +205,8 @@ namespace Ask.Core.Shared.DTO.Protocol
             break;
 
           case MessageType.Command:
-            try
-            {
-              if (System.Windows.Application.Current != null)
-              {
-                System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                {
-                  if (System.Windows.Application.Current?.Resources["YellowColorSolidColorBrush"] is SolidColorBrush brush)
-                  {
-                    MessageColor = brush.Color;
-                  }
-                });
-              }
-            }
-            catch (Exception)
-            {
-
-            }
+            if (GetThemePalette().Command is { } commandColor)
+              MessageColor = commandColor;
             break;
         }
       }
@@ -241,22 +227,10 @@ namespace Ask.Core.Shared.DTO.Protocol
       IndentLevel = 0;
       IsMeasurement = false;
 
-      try
-      {
-        if (System.Windows.Application.Current != null)
-        {
-          System.Windows.Application.Current.Dispatcher.Invoke(() =>
-          {
-            HeaderColor = ((SolidColorBrush)Application.Current.Resources["TestsProtocolHeaderForeground"]).Color;
-            MessageColor = ((SolidColorBrush)Application.Current.Resources["TestsProtocolMessageForeground"]).Color;
-            TimeColor = ((SolidColorBrush)Application.Current.Resources["TestsProtocolTimeForeground"]).Color;
-          });
-        }
-      }
-      catch (Exception)
-      {
-
-      }
+      var palette = GetThemePalette();
+      HeaderColor = palette.Header;
+      MessageColor = palette.Message;
+      TimeColor = palette.Time;
     }
 
     /// <summary>
@@ -303,58 +277,74 @@ namespace Ask.Core.Shared.DTO.Protocol
       }
     }
 
-    public Color? GetColorMessage()
+    public Color? GetColorMessage() => Status switch
     {
-      if (Status == MessageType.NoResponse)
-      {
-        return Color.FromRgb(255, 51, 51);
-      }
-      if (Status == MessageType.Success)
-      {
-        return SuccessMessage.TitleColor;
-      }
-      else if (Status == MessageType.Error)
-      {
-        return ErrorMessage.TitleColor;
-      }
-      else if (Status == MessageType.Command)
-      {
-        Color? color = null;
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-        {
-          if (System.Windows.Application.Current?.Resources["YellowColorSolidColorBrush"] is SolidColorBrush brush)
-          {
-            color = brush.Color;
-          }
-        });
+      MessageType.NoResponse => Color.FromRgb(255, 51, 51),
+      MessageType.Success => SuccessMessage.TitleColor,
+      MessageType.Error => ErrorMessage.TitleColor,
+      MessageType.Command => GetThemePalette().Command,
+      MessageType.CommandBlock => GetThemePalette().CommandBlock,
+      _ => null,
+    };
 
-        return color;
-      }
-      else if (Status == MessageType.CommandBlock)
+    private sealed record ProtocolThemePalette(
+      Color? Header, Color? Message, Color? Time, Color? Success, Color? Error,
+      Color? Command, Color? CommandBlock, Color? Plain);
+
+    private static readonly ProtocolThemePalette EmptyPalette = new(null, null, null, null, null, null, null, null);
+    private static volatile ProtocolThemePalette? _themePalette;
+
+    public static Color PlainTextColor => GetThemePalette().Plain ?? GetThemePalette().Header ?? Colors.Black;
+
+    // Refresh after the resource dictionary has been replaced. Background producers read
+    // value types from the snapshot and don't touch WPF brushes or the dispatcher per row.
+    public static void RefreshThemePalette()
+    {
+      if (Application.Current is not { } app || !app.Dispatcher.CheckAccess()) return;
+
+      Color? Read(string resourceKey) => app.TryFindResource(resourceKey) switch
       {
-        Color? color = null;
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-        {
-          if (System.Windows.Application.Current?.Resources["LightBlueColorSolidColorBrush"] is SolidColorBrush brush)
-          {
-            color = brush.Color;
-          }
-        });
+        SolidColorBrush brush => brush.Color,
+        Color color => color,
+        _ => null,
+      };
 
-        return color;
-      }
-
-      return null;
+      _themePalette = new ProtocolThemePalette(
+        Read("TestsProtocolHeaderForeground"),
+        Read("TestsProtocolMessageForeground"),
+        Read("TestsProtocolTimeForeground"),
+        Read("TestsProtocolMessageSuccesForeground"),
+        Read("TestsProtocolMessageErrorForeground"),
+        Read("YellowColorSolidColorBrush"),
+        Read("LightBlueColorSolidColorBrush"),
+        Read("tests.protocol.message.header.foreground"));
     }
 
-    private static Color GetResourceColor(string resourceKey, Color fallbackColor)
+    private static ProtocolThemePalette GetThemePalette()
     {
-      if (Application.Current?.Resources[resourceKey] is SolidColorBrush brush)
+      var current = _themePalette;
+      if (current != null) return current;
+      if (Application.Current is not { } app || app.Dispatcher.HasShutdownStarted)
+        return EmptyPalette;
+
+      if (app.Dispatcher.CheckAccess())
+        RefreshThemePalette();
+      else
       {
-        return brush.Color;
+        try
+        {
+          app.Dispatcher.Invoke(() =>
+          {
+            if (_themePalette == null) RefreshThemePalette();
+          }, DispatcherPriority.Background);
+        }
+        catch (OperationCanceledException) when (app.Dispatcher.HasShutdownStarted)
+        {
+          return EmptyPalette;
+        }
       }
 
-      return fallbackColor;
+      return _themePalette ?? EmptyPalette;
     }
 
     /// <summary>

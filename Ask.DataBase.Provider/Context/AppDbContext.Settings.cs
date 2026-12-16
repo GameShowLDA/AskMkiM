@@ -5,6 +5,16 @@ namespace Ask.DataBase.Provider.Context
 {
   public partial class AppDbContext
   {
+    public DbSet<RoleSettingsDto> RoleSettings => Set<RoleSettingsDto>();
+
+    public DbSet<UiLayoutDto> UiLayouts => Set<UiLayoutDto>();
+
+    private static void ConfigureSettingsKeys(ModelBuilder modelBuilder)
+    {
+      modelBuilder.Entity<RoleSettingsDto>().ToTable(nameof(RoleSettings)).HasKey(x => new { x.Role, x.Section });
+      modelBuilder.Entity<UiLayoutDto>().ToTable(nameof(UiLayouts)).HasKey(x => new { x.Workspace, x.Role });
+    }
+
     /// <summary>
     /// Таблица настроек протокола.
     /// </summary>

@@ -22,6 +22,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Ie
   [AllowedKeys(Core.Shared.Metadata.Enums.TranslationEnums.AlgorithmKey.Д)]
   internal class IeCommandParser : CommandParserBase<IeCommandModel>
   {
+    private readonly IeParameterPipeline parameters;
+
+    public IeCommandParser() : this(false) { }
+
+    internal IeCommandParser(bool referenceMeter) => parameters = new(referenceMeter);
+
     /// <summary>
     /// Определяет, может ли парсер обработать указанную мнемонику.
     /// </summary>
@@ -55,7 +61,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Ie
     /// <param name="lines">Исходные строки команды.</param>
     /// <returns>Строка без обработанных параметров.</returns>
     protected override string ParseParameters(IeCommandModel model, string remainder, ParameterContext ctx, List<string> lines)
-      => IeParameterPipeline.Execute(model, remainder, ctx);
+      => parameters.Execute(model, remainder, ctx);
 
     /// <summary>
     /// Выполняет проверку корректности порядка параметров.

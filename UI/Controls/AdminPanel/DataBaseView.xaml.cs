@@ -1,3 +1,4 @@
+using Ask.Core.Shared.DTO.Settings;
 using Ask.DataBase.Provider.Context;
 using Message;
 using Microsoft.EntityFrameworkCore;
@@ -17,18 +18,19 @@ namespace UI.Controls.AdminPanel
   public partial class DataBaseView : UserControl
   {
     private readonly DbContext _context;
-    private readonly MethodInfo _setMethod;
+    private static readonly MethodInfo LoadRowsMethod = typeof(DataBaseView)
+      .GetMethod(nameof(LoadRows), BindingFlags.Instance | BindingFlags.NonPublic)!;
     private readonly List<TableItem> _tables = new();
     private DatabaseTableView? _activeTableView;
     private TableItem? _currentTable;
     private bool _suppressSelectionChange;
 
-    public DataBaseView()
+    public DataBaseView() : this(new AppDbContext()) { }
+
+    internal DataBaseView(AppDbContext context)
     {
       InitializeComponent();
-      _context = new AppDbContext();
-      _setMethod = typeof(DbContext).GetMethod(nameof(DbContext.Set), Type.EmptyTypes)
-        ?? throw new InvalidOperationException("Не удалось найти метод DbContext.Set().");
+      _context = context;
 
       LoadTableList();
       TablesList.ItemsSource = _tables;
@@ -110,22 +112,48 @@ namespace UI.Controls.AdminPanel
     private void LoadTable(TableItem selected)
     {
       _currentTable = selected;
-      var data = LoadTableRows(selected.EntityType);
+      var data = LoadTableRows(selected);
       var tableView = new DatabaseTableView();
-      tableView.SetData(selected.Name, data);
-      tableView.SetReadOnlyProperties(GetKeyPropertyNames(selected.EntityType));
-      tableView.SaveRequested += OnSaveRequested;
-      tableView.ResetRequested += OnResetRequested;
+      tableView.SetData(selected.Name, data, selected.IsReadOnly);
+      if (!selected.IsReadOnly)
+      {
+        tableView.SetReadOnlyProperties(GetKeyPropertyNames(selected.EntityType));
+        tableView.SaveRequested += OnSaveRequested;
+        tableView.ResetRequested += OnResetRequested;
+      }
       _activeTableView = tableView;
       TableContent.Content = tableView;
     }
 
-    private IList LoadTableRows(Type entityType)
+    private IList LoadTableRows(TableItem table) =>
+      (IList)LoadRowsMethod.MakeGenericMethod(table.EntityType).Invoke(this, new object[] { table.IsReadOnly })!;
+
+    private IList LoadRows<TEntity>(bool readOnly) where TEntity : class
     {
-      var generic = _setMethod.MakeGenericMethod(entityType);
-      var set = generic.Invoke(_context, null);
-      var queryable = (IQueryable)set;
-      return queryable.Cast<object>().ToList();
+      var rows = _context.Set<TEntity>();
+      if (typeof(TEntity) == typeof(UiLayoutDto))
+      {
+        return _context.Set<UiLayoutDto>().AsNoTracking().AsEnumerable()
+          .Select(row => new
+          {
+            row.Workspace,
+            row.Role,
+            LayoutJson = DecodeLayoutText(row.LayoutJson),
+            DisplayXml = DecodeLayoutText(row.DisplayXml)
+          })
+          .ToList();
+      }
+      return (readOnly ? rows.AsNoTracking() : rows).ToList();
+    }
+
+    private static string? DecodeLayoutText(byte[]? bytes)
+    {
+      if (bytes == null)
+        return null;
+
+      using var stream = new System.IO.MemoryStream(bytes, writable: false);
+      using var reader = new System.IO.StreamReader(stream);
+      return reader.ReadToEnd();
     }
 
     private IEnumerable<string> GetKeyPropertyNames(Type entityType)
@@ -151,7 +179,7 @@ namespace UI.Controls.AdminPanel
       }
 
       _context.ChangeTracker.Clear();
-      var data = LoadTableRows(_currentTable.EntityType);
+      var data = LoadTableRows(_currentTable);
       _activeTableView.ReplaceRows(data);
     }
 
@@ -194,6 +222,9 @@ namespace UI.Controls.AdminPanel
       public string Name { get; }
 
       public Type EntityType { get; }
+
+      public bool IsReadOnly =>
+        EntityType == typeof(RoleSettingsDto) || EntityType == typeof(UiLayoutDto);
     }
   }
 }

@@ -88,7 +88,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
               measurementTarget,
               context.MessageService);
 
-            messages.Errors.Add(errorMessageModels);
+            messages.AddError(errorMessageModels);
             await ExecutionMessages.PublishDebugAsync(
               $"Добавлена ошибка: {errorMessageModels}",
               context.MessageService);
@@ -173,7 +173,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
                 measurementTarget,
                 context.MessageService,
                 connectionError);
-              messages.Errors.Add(errorMessageModels);
+              messages.AddError(errorMessageModels);
               context.CommandManager.AddErrorMethod(
                 EhtErrors.PointNotConnected($"{baseCommandModel.CommandNumber} {baseCommandModel.Mnemonic}",
                 $"{point.Mnemonic}{machineAdress}",
@@ -342,7 +342,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
 
               if (!succes && !isAboveUpperBound)
               {
-                messages.Errors.Add(message);
+                messages.AddError(message);
                 context.CommandManager.AddErrorMethod(
                   EhtErrors.ResistanceOutOfRange($"{baseCommandModel.CommandNumber} {baseCommandModel.Mnemonic}",
                   result,
@@ -360,7 +360,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
 
               if (context.IsProtocolAttribute)
               {
-                messages.Info.Add(MeasurementMessages.BuildMeasurementResultMessage(
+                messages.AddInformation(MeasurementMessages.BuildMeasurementResultMessage(
                   context.TypeCommand,
                   new MeasurementRange(result, context.LowerLimit, context.HigherLimit),
                   $"{_basePoint.Mnemonic}{machineAdressFirst},{point.Mnemonic}{machineAdressSecond}"));

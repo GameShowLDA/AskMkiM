@@ -187,17 +187,17 @@ namespace UI.Controls.Settings.Protocol
       if (readonlyLines == null)
         return;
 
-      foreach (var line in readonlyLines.Where(s => !string.IsNullOrEmpty(s)))
+      var mandatory = readonlyLines.Where(line => !string.IsNullOrEmpty(line)).ToArray();
+      foreach (var docLine in _document.Lines)
       {
-        foreach (var docLine in _document.Lines)
-        {
-          string lineText = _document.GetText(docLine);
+        var text = _document.GetText(docLine);
+        if (!mandatory.Any(line => text.Contains(line, StringComparison.Ordinal)))
+          continue;
 
-          if (lineText.Contains(line, StringComparison.Ordinal))
-          {
-            _protected.Add(_document.CreateAnchor(docLine.Offset, docLine.Length));
-          }
-        }
+        // Keep the line break with its protected text. Otherwise Select All / Delete
+        // leaves only the three snippets concatenated as one broken template.
+        int end = docLine.LineNumber < _document.LineCount ? _document.GetLine(docLine.LineNumber + 1).Offset : docLine.Offset + docLine.Length;
+        _protected.Add(_document.CreateAnchor(docLine.Offset, end - docLine.Offset));
       }
     }
 

@@ -8,6 +8,8 @@ using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
 {
+  internal sealed record BusInventory(int[] Chassis, int[] Racks);
+
   /// <summary>
   /// Вспомогательный парсер структуры шин (Ш) для команды ВШ.
   /// Извлекает из строки указания шин и формирует структуру
@@ -20,12 +22,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
     /// </summary>
     /// <param name="input">Исходная строка команды.</param>
     /// <param name="model">Модель команды ВШ.</param>
+    /// <param name="inventory">Фиксированный профиль теста или null для штатной конфигурации.</param>
     /// <returns>Обновлённая модель с заполненной структурой шин.</returns>
     /// <remarks>
     /// Поддерживает указание конкретного номера (например, 4Ш:2)
     /// или применение ко всем доступным стойкам/шасси.
     /// </remarks>
-    public static VshCommandModel ParseVshCommand(string input, VshCommandModel model)
+    public static VshCommandModel ParseVshCommand(string input, VshCommandModel model, BusInventory? inventory = null)
     {
       var regex = new Regex(
           @"(?<![\p{L}\d])(?<prefix>[2468К])Ш(?:\s*:\s*(?<value>\d+))?",
@@ -42,25 +45,22 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
         int? value = match.Groups["value"].Success
             ? int.Parse(match.Groups["value"].Value)
             : null;
-        var managerShassi = ChassisManagers.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
+        int? first = inventory == null
+          ? ChassisManagers.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault()?.Number
+          : inventory.Chassis.Cast<int?>().FirstOrDefault();
         if (value == null)
         {
-          if (managerShassi != null)
-          {
-            busDictionary = ManageBusStructure(model, prefix, managerShassi.Number, busDictionary);
-          }
-          var managerRack = Racks.GetAllAsync().GetAwaiter().GetResult();
-          if (managerRack != null && managerRack.Count > 0)
-          {
-            foreach (var rack in managerRack)
-            {
-              busDictionary = ManageBusStructure(model, prefix, rack.Number, busDictionary);
-            }
-          }
+          if (first != null)
+            busDictionary = ManageBusStructure(model, prefix, first, busDictionary, inventory);
+
+          var racks = inventory == null
+            ? Racks.GetAllAsync().GetAwaiter().GetResult()?.Select(rack => (int?)rack.Number)
+            : inventory.Racks.Cast<int?>();
+          foreach (var number in racks ?? [])
+            busDictionary = ManageBusStructure(model, prefix, number, busDictionary, inventory);
           continue;
         }
-
-        busDictionary = ManageBusStructure(model, prefix, value, busDictionary);
+        busDictionary = ManageBusStructure(model, prefix, value, busDictionary, inventory);
       }
       model.BusStructure = busDictionary;
       ParseBlockConnections(input, model);
@@ -193,7 +193,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
       VshCommandModel model,
       string prefix,
       int? standNumber,
-      Dictionary<BusStructureEnum.Type, List<int?>> busDictionary)
+      Dictionary<BusStructureEnum.Type, List<int?>> busDictionary, BusInventory? inventory)
     {
       if (string.IsNullOrWhiteSpace(prefix))
         return busDictionary;
@@ -223,10 +223,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
 
       if (standNumber.HasValue)
       {
-        var chassisManager = ChassisManagers.GetAllAsync().GetAwaiter().GetResult();
-
-        bool rackExists = chassisManager.Any(c => c.Number == standNumber.Value);
-
+        bool rackExists = inventory == null
+          ? ChassisManagers.GetAllAsync().GetAwaiter().GetResult().Any(c => c.Number == standNumber.Value)
+          : inventory.Chassis.Contains(standNumber.Value);
         if (!rackExists)
         {
           model.Errors.Add(

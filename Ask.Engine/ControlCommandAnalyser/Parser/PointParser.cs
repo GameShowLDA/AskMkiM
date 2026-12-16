@@ -10,6 +10,7 @@ using Ask.DataBase.Engine.Static.Devices;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Chains;
 using Newtonsoft.Json.Linq;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser
@@ -155,7 +156,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       if (next.Contains('#') || next.Contains(','))
         return false;
 
-      var expanded = ExpandRangeToken(tokens[0] + next, errors);
+      var expanded = ExpandRangeToken(tokens[0] + next, errors, model);
       if (expanded.Count == 0)
         return false;
 
@@ -246,12 +247,24 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       {
         if (tok.Contains("-*"))
         {
-          ValidateExpandedRangeNotation(tok, errors);
-
           var expanded = ExpandRangeToken(tok, errors, model);
 
           if (expanded.Count == 0)
             continue;
+
+          if (rawTokens.Count == 1)
+          {
+            foreach (var point in expanded)
+            {
+              var (pointErrors, pointGroup) = CreateSinglePointGroup(point, model, rm);
+              if (pointErrors.Count > 0)
+                errors.AddRange(pointErrors);
+              else
+                result.Add(pointGroup);
+            }
+
+            continue;
+          }
 
           currentChain.Add(expanded.First());
           ValidateSinglePoint(model, currentChain, part, errors);
@@ -458,33 +471,6 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       return (connected, disconnected);
     }
 
-    private static void ValidateExpandedRangeNotation(string token, List<ErrorItem> errors)
-    {
-      var normalized = NormalizeRangeToken(token);
-
-      if (!TrySplitRange(normalized, out var left, out var right))
-        return;
-
-      if (!TrySplitPrefixAndNumber(left, out var leftPrefix, out _))
-        return;
-
-      if (!TrySplitPrefixAndNumber(right, out var rightPrefix, out _))
-        return;
-
-      if (!string.IsNullOrEmpty(leftPrefix) &&
-          string.Equals(leftPrefix, rightPrefix, StringComparison.OrdinalIgnoreCase))
-      {
-        errors.Add(new ErrorItem
-        {
-          Description =
-            $"Недопустимая запись диапазона: {token}. " +
-            $"Используйте сокращённую форму: {left}-*{right.Replace(rightPrefix, "")}",
-          Code = ErrorCode.Gen_InvalidRange,
-          SourceFragment = token
-        });
-      }
-    }
-
     private static List<string> ExpandDeletionTokens(string expr, List<ErrorItem> errors)
     {
       var result = new List<string>();
@@ -523,7 +509,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     {
       var result = new List<string>();
 
+      var sourceToken = token;
       token = NormalizeRangeToken(token);
+      // A step belongs to the scheme's range, not to a bus or an exclusion list.
+      if (model != null && (token.Contains('(') || token.Contains(')')))
+        return ExpandSteppedRange(token, sourceToken, errors, model);
 
       if (TryExpandCompactSuffixRange(token, out var compactExpanded))
       {
@@ -553,6 +543,85 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         return result;
 
       return GenerateRangeValues(prefix, start, end);
+    }
+
+    private const int MaxSteppedRangePoints = 100_000;
+    private static readonly Regex StepPattern = new(@"^([^()]+)\(([+-]?[0-9]+(?:\.[0-9]+)?)\)$");
+    private static readonly Regex DecimalPointPattern = new(@"^(.*?)([0-9]+)\.([0-9]+)$");
+
+    private static List<string> ExpandSteppedRange(
+      string token, string sourceToken, List<ErrorItem> errors, BaseCommandModel model)
+    {
+      var match = StepPattern.Match(token);
+      if (!match.Success || !TrySplitRange(match.Groups[1].Value, out var left, out var right))
+        return Invalid("Неверная запись шага диапазона");
+
+      var stepText = match.Groups[2].Value;
+      int precision = stepText.Contains('.') ? stepText.Length - stepText.IndexOf('.') - 1 : 0;
+      if (precision > 18 ||
+          !long.TryParse(stepText.Replace(".", ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long step) ||
+          step == 0 || step == long.MinValue)
+        return Invalid("Недопустимый шаг диапазона");
+
+      string prefix;
+      long start, end;
+      bool completed = false;
+      if (precision == 0)
+      {
+        if (!TryParseRangeBounds(sourceToken, left, right, errors, out prefix, out int first, out int last, out completed))
+          return new List<string>();
+        start = first;
+        end = last;
+      }
+      else
+      {
+        // Work in fixed-point units so formatting keeps the exact precision of the addresses.
+        if (!TryParseDecimalPoint(left, precision, out prefix, out start) ||
+            !TryParseDecimalPoint(right, precision, out string rightPrefix, out end) ||
+            !AreRangePrefixesCompatible(prefix, rightPrefix))
+          return Invalid("Границы дробного диапазона должны иметь совместимые префиксы и ту же точность, что и шаг");
+      }
+
+      long distance = end - start;
+      if (distance != 0 && Math.Sign(distance) != Math.Sign(step))
+        return Invalid("Знак шага не соответствует направлению диапазона");
+      if (distance % step != 0)
+        return Invalid("Шаг не приводит к конечной точке диапазона");
+
+      long intervals = distance / step;
+      if (intervals >= MaxSteppedRangePoints)
+        return Invalid("Слишком много точек в диапазоне");
+
+      if (completed)
+        AddCompletedRangeWarning(model, sourceToken);
+
+      var values = new List<string>((int)intervals + 1);
+      string format = $"D{precision + 1}";
+      for (long i = 0; i <= intervals; i++)
+      {
+        var number = (start + i * step).ToString(format, CultureInfo.InvariantCulture);
+        if (precision != 0)
+          number = number.Insert(number.Length - precision, ".");
+        values.Add(prefix + number);
+      }
+
+      return values;
+
+      List<string> Invalid(string message)
+      {
+        AddRangeError(errors, $"{message}: {sourceToken}.", sourceToken);
+        return new List<string>();
+      }
+    }
+
+    private static bool TryParseDecimalPoint(string token, int precision, out string prefix, out long number)
+    {
+      var match = DecimalPointPattern.Match(token);
+      prefix = match.Groups[1].Value;
+      number = 0;
+      return match.Success && match.Groups[3].Length == precision &&
+        long.TryParse(match.Groups[2].Value + match.Groups[3].Value,
+          NumberStyles.None, CultureInfo.InvariantCulture, out number);
     }
 
     /// <summary>
@@ -783,10 +852,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         }
 
         var tailMatch = Regex.Match(tail, @"^(.*?)(\d+)$");
-        if (tailMatch.Success)
+        if (tailMatch.Success && int.TryParse(tailMatch.Groups[2].Value, out number))
         {
           prefix = basePrefix + tailMatch.Groups[1].Value;
-          number = int.Parse(tailMatch.Groups[2].Value);
           return true;
         }
 
@@ -794,10 +862,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       }
 
       var match = Regex.Match(token, @"^(.*?)(\d+)$");
-      if (match.Success)
+      if (match.Success && int.TryParse(match.Groups[2].Value, out number))
       {
         prefix = match.Groups[1].Value;
-        number = int.Parse(match.Groups[2].Value);
         return true;
       }
 
@@ -822,7 +889,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// </summary>
     public static (Dictionary<SwitchingBus, List<PointModel>>, List<ErrorItem>)
     ParseBusPoints(string expr, RmCommandModel rmCommandModel,
-                   int lineNumber, string command)
+                   int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus = null)
     {
       if (!HasPointsMap(rmCommandModel))
         return (null, null);
@@ -843,7 +910,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
           continue;
 
         var tokens = ExpandBusTokens(pointsPart, errors);
-        ProcessBusTokens(tokens, bus, rmCommandModel, buses, errors, lineNumber, command);
+        ProcessBusTokens(tokens, bus, rmCommandModel, buses, errors, lineNumber, command, referenceBus);
       }
 
       CommandPostAnalyzer.CollapseUnknownPointErrors(errors, sourceExpression);
@@ -910,7 +977,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// Создаёт PointModel и выполняет бизнес-валидацию.
     /// </summary>
     private static void ProcessBusTokens(List<string> tokens, SwitchingBus bus, RmCommandModel rm, Dictionary<SwitchingBus, List<PointModel>> buses,
-      List<ErrorItem> errors, int lineNumber, string command)
+      List<ErrorItem> errors, int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus)
     {
       foreach (var token in tokens)
       {
@@ -924,7 +991,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         point.Mnemonic = token;
 
         if (!TryValidateBusSupport(
-          point, bus, token, errors, lineNumber, command))
+          point, bus, token, errors, lineNumber, command, referenceBus))
           continue;
 
         if (!buses.TryGetValue(bus, out var list))
@@ -946,15 +1013,16 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       string sourceToken,
       List<ErrorItem> errors,
       int lineNumber,
-      string command)
+      string command,
+      Func<int, int, SwitchingBusNew?>? referenceBus)
     {
-      var module = RelaySwitchModules
+      var busType = referenceBus != null ? referenceBus(point.DeviceNumber, point.ModuleNumber) : RelaySwitchModules
           .GetDevicesByNumberChassisAsync(point.DeviceNumber)
           .GetAwaiter()
           .GetResult()
-          .FirstOrDefault(x => x.Number == point.ModuleNumber);
+          .FirstOrDefault(x => x.Number == point.ModuleNumber)?.BusType;
 
-      if (module == null)
+      if (!busType.HasValue)
       {
         errors.Add(GeneralErrors.BusPointConfiguration(
           $"Модуль {point.DeviceNumber}.{point.ModuleNumber} не найден в конфигурации.",
@@ -964,12 +1032,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         return false;
       }
 
-      BusConverter.TrySplitAbBus(module.BusType, out var busA, out var busB);
+      BusConverter.TrySplitAbBus(busType.Value, out var busA, out var busB);
 
       if (bus != busA && bus != busB)
       {
         errors.Add(GeneralErrors.BusPointConfiguration(
-          $"Модуль {module.NumberChassis}.{module.Number} не поддерживает шину {bus}.",
+          $"Модуль {point.DeviceNumber}.{point.ModuleNumber} не поддерживает шину {bus}.",
           sourceToken,
           lineNumber,
           command));

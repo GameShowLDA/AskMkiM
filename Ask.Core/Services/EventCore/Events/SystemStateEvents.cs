@@ -155,6 +155,9 @@ namespace Ask.Core.Services.EventCore.Events
     {
     }
 
+    /// <summary>Изменён режим совместимости со старой системой.</summary>
+    public sealed class LegacyCompatibilityModeChanged : IEvent { }
+
     /// <summary>
     /// Событие, обозначающее изменение состояния прав администратора.
     /// </summary>

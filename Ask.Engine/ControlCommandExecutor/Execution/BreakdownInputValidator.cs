@@ -27,8 +27,16 @@ internal static class BreakdownInputValidator
         ValidateVoltage(tester, MeasurementTypeCommand.SI, si.Voltage ?? double.NaN);
         break;
       case PiCommandModel pi:
-        ValidateVoltage(tester, pi.VoltageType == VoltageEnum.Type.ACW
-          ? MeasurementTypeCommand.PI_ACW : MeasurementTypeCommand.PI_DCW, pi.Voltage ?? double.NaN);
+        if (pi.VoltageOptions is { } options)
+        {
+          ValidatePiVoltage(tester, pi.VoltageType, options.Primary);
+          foreach (var alternative in options.Alternatives)
+            ValidatePiVoltage(tester, pi.VoltageType, alternative);
+        }
+        else
+        {
+          ValidatePiVoltage(tester, pi.VoltageType, pi.Voltage ?? double.NaN);
+        }
         if (pi.SiCommand != null)
         {
           if (pi.SiCommand.Errors.Count > 0)
@@ -38,6 +46,10 @@ internal static class BreakdownInputValidator
         break;
     }
   }
+
+  internal static void ValidatePiVoltage(IBreakdownTester tester, VoltageEnum.Type type, double voltage) =>
+    ValidateVoltage(tester, type == VoltageEnum.Type.ACW
+      ? MeasurementTypeCommand.PI_ACW : MeasurementTypeCommand.PI_DCW, voltage);
 
   internal static void ValidateVoltage(IBreakdownTester tester, MeasurementTypeCommand mode, double voltage)
   {

@@ -12,6 +12,8 @@ namespace Ask.Core.Services.Config.AppSettings
     /// </summary>
     public static RoleType? CurrentRole { get; private set; }
 
+    public static event Action? CurrentRoleChanged;
+
     /// <summary>
     /// Отображаемое имя текущей роли.
     /// </summary>
@@ -23,9 +25,12 @@ namespace Ask.Core.Services.Config.AppSettings
     public static void SetCurrentRole(RoleType role, string displayName)
     {
       var wasDebugEnabled = DebugAccessConfig.IsDebugEnabled;
+      var previousRole = CurrentRole;
       CurrentRole = role;
       CurrentRoleDisplayName = displayName;
       DebugAccessConfig.NotifyCurrentRoleChanged(wasDebugEnabled);
+      if (previousRole != CurrentRole)
+        CurrentRoleChanged?.Invoke();
     }
 
     /// <summary>
@@ -34,9 +39,12 @@ namespace Ask.Core.Services.Config.AppSettings
     public static void Clear()
     {
       var wasDebugEnabled = DebugAccessConfig.IsDebugEnabled;
+      var previousRole = CurrentRole;
       CurrentRole = null;
       CurrentRoleDisplayName = string.Empty;
       DebugAccessConfig.NotifyCurrentRoleChanged(wasDebugEnabled);
+      if (previousRole != CurrentRole)
+        CurrentRoleChanged?.Invoke();
     }
   }
 }

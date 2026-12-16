@@ -72,4 +72,7 @@ public class UserInterfaceDto
   /// Флаг, указывающий, нужно ли автоматически сворачивать завершённые блоки команд в протоколе выполнения.
   /// </summary>
   public bool UseCommandAutoCollapse { get; set; }
+
+  /// <summary>Дополнительный отступ между командами ПК в половинах высоты строки: от 0 до 3.</summary>
+  public int CommandSpacing { get; set; }
 }

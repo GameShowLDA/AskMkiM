@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using AskMkiM.Updater.Core;
 using AskMkiM.Updater.Core.Models;
@@ -163,6 +165,88 @@ public sealed class UpdatePackageTests
     {
       File.SetAttributes(lockedTarget, FileAttributes.Normal);
     }
+  }
+
+  [Fact]
+  public async Task Install_StagesOnlyChangedBytesAndKeepsIdenticalFilesInPlace()
+  {
+    using var temp = new TemporaryDirectory();
+    string source = temp.Combine("source"), target = temp.Combine("target"), stub = temp.Combine("stub.exe");
+    Directory.CreateDirectory(source);
+    Directory.CreateDirectory(target);
+    PrepareProgram(source, "2.0.0", "new executable");
+    PrepareProgram(target, "1.0.0", "old executable");
+    File.WriteAllText(stub, "stub");
+    string unchanged = Path.Combine(target, "Unchanged.dll");
+    File.WriteAllText(unchanged, "same");
+    File.WriteAllText(Path.Combine(source, "Unchanged.dll"), "same");
+    var time = new DateTime(2020, 1, 2, 3, 4, 6, DateTimeKind.Utc);
+    File.SetLastWriteTimeUtc(unchanged, time);
+    string packagePath = temp.Combine("update.exe");
+    await new UpdatePackageBuilder().BuildAsync(source, stub, packagePath);
+    using OpenedUpdatePackage package = await UpdatePackageReader.OpenAsync(packagePath);
+
+    bool checkedStaging = false;
+    var result = await new UpdateInstallationService().InstallAsync(package, Path.Combine(target, "AskMkiM.exe"),
+      new InlineProgress(message =>
+      {
+        if (!message.StartsWith("Создание резервной копии", StringComparison.Ordinal)) return;
+        string staging = Assert.Single(Directory.EnumerateDirectories(target, ".update-staging-*"));
+        Assert.False(File.Exists(Path.Combine(staging, "Unchanged.dll")));
+        Assert.True(File.Exists(Path.Combine(staging, "AskMkiM.exe")));
+        checkedStaging = true;
+      }));
+
+    Assert.True(checkedStaging);
+    Assert.Equal(2, result.ReplacedFiles);
+    Assert.Equal(time, File.GetLastWriteTimeUtc(unchanged));
+    Assert.False(File.Exists(Path.Combine(result.BackupDirectory, "ProgramFiles", "Unchanged.dll")));
+    Assert.Empty(Directory.EnumerateDirectories(target, ".update-staging-*"));
+  }
+
+  [Fact]
+  public async Task Install_RejectsDamagedPayloadEvenIfInstalledFileMatchesExpectedHash()
+  {
+    using var temp = new TemporaryDirectory();
+    string target = temp.Combine("target"), packagePath = temp.Combine("update.exe");
+    Directory.CreateDirectory(target);
+    PrepareProgram(target, "1.0.0", "old executable");
+    var original = Path.Combine(target, "Unchanged.dll");
+    File.WriteAllText(original, "good");
+    var manifest = new UpdateManifest
+    {
+      Version = "2.0.0",
+      BuildIdentifier = "2.0.0+test",
+      Files = new[] { new UpdateFileEntry("Unchanged.dll", 4, HashService.ComputeSha256(original)) },
+    };
+    using var zip = new MemoryStream();
+    using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+    {
+      using (Stream file = archive.CreateEntry("Unchanged.dll").Open()) file.Write("bad!"u8);
+      using Stream entry = archive.CreateEntry(".askmkim-update/manifest.json").Open();
+      JsonSerializer.Serialize(entry, manifest);
+    }
+    using (var packageFile = File.Create(packagePath))
+    {
+      packageFile.Write("previously published EXE layout"u8);
+      zip.WriteTo(packageFile);
+      packageFile.Write(BitConverter.GetBytes(zip.Length));
+      packageFile.Write(Encoding.ASCII.GetBytes("ASKMKIMUPDATEV1!"));
+    }
+
+    using OpenedUpdatePackage package = await UpdatePackageReader.OpenAsync(packagePath);
+    await Assert.ThrowsAsync<InvalidDataException>(() => new UpdateInstallationService().InstallAsync(
+      package, Path.Combine(target, "AskMkiM.exe")));
+
+    Assert.Equal("good", File.ReadAllText(original));
+    Assert.Equal("old executable", File.ReadAllText(Path.Combine(target, "AskMkiM.exe")));
+    Assert.False(Directory.Exists(Path.Combine(target, "UpdateBackups")));
+    Assert.Empty(Directory.EnumerateDirectories(target, ".update-staging-*"));
+  }
+
+  private sealed class InlineProgress(Action<string> action) : IProgress<string>
+  {
+    public void Report(string value) => action(value);
   }
 
   private static async Task InstallBuiltPackageAsync(

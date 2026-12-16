@@ -5,6 +5,8 @@ using Ask.Engine.ControlCommandAnalyser.Attributes;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using static Ask.LogLib.LoggerUtility;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pr
@@ -25,6 +27,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pr
     /// <returns>Строка без обработанных параметров.</returns>
     public string Process(PrCommandModel model, string remainder, ParameterContext ctx)
     {
+      int schemeStart = remainder.IndexOf('*');
+      string parameters = schemeStart < 0 ? remainder : remainder[..schemeStart];
+      var nominalStart = Regex.Match(parameters, @"(?<!\w)[RР]\s*=", RegexOptions.IgnoreCase);
+      if (nominalStart.Success)
+        return ProcessNominal(model, remainder, parameters, nominalStart.Index);
+
       string lowerRaw, higherRaw, unit;
 
       (lowerRaw, higherRaw, unit, remainder) =
@@ -45,10 +53,76 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pr
       return remainder;
     }
 
-    /// <summary>
-    /// Применяет параметры сопротивления к модели ПР
-    /// с учётом допустимого диапазона.
-    /// </summary>
+    /// <summary>Разбирает номинал и преобразует процентный допуск в границы в омах.</summary>
+    private static string ProcessNominal(PrCommandModel model, string remainder, string parameters, int start)
+    {
+      const string number = @"[0-9]+(?:[.,][0-9]+)?";
+      var expression = Regex.Match(parameters[start..],
+        $@"^[RР]\s*=\s*(?<nominal>{number})\s*(?<unit>[кмг]?Ом)\s*(?:±|\+\s*[-−])\s*(?<percent>{number})\s*%(?=\s*(?:[,;]|$))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+      if (!expression.Success)
+      {
+        var invalid = Regex.Match(parameters[start..], @"^(?:,(?=[0-9])|[^,;])*");
+        AddNominalError(model, invalid.Value.Trim(),
+          "Ожидается номинал сопротивления с единицей и допуском в процентах: R=3.3 кОм+-7%.");
+        return remainder.Remove(start, invalid.Length);
+      }
+
+      string rest = remainder.Remove(start, expression.Length);
+      string otherParameters = parameters.Remove(start, expression.Length);
+      var otherRange = CommonParameterParser.ResistanceParser.ParseResistanceRangeWithRDetails(otherParameters);
+      if (Regex.IsMatch(otherParameters, @"(?<!\w)[RР]\s*=", RegexOptions.IgnoreCase)
+        || otherRange.Min != null || otherRange.Max != null)
+      {
+        AddNominalError(model, expression.Value, "Диапазон сопротивления ПР задан больше одного раза.");
+        return rest;
+      }
+
+      var limits = GetResistanceRangeAttr(model);
+      var unit = expression.Groups["unit"].Value.ToLowerInvariant();
+      decimal multiplier = unit switch { "ком" => 1_000m, "мом" => 1_000_000m, "гом" => 1_000_000_000m, _ => 1m };
+      if (limits == null || !TryParseDecimal(expression.Groups["nominal"].Value, out var nominal)
+        || nominal < 1m / multiplier || nominal > (decimal)limits.Max / multiplier
+        || !TryParseDecimal(expression.Groups["percent"].Value, out var percent) || percent > 100)
+      {
+        AddNominalError(model, expression.Value,
+          "Номинал должен быть от 1 Ом до предела ПР, допуск должен быть от 0 до 100%.");
+        return rest;
+      }
+
+      nominal *= multiplier;
+      decimal lower = nominal * (1m - percent / 100m);
+      decimal upper = nominal * (1m + percent / 100m);
+      if (lower < (decimal)limits.Min || upper > (decimal)limits.Max)
+      {
+        AddNominalError(model, expression.Value, $"Границы допуска выходят за диапазон ПР ({limits.Min}–{limits.Max} Ом).");
+        return rest;
+      }
+
+      model.ResistanceToleranceSource = expression.Value;
+      model.NominalResistanceOhms = (double)nominal;
+      model.ResistanceUnit = "Ом";
+      model.ConnectedLowerLimitResistance = (double)lower;
+      model.ConnectedHigherLimitResistance = (double)upper;
+      model.ConnectedLowerLimitResistanceSource = $"{lower.ToString("G29", CultureInfo.InvariantCulture)} Ом";
+      model.ConnectedHigherLimitResistanceSource = $"{upper.ToString("G29", CultureInfo.InvariantCulture)} Ом";
+      model.DisconnectedLowerLimitResistance = (double)upper;
+      model.DisconnectedLowerLimitResistanceSource = model.ConnectedHigherLimitResistanceSource;
+      model.DisconnectedHigherLimitResistanceSource = "∞ Ом";
+      return rest;
+    }
+
+    private static bool TryParseDecimal(string value, out decimal result)
+      => decimal.TryParse(value.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out result);
+
+    private static void AddNominalError(PrCommandModel model, string source, string description)
+    {
+      var error = PrErrors.CannotParseParameters(source, model.StartLineNumber, $"{model.CommandNumber} {model.Mnemonic}");
+      error.Description = description;
+      model.Errors.Add(error);
+    }
+
     private static void ApplyPrResistance(
         PrCommandModel model,
         string? unit,
@@ -71,7 +145,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Pr
       double PR_MIN = rangeAttr.Min;
       double PR_MAX = rangeAttr.Max;
       double PR_DEFAULT_LOWER = rangeAttr.DefaultLower;
-      char infinity = '\u221E';
+      char infinity = '∞';
 
       (double? valLower, string lowerUnit) =
           lower.HasValue ? UnitsConvertor.TryConvertBack(lower.Value, unit) : (null, unit);

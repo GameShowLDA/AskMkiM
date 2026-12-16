@@ -28,6 +28,8 @@ public sealed class UserInterfaceAutoLockStorageTests
     Assert.Equal("en", settings.Language);
     Assert.True(settings.UseTopMenuIcons);
     Assert.Equal(0, settings.AutoLockMinutes);
+    Assert.Equal(0, settings.CommandSpacing);
+    settings.CommandSpacing = 3;
     Assert.Null(settings.AdministratorAutoLockMinutes);
     Assert.Null(settings.DeveloperAutoLockMinutes);
     Assert.Null(settings.AdjusterAutoLockMinutes);
@@ -35,7 +37,9 @@ public sealed class UserInterfaceAutoLockStorageTests
     settings.AutoLockMinutes = 5;
     await context.SaveChangesAsync();
     context.ChangeTracker.Clear();
-    Assert.Equal(5, (await context.UserInterface.SingleAsync()).AutoLockMinutes);
+    var saved = await context.UserInterface.SingleAsync();
+    Assert.Equal(5, saved.AutoLockMinutes);
+    Assert.Equal(3, saved.CommandSpacing);
   }
 
   [Fact]

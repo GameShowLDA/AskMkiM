@@ -13,7 +13,7 @@ namespace Ask.UI.Features.Archive.Contracts
     /// <summary>
     /// Загружает архив из внешнего источника.
     /// </summary>
-    void UploadArchive();
+    Task UploadArchiveAsync();
 
     /// <summary>
     /// Выгружает архивы.
@@ -152,6 +152,9 @@ namespace Ask.UI.Features.Archive.Contracts
     /// </summary>
     /// <returns>Асинхронная задача запуска.</returns>
     Task RunSelectedFileInExecutorAsync();
+
+    /// <summary>Транслирует выбранный файл со статусом ОК без запуска исполнителя.</summary>
+    Task TranslateSelectedReviewFileAsync();
 
     /// <summary>
     /// Выполняет повторную проверку выбранного файла на проверке.

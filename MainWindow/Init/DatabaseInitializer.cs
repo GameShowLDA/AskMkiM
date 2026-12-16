@@ -27,6 +27,25 @@ namespace MainWindowProgram.Init
 
       await WarmUpDeviceCachesAsync();
 
+      ProtocolConfig.SaveProtocolAsyncEvent += async model =>
+      {
+        var role = RoleAuthorizationConfig.CurrentRole;
+        await ProtocolSettings.SaveAsync(model);
+        if (role == RoleAuthorizationConfig.CurrentRole)
+        {
+          ProtocolModel.SetTemplate(model.CleanTextProtocol);
+          ProtocolModel.SetErrorsTemplate(model.CleanTextErrorsProtocol);
+        }
+      };
+      ExecutionConfig.SaveExecutionAsyncEvent += async model => await ExecutionSettings.SaveAsync(model);
+      UserInterfaceConfig.SaveUserInterfaceAsyncEvent += async model => await UserInterfaceSettings.SaveAsync(model);
+      DeviceDisplayConfig.SaveDeviceDisplayAsyncEvent += async model => await DeviceDisplaySettings.SaveAsync(model);
+
+      return newDatabaseReport;
+    }
+
+    internal static async Task ApplyRoleSettingsAsync()
+    {
       var protocolTask = ProtocolSettings.GetAsync();
       var executionTask = ExecutionSettings.GetAsync();
       var userInterfaceTask = UserInterfaceSettings.GetAsync();
@@ -41,25 +60,17 @@ namespace MainWindowProgram.Init
 
       if (protocol != null)
       {
-        bool protocolDefaultsAdded = false;
         if (string.IsNullOrWhiteSpace(protocol.CleanTextProtocol))
         {
           protocol.CleanTextProtocol = ProtocolConfig.GetBaseTextProtocol();
-          protocolDefaultsAdded = true;
         }
 
         if (string.IsNullOrWhiteSpace(protocol.CleanTextErrorsProtocol))
         {
           protocol.CleanTextErrorsProtocol = ProtocolConfig.GetBaseTextErrorsProtocol();
-          protocolDefaultsAdded = true;
         }
 
-        ProtocolConfig.SetProtocolModel(protocol);
-
-        if (protocolDefaultsAdded)
-        {
-          await ProtocolSettings.SaveAsync(protocol);
-        }
+        ProtocolConfig.SetProtocolModel(protocol, notify: true);
       }
 
       if (execution != null)
@@ -69,7 +80,7 @@ namespace MainWindowProgram.Init
 
       if (userInterface != null)
       {
-        await UserInterfaceConfig.SetUserInterfaceModel(userInterface);
+        await UserInterfaceConfig.ApplyRolePreferencesAsync(userInterface);
       }
 
       if (deviceDisplay != null)
@@ -77,29 +88,6 @@ namespace MainWindowProgram.Init
         await DeviceDisplayConfig.SetDeviceDisplaySettingsModel(deviceDisplay);
       }
 
-      ProtocolConfig.SaveProtocolAsyncEvent += async model =>
-      {
-        await ProtocolSettings.SaveAsync(model);
-        ProtocolModel.SetTemplate(model.CleanTextProtocol);
-        ProtocolModel.SetErrorsTemplate(model.CleanTextErrorsProtocol);
-      };
-
-      ExecutionConfig.SaveExecutionAsyncEvent += async model =>
-      {
-        await ExecutionSettings.SaveAsync(model);
-      };
-
-      UserInterfaceConfig.SaveUserInterfaceAsyncEvent += async model =>
-      {
-        await UserInterfaceSettings.SaveAsync(model);
-      };
-
-      DeviceDisplayConfig.SaveDeviceDisplayAsyncEvent += async model =>
-      {
-        await DeviceDisplaySettings.SaveAsync(model);
-      };
-
-      return newDatabaseReport;
     }
 
     /// <summary>

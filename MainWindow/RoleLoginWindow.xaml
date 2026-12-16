@@ -579,5 +579,30 @@
                 </StackPanel>
             </Grid>
         </Grid>
+        <Grid x:Name="StartupScene" Grid.RowSpan="2" Visibility="Collapsed" Opacity="0"
+              Panel.ZIndex="2" ClipToBounds="True" IsHitTestVisible="False">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#211D36" Offset="0"/>
+                    <GradientStop Color="#171B2A" Offset="1"/>
+                </LinearGradientBrush>
+            </Grid.Background>
+            <Grid.Clip>
+                <RectangleGeometry x:Name="StartupSceneClip"/>
+            </Grid.Clip>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="14*"/>
+                <ColumnDefinition Width="11*"/>
+            </Grid.ColumnDefinitions>
+            <Image x:Name="StartupHardware" Grid.Column="1" Stretch="Uniform"/>
+            <StackPanel VerticalAlignment="Center" Margin="36,0">
+                <TextBlock Text="Добро пожаловать!" TextAlignment="Center"
+                           FontFamily="{StaticResource Manrope}" FontWeight="SemiBold"
+                           FontSize="28" Foreground="#F5F2EB"/>
+                <TextBlock x:Name="StartupSceneStatus" Margin="0,18,0,0" MinHeight="48"
+                           FontFamily="{StaticResource Manrope}" FontSize="16" Foreground="#ADB4C0"
+                           TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

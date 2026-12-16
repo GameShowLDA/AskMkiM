@@ -59,6 +59,13 @@ namespace Ask.Core.Shared.DTO.Executor
     public string PointsSourse { get; set; }
 
     /// <summary>
+    /// Точки для ссылки ССИРТ до расширения схемы ключом С.
+    /// Null: ключа С нет. Пустая строка: собственных точек нет.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? PointsExpressionBeforeKeyS { get; set; }
+
+    /// <summary>
     /// Текстовое тело команды в исходном виде.
     /// </summary>
     public virtual string CommandBody => SourceLines.Count == 0

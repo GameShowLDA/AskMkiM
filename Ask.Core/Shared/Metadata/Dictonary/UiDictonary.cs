@@ -25,7 +25,6 @@
         { "CompareFile", "Ctrl+Shift+K" },
         { "Build", "Ctrl+B" },
         { "Run", "Ctrl+F5" },
-        { "RunAskMki", "Ctrl+Shift+F5" },
         { "RunStepByStepMode", "Ctrl+F10" },
         { "RunStepIntoMode", "Ctrl+F11" },
 

@@ -2,6 +2,7 @@ using Ask.Core.Services.Config.AppSettings;
 using Ask.Core.Services.Config.Base;
 using Ask.Core.Shared.DTO.Settings;
 using Ask.Core.Shared.Metadata.Enums.RoleEnums;
+using Ask.Core.Shared.Metadata.Enums.UiEnums;
 
 namespace Ask.UI.UnitTests.Services.Config;
 
@@ -70,10 +71,43 @@ public sealed class UserInterfaceAutoLockRoleTests : IAsyncLifetime
     Assert.Equal(0, UserInterfaceConfig.GetAutoLockMinutes());
   }
 
+  [Fact]
+  public async Task ApplyingProfilesChangesInterfaceWithoutPersistingEitherProfile()
+  {
+    var saveCount = 0;
+    UserInterfaceConfig.SaveUserInterfaceAsyncEvent = _ =>
+    {
+      saveCount++;
+      return Task.CompletedTask;
+    };
+
+    RoleAuthorizationConfig.SetCurrentRole(RoleType.Root, "Root");
+    await UserInterfaceConfig.ApplyRolePreferencesAsync(new UserInterfaceDto
+    {
+      Language = "en", Theme = ThemeMode.Light, CommandSpacing = 2, UseTopMenuIcons = true
+    });
+    Assert.Equal("en", LanguageSettings.CurrentLanguage);
+    Assert.Equal(ThemeMode.Light, ThemeSettings.CurrentTheme);
+    Assert.True(UserInterfaceConfig.GetTopMenuIcons());
+    Assert.Equal(2, UserInterfaceConfig.GetCommandSpacing());
+
+    RoleAuthorizationConfig.SetCurrentRole(RoleType.Developer, "Developer");
+    await UserInterfaceConfig.ApplyRolePreferencesAsync(new UserInterfaceDto
+    {
+      Language = "ru", Theme = ThemeMode.Dark, CommandSpacing = 0, UseTopMenuIcons = false
+    });
+    Assert.Equal("ru", LanguageSettings.CurrentLanguage);
+    Assert.Equal(ThemeMode.Dark, ThemeSettings.CurrentTheme);
+    Assert.False(UserInterfaceConfig.GetTopMenuIcons());
+    Assert.Equal(0, UserInterfaceConfig.GetCommandSpacing());
+    Assert.Equal(0, saveCount);
+  }
+
   public async Task DisposeAsync()
   {
     UserInterfaceConfig.SaveUserInterfaceAsyncEvent = _save;
     await UserInterfaceConfig.SetUserInterfaceModel(_original);
+    ThemeSettings.SetThemeAsync(_original.Theme);
     if (_role is RoleType role) RoleAuthorizationConfig.SetCurrentRole(role, _displayName);
     else RoleAuthorizationConfig.Clear();
   }

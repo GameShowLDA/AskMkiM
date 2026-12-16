@@ -121,6 +121,14 @@
                         DisplayMemberPath="Title.Value"
                         SelectedValuePath="Minutes"/>
 
+                    <Components:SettingsCardSelect
+                        Margin="10,10"
+                        x:Name="CommandSpacingSelect"
+                        Title="{Binding Source={StaticResource Settings_UserInterface_CommandSpacing_Title}, Path=Value}"
+                        Description="{Binding Source={StaticResource Settings_UserInterface_CommandSpacing_Description}, Path=Value}"
+                        DisplayMemberPath="Title.Value"
+                        SelectedValuePath="HalfLines"/>
+
                     <SharedComponents:SettingsCard
                         Title="{Binding Source={StaticResource Settings_UserInterface_CommandAutoCollapse_Title}, Path=Value}"
                         Description="{Binding Source={StaticResource Settings_UserInterface_CommandAutoCollapse_Description}, Path=Value}"

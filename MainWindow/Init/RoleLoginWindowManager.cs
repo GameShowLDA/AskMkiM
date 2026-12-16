@@ -61,7 +61,7 @@ namespace MainWindowProgram.Init
       _windowThread = new Thread(() =>
       {
         var dispatcher = Dispatcher.CurrentDispatcher;
-        var loginWindow = new RoleLoginWindow(rolesWithSavedSessions) { Opacity = 0 };
+        var loginWindow = new RoleLoginWindow(rolesWithSavedSessions) { Opacity = 0, EnableStartupScene = owner == null };
         _window = loginWindow;
 
         loginWindow.Loaded += async (_, _) =>
@@ -113,6 +113,11 @@ namespace MainWindowProgram.Init
     {
       return InvokeWindowAsync(window => window.FailStartupLoading(message));
     }
+
+    // Only the successful initial startup awaits this task. Reading it does
+    // not enqueue work on a dispatcher that may be shutting down.
+    public Task WaitForStartupSceneAsync() =>
+      Volatile.Read(ref _window)?.WaitForStartupSceneAsync() ?? Task.CompletedTask;
 
     public async Task CloseAsync()
     {

@@ -1,6 +1,7 @@
 using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Shared.DTO.Executor;
+using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using Ask.Engine.ControlCommandAnalyser.Parser;
@@ -15,7 +16,85 @@ public partial class CommandTranslationManager
   /// progress, formatting the source or replacing the current translation models.
   /// Equipment configuration is read by the regular parsers; no commands are executed.
   /// </summary>
-  public IReadOnlyList<SourceDiagnostic> AnalyzeSource(string text, CancellationToken cancellationToken = default)
+  public IReadOnlyList<SourceDiagnostic> AnalyzeSource(string text, CancellationToken cancellationToken = default) =>
+    AnalyzeSourceCore(text, null, cancellationToken);
+
+  internal static CommandTranslationManager CreateRmRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not Parser.Rm.RmCommandParser)
+      .Append(new Parser.Rm.RmCommandParser(() => [])));
+
+  internal static CommandTranslationManager CreateVshRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) }));
+
+  internal static CommandTranslationManager CreateViRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Vi.ViCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
+      .Append(new Parser.Vi.ViCommandParser(() =>
+      [
+        // §3.3.2 limits, a second profile with offset steps, and an ambiguous PINT.
+        new(4, 17, 1, 0.1m, 300m, 0.1m, 0.001m, 4.99m, 0.001m),
+        new(7, 21, 2, 0.15m, 12.15m, 0.2m, 0.003m, 1.003m, 0.005m, SupportedBusPairs.AB3),
+        new(8, 22, 1, 0.1m, 30m, 0.1m, 0.001m, 1m, 0.001m),
+        new(8, 23, 2, 0.1m, 30m, 0.1m, 0.001m, 1m, 0.001m)
+      ])));
+
+  internal static CommandTranslationManager CreateIeRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Ie.IeCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
+      .Append(new Parser.Ie.IeCommandParser(referenceMeter: true)));
+
+  internal static CommandTranslationManager CreateResistanceRegressionAnalyzer(Action<PrCommandModel>? onPeConverted = null) =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Kc.KcCommandParser or Parser.Pr.PrCommandParser or Parser.Pe.PeCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
+      .Append(new Parser.Kc.KcCommandParser { ReferenceMeter = true })
+      .Append(new Parser.Pr.PrCommandParser { ReferenceMeter = true })
+      .Append(new Parser.Pe.PeCommandParser { ReferenceMeter = true, OnConverted = onPeConverted }));
+
+  internal static CommandTranslationManager CreateBusPointsRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser or Parser.Ot.OtCommandParser or Parser.Pt.PtCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = new([1, 2], [2, 3]) })
+      .Append(new Parser.Ot.OtCommandParser { ReferenceBus = ReferenceModuleBus })
+      .Append(new Parser.Pt.PtCommandParser { ReferenceBus = ReferenceModuleBus }));
+
+  private static SwitchingBusNew? ReferenceModuleBus(int chassis, int module) => (chassis, module) switch
+  {
+    (1, 1) => SwitchingBusNew.AB1,
+    (1, 2) => SwitchingBusNew.AB2,
+    (1, 3) => SwitchingBusNew.AB3,
+    (2, 4) => SwitchingBusNew.AB4,
+    _ => null
+  };
+
+  internal static CommandTranslationManager CreateSiRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Si.SiCommandParser(CreateReferenceIrRange())));
+
+  internal static CommandTranslationManager CreatePiRegressionAnalyzer() =>
+    new(GetAllParsers().Where(parser => parser is not
+        (Parser.Rm.RmCommandParser or Parser.Si.SiCommandParser or Parser.Pi.PiCommandParser))
+      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Si.SiCommandParser(CreateReferenceIrRange()))
+      .Append(new Parser.Pi.PiCommandParser(CreateReferenceIrRange(),
+        new() { MinVoltage = 50, MaxVoltage = 700, Step = 2 },
+        new() { MinVoltage = 50, MaxVoltage = 1000, Step = 2 })));
+
+  private static Ask.Core.Shared.DTO.Devices.Breakdown.VoltageRange CreateReferenceIrRange() =>
+    new() { MinVoltage = 50, MaxVoltage = 1000, Step = 50, Exceptions = [125] };
+
+  internal IReadOnlyList<SourceDiagnostic> AnalyzeSourceCore(
+    string text, Action<IReadOnlyList<BaseCommandModel>>? captureModels, CancellationToken cancellationToken,
+    bool includeGeneratedModels = false)
   {
     cancellationToken.ThrowIfCancellationRequested();
     if (string.IsNullOrWhiteSpace(text)) return Array.Empty<SourceDiagnostic>();
@@ -55,6 +134,7 @@ public partial class CommandTranslationManager
       }
     }
 
+    captureModels?.Invoke(includeGeneratedModels ? models : sourceModels);
     var diagnostics = MapDiagnostics(text, sourceModels, cancellationToken);
     diagnostics = AttachWarningSourceSuggestions(text, sourceModels, diagnostics);
     if (generatedVsh == null || vshInsertionRm == null)
@@ -249,8 +329,22 @@ public partial class CommandTranslationManager
       {
         int target = issue.SourceLineNumber - 1;
         if (target < first || target >= end) target = first;
-        IssueSelectionHint hint = default;
-        bool found = IssueSelectionHintResolver.TryResolve(issue, lines[target].Code, out hint);
+        if (model is RmCommandModel && issue.IsWarning
+          && issue.CodeString == nameof(WarningCode.Gen_VshCommandAddedAutomatically)
+          && TryResolveCommandHeader(lines[first].Code, out var mnemonic))
+        {
+          int start = lines[first].Code.Length - lines[first].Code.TrimStart().Length;
+          mappedIssues.Add((issue, first,
+            new IssueSelectionHint(start, mnemonic.StartIndex + mnemonic.Length - start), true));
+          continue;
+        }
+        if (target == issue.SourceLineNumber - 1 &&
+            IssueSelectionHintResolver.TryResolveSourceSelection(issue, lines[target].Code.Length, out var exact))
+        {
+          mappedIssues.Add((issue, target, exact, true));
+          continue;
+        }
+        bool found = IssueSelectionHintResolver.TryResolve(issue, lines[target].Code, out var hint);
         // Some parsers attach body errors to the command header. Search its body,
         // never another command or a comment containing the same parameter.
         if (!found)

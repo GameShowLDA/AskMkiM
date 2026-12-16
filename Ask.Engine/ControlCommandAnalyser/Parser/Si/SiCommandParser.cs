@@ -1,4 +1,5 @@
-﻿using Ask.Core.Services.App;
+using Ask.Core.Shared.DTO.Devices.Breakdown;
+using Ask.Core.Services.App;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
@@ -28,6 +29,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Si
   /// </summary>
   internal class SiCommandParser : CommandParserBase<SiCommandModel>
   {
+    private readonly ParameterPipeline<SiCommandModel>? _referencePipeline;
+
+    public SiCommandParser() { }
+
+    internal SiCommandParser(VoltageRange referenceRange) =>
+      _referencePipeline = SiParameterPipeline.Create(referenceRange);
     /// <summary>
     /// Определяет, может ли парсер обработать команду
     /// с указанной мнемоникой.
@@ -74,6 +81,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Si
       int numberLine,
       List<string> lines)
     {
+      if (_referencePipeline != null) return true;
       var breakdown = BreakdownTesters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
       if (breakdown == null)
       {
@@ -96,7 +104,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Si
       string mnemonic,
       int numberLine,
       SiCommandModel model)
-      => new(commandNumber, mnemonic, numberLine, BreakdownTesters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault());
+      => new(commandNumber, mnemonic, numberLine, _referencePipeline != null ? null :
+        BreakdownTesters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault());
 
     /// <summary>
     /// Выполняет разбор параметров команды СИ через конвейер обработчиков.
@@ -108,6 +117,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Si
     /// <returns>Оставшаяся нераспознанная часть строки.</returns>
     protected override string ParseParameters(SiCommandModel model, string remainder, ParameterContext ctx, List<string> lines)
     {
+      if (_referencePipeline != null) return _referencePipeline.Execute(model, remainder, ctx);
       var breakdown = ctx.Breakdown;
       if (breakdown == null)
         return remainder;

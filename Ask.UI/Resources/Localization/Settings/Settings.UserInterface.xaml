@@ -26,4 +26,6 @@
     <LocalizeStrings:LocalizedString x:Key="Settings_UserInterface_RunnerLayout_Title" Key="settings.userinterface.runnerLayout.title" />
     <LocalizeStrings:LocalizedString x:Key="Settings_UserInterface_RunnerLayout_Description" Key="settings.userinterface.runnerLayout.description" />
     <LocalizeStrings:LocalizedString x:Key="Settings_UserInterface_RunnerLayout_Reset" Key="settings.userinterface.runnerLayout.reset" />
+    <LocalizeStrings:LocalizedString x:Key="Settings_UserInterface_CommandSpacing_Title" Key="settings.userinterface.commandSpacing.title" />
+    <LocalizeStrings:LocalizedString x:Key="Settings_UserInterface_CommandSpacing_Description" Key="settings.userinterface.commandSpacing.description" />
 </ResourceDictionary>

@@ -368,64 +368,37 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
       if (string.IsNullOrWhiteSpace(input))
         return ("", "", errors);
 
-      var matchAfterPi = Regex.Match(input, @"\bПИ\b\s*(.*)", RegexOptions.IgnoreCase);
-      var matchAfterSi = Regex.Match(input, @"\bСИ\b\s*(.*)", RegexOptions.IgnoreCase);
-
-      string tail;
-
-      if (matchAfterPi.Success)
-        tail = matchAfterPi.Groups[1].Value;
-      else if (matchAfterSi.Success)
-        tail = matchAfterSi.Groups[1].Value;
-      else
+      var command = Regex.Match(input, @"^\s*(?:\d+\s+)?(?:ПИ|СИ)\b\s*", RegexOptions.IgnoreCase);
+      if (!command.Success)
       {
         errors.Add("E-NOT-PI-SI");
         return ("", "", errors);
       }
 
-      var voltageRegex = new Regex(@"[+-]?\d+\s*В\s*,?", RegexOptions.IgnoreCase);
+      string tail = input[command.Length..];
+      int pointsStart = tail.IndexOf('*');
+      string parameters = pointsStart < 0 ? tail : tail[..pointsStart];
 
-      var allVoltages = voltageRegex.Matches(tail);
-      if (allVoltages.Count == 0)
+      // A parenthesized voltage and the address block cannot start the ПИ section.
+      int optionsStart = parameters.IndexOf('(');
+      string beforeOptions = optionsStart < 0 ? parameters : parameters[..optionsStart];
+      var voltages = Regex.Matches(beforeOptions, @"(?<!\S)[+-]?\d+(?:[.,]\d+)?\s*(?:[мк]?В)\b", RegexOptions.IgnoreCase);
+      if (voltages.Count == 0)
       {
         errors.Add("E-NO-VOLTAGE");
-        return ("", "", errors);
+        return ("", tail, errors);
       }
 
-      // 2) Из всех напряжений выбираем только те, перед которыми нет запятой.
-      var validSplitPoints = new List<Match>();
-
-      foreach (Match m in allVoltages)
+      // Commas separate parameters within a section; whitespace separates СИ from ПИ.
+      int splitIndex = 0;
+      foreach (Match voltage in voltages)
       {
-        int idx = m.Index;
-
-        // Если начинается с 0 — не подходит
-        if (idx == 0)
-          continue;
-
-        // Берём символ перед напряжением
-        char before = tail[idx - 1];
-
-        if (before != ',')
-          validSplitPoints.Add(m);
+        var prefix = beforeOptions.AsSpan(0, voltage.Index).TrimEnd();
+        if (prefix.IsEmpty || prefix[^1] != ',')
+          splitIndex = voltage.Index;
       }
 
-      if (validSplitPoints.Count == 0)
-      {
-        string piOnly = tail.Trim();
-        return ("", piOnly, errors);
-      }
-
-      var split = validSplitPoints.Last();
-      int splitIndex = split.Index;
-
-      var siRaw = tail[..splitIndex];
-      var piRaw = tail[splitIndex..];
-
-      var si = NormalizeSi(siRaw).Trim();
-      var pi = piRaw.Trim();
-
-      return (si, pi, errors);
+      return (NormalizeSi(tail[..splitIndex]), tail[splitIndex..].Trim(), errors);
     }
 
     /// <summary>

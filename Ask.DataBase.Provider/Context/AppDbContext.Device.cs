@@ -19,6 +19,7 @@ namespace Ask.DataBase.Provider.Context
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
       base.OnModelCreating(modelBuilder);
+      ConfigureSettingsKeys(modelBuilder);
       var converter = new ValueConverter<VoltageRange, string>(
         range => JsonSerializer.Serialize(range, (JsonSerializerOptions?)null),
         json => JsonSerializer.Deserialize<VoltageRange>(json, (JsonSerializerOptions?)null)!);
@@ -55,11 +56,6 @@ namespace Ask.DataBase.Provider.Context
     /// Таблица внешних источников питания.
     /// </summary>
     public DbSet<Ask.Core.Shared.DTO.Devices.PowerSupply.PowerSupplyDto> PowerSupplies { get; set; }
-
-    /// <summary>
-    /// Таблица legacy-конфигураций аппаратуры АСК-МКИ.
-    /// </summary>
-    public DbSet<LegacyMkiHardwareProfileDto> LegacyMkiHardwareProfiles { get; set; }
 
     /// <summary>
     /// Таблица модулей коммутации реле.

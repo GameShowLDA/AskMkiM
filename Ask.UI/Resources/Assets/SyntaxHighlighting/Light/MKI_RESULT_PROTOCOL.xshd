@@ -2,18 +2,56 @@
 
 <SyntaxDefinition name="MKI" extensions=".askresult;.askreport;.rtlst" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
 	<Color name="ProtocolMain" foreground="#006FCB" fontWeight="bold"/>
-	<Color name="Error" foreground="#C62828" fontWeight="bold" />
+	<Color name="Error" foreground="#B3262D" fontWeight="bold" />
+	<Color name="FinalDiagnosticDoc" foreground="#546780" />
+	<Color name="FinalDiagnosticNumber" foreground="#0013FF" />
+	<Color name="FinalDiagnosticMnemonic" foreground="#2B91AF" />
+	<Color name="FinalDiagnosticPoint" foreground="#1F377F" />
+	<Color name="FinalDiagnosticSeparator" foreground="#1F377F" />
+	<Color name="FinalDiagnosticResistance" foreground="#74531F" />
 	<Color name="OkParam" foreground="#006FCB" fontWeight="bold" />
 	<Color name="MeasurementUnit" foreground="#A86B00" fontWeight="bold" />
 
+	<Color name="FinalProtocolAccent" foreground="#2B91AF" />
+	<Color name="FinalProtocolCaption" foreground="#2B91AF" fontWeight="bold" />
+
+	<Color name="FinalProtocolSigner" foreground="#1F377F" />
+	<Color name="FinalProtocolTime" foreground="#1F377F" />
+
 	<RuleSet ignoreCase="true">
-		<Rule color="ProtocolMain">^\s*(?:Введённые\s+данные|Начальная\s+точка|Конечная\s+точка|Заданное\s+значение\s+[^:\r\n]+|Время\s+выполнения|Время\s+нарастания|Напряжение|Шина|Группа\s+шин|Проверяемый\s+модуль|Проверяющий\s+модуль|Диапазон\s+проверки):</Rule>
-		<Rule color="ProtocolMain">^\s*Начало\s+проверки:</Rule>
-		<Rule color="ProtocolMain">^\s*Время\s+выполнения:</Rule>
+		<Rule color="FinalProtocolAccent">(?&lt;=^[ \t]*Протокол[ \t]*\()[^()\r\n]+(?=\)[ \t]+от\b)</Rule>
+		<Rule color="FinalProtocolAccent">(?&lt;=^[ \t]*проверки[ \t]+(?:электромонтажа[ \t]+изделия|электрических[ \t]+параметров[ \t]+сборочной[ \t]+единицы)[ \t]+)\S[^\r\n]*?[ \t]+Зав\.[ \t]*[N№][ \t]*\S+(?=[ \t]*$)</Rule>
+		<Rule color="FinalProtocolAccent">(?&lt;=^[ \t]*Оборудование:[ \t]*система[ \t]+)АСК-МКИ-М\b</Rule>
+		<Rule color="FinalProtocolAccent">(?&lt;=^[ \t]*Программа[ \t]+проверки:[ \t]*)\S[^\r\n]*</Rule>
+		<Rule color="FinalProtocolCaption">(?&lt;=^[ \t]*)(?:Исполнитель|Представитель[ \t]+ОТК|Представитель[ \t]+заказчика[ \t]+\(\s*ВП\s*\)):</Rule>
+		<Rule color="FinalProtocolSigner">(?&lt;=^[ \t]*(?:Исполнитель|Представитель[ \t]+ОТК|Представитель[ \t]+заказчика[ \t]+\(\s*ВП\s*\)):[ \t]*_{2,}[ \t]*/[ \t]*)[^\s/](?:[^/\r\n]*?[^\s/])?(?=[ \t]*$)</Rule>
+		<Rule color="FinalProtocolCaption">(?&lt;=^[ \t]*)(?:Начало[ \t]+проверки|Завершение[ \t]+проверки|Время[ \t]+выполнения|Заключение):</Rule>
+		<Rule color="FinalProtocolAccent">(?&lt;=^[ \t]*(?:Обрывов|Замыканий|Нарушений[ \t]+изоляции):[ \t]*)не[ \t]+обнаружено(?=[ \t]*$)</Rule>
+		<Rule color="ProtocolMain">^\s*(?:Введённые\s+данные|Начальная\s+точка|Конечная\s+точка|Заданное\s+значение\s+[^:\r\n]+|Время\s+нарастания|Напряжение|Шина|Группа\s+шин|Проверяемый\s+модуль|Проверяющий\s+модуль|Диапазон\s+проверки):</Rule>
+		<Rule color="FinalProtocolTime">(?&lt;=^[ \t]*Протокол[ \t]*\([^()\r\n]+\)[ \t]+от[ \t]+)\d{2}\.\d{2}\.\d{4}(?=[ \t]*$)</Rule>
+		<Rule color="FinalProtocolTime">(?&lt;=^[ \t]*(?:Начало[ \t]+проверки|Завершение[ \t]+проверки|Время[ \t]+выполнения):[ \t]*)\d{2}:\d{2}:\d{2}(?:[:.,]\d{1,3})?(?=[ \t]*$)</Rule>
 		<Rule color="ProtocolMain">(?&lt;=")[^"\r\n]+(?="\s+от\b)</Rule>
-		<Rule color="ProtocolMain">^\s*Заключение:</Rule>
 		<Rule color="OkParam">(?&lt;=Точка)\[\d+(?:\.\d+)*\]</Rule>
 		<Rule color="OkParam">(?&lt;=Разряд-\s)\d+</Rule>
+		<Rule color="Error">(?&lt;=^[ \t]*)ERR\d+\b</Rule>
+		<Rule color="FinalDiagnosticDoc">(?&lt;=^[ \t]*)DOC(?=[ \t]+(?:[^:\r\n]*:|\d+[ \t]+[\p{L}_][\p{L}\d_]*[ \t]*$))</Rule>
+		<Rule color="FinalDiagnosticNumber">(?&lt;=^[ \t]*DOC[ \t]+)\d+(?=[ \t]+[\p{L}_][\p{L}\d_]*[ \t]*$)</Rule>
+		<Rule color="FinalDiagnosticMnemonic">(?&lt;=^[ \t]*DOC[ \t]+\d+[ \t]+)[\p{L}_][\p{L}\d_]*(?=[ \t]*$)</Rule>
+		<Rule color="FinalDiagnosticNumber">(?&lt;=^[ \t]*(?:ERR\d+|DOC)[ \t]+)\d+(?=[ \t]+[\p{L}_][\p{L}\d_]*[ \t]*:)</Rule>
+		<Rule color="FinalDiagnosticMnemonic">(?&lt;=^[ \t]*(?:ERR\d+|DOC)[ \t]+\d+[ \t]+)[\p{L}_][\p{L}\d_]*(?=[ \t]*:)</Rule>
+		<Span ruleSet="FinalDiagnostic">
+			<Begin>(?&lt;=^[ \t]*(?:ERR\d+|DOC)[ \t]+[^:\r\n]*:)[ \t]+</Begin>
+			<End>$</End>
+		</Span>
+		<Rule color="MeasurementUnit">(?-i:(?&lt;![А-Яа-яA-Za-z])(?:мкФ|пФ|нФ|мА|А|ГОм|МОм|кОм|КОм|Ом|кВ|мВ|В|с)(?![А-Яа-яA-Za-z]))</Rule>
+		<Rule color="Error">\[БРАК\]</Rule>
+	</RuleSet>
+	<RuleSet name="FinalDiagnostic" ignoreCase="true">
+		<Rule color="FinalDiagnosticPoint">(?&lt;![\p{L}\p{N}_.:/-])[\p{L}_][\p{L}\p{N}_.-]*/[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*[ \t]*\[\d+(?:\.\d+){2,}\]</Rule>
+		<Rule color="FinalDiagnosticPoint">(?&lt;![\p{L}\p{N}_.:/-])(?:(?&lt;=[*#=][ \t]*)[\p{L}_][\p{L}\p{N}_.-]*/[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*|[\p{L}_][\p{L}\p{N}_.-]*/[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*(?=[ \t]*[*#=]))</Rule>
+		<Rule color="FinalDiagnosticPoint">\[\d+(?:\.\d+){2,}\]</Rule>
+		<Rule color="FinalDiagnosticSeparator">(?&lt;=\b[RР](?:изм)?[ \t]*)=(?=[ \t]*[+-]?\d+(?:[.,]\d+)?[ \t]*[кмг]?Ом\b)|(?:(?&lt;=\][ \t]*|\b[\p{L}\p{N}_]+/[\p{L}\p{N}_.-]+[ \t]*)[*#=]+|[*#=]+(?=[ \t]*(?:[\p{L}_][\p{L}\p{N}_.-]*/[\p{L}\p{N}]|\[\d+\.\d+\.\d+\])))</Rule>
+		<Rule color="FinalDiagnosticResistance">(?&lt;![\p{L}\p{N}_.:/-])[+-]?\d+(?:[.,]\d+)?[ \t]*(?:(?:&lt;=?|&gt;=?|≤|≥)[ \t]*)?(?:[кмг]?Ом)\b(?:[ \t]*(?:&lt;=?|&gt;=?|≤|≥)[ \t]*[+-]?\d+(?:[.,]\d+)?)?</Rule>
 		<Rule color="MeasurementUnit">(?-i:(?&lt;![А-Яа-яA-Za-z])(?:мкФ|пФ|нФ|мА|А|ГОм|МОм|кОм|КОм|Ом|кВ|мВ|В|с)(?![А-Яа-яA-Za-z]))</Rule>
 		<Rule color="Error">\[БРАК\]</Rule>
 	</RuleSet>

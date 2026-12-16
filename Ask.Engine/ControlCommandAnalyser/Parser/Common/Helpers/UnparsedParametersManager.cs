@@ -195,7 +195,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       AddUnparsedParameters(model, numberLine, remainder);
 
-      // Валидация
+      // Если параметр уже отмечен ошибкой, отсутствие границ лишь её следствие.
+      if (model.Errors.Any(error => error.Code == ErrorCode.Pr_CannotParseParameters))
+        return;
+
       if (string.IsNullOrWhiteSpace(model.DisconnectedLowerLimitResistanceSource) && string.IsNullOrWhiteSpace(model.DisconnectedHigherLimitResistanceSource)
         && string.IsNullOrWhiteSpace(model.ConnectedLowerLimitResistanceSource) && string.IsNullOrWhiteSpace(model.ConnectedHigherLimitResistanceSource))
       {

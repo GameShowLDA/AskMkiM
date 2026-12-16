@@ -27,7 +27,13 @@ namespace MainWindowProgram.HotkeyBindings
       MenuHotkeyBinder.Attach(window, dataContext, hotkeys);
       UniversalHotkeyBinder.Attach(window, hotkeys);
 
-      window.PreviewKeyDown += (s, e) =>
+      window.PreviewKeyDown -= OnPreviewKeyDown;
+      window.PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    private static void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+      if (sender is MainWindow window)
       {
         if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control
             && e.Key != Key.LeftCtrl && e.Key != Key.RightCtrl)
@@ -35,7 +41,7 @@ namespace MainWindowProgram.HotkeyBindings
           string combo = $"CTRL + {e.Key}";
           window.messageHandler?.SetInfoMessage($"Нажата комбинация: {combo}", clearMessage: true);
         }
-      };
+      }
     }
   }
 }

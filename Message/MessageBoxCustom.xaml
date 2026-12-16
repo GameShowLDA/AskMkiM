@@ -112,7 +112,7 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
@@ -150,23 +150,26 @@
                                         VerticalAlignment="Center"/>
                         </Border>
 
-                        <TextBlock x:Name="MessageText"
-                                   Grid.Column="1"
-                                   Margin="16,2,0,0"
-                                   Foreground="{DynamicResource MessageBoxTextPrimaryBrush}"
-                                   FontFamily="Segoe UI"
-                                   FontSize="20"
-                                   TextWrapping="Wrap"
-                                   MaxWidth="620"/>
+                        <ScrollViewer x:Name="MessageScroll" Grid.Column="1" Margin="16,2,0,0"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      CanContentScroll="False"
+                                      AutomationProperties.Name="Содержимое сообщения">
+                            <TextBlock x:Name="MessageText"
+                                       Foreground="{DynamicResource MessageBoxTextPrimaryBrush}"
+                                       FontFamily="Segoe UI"
+                                       FontSize="20"
+                                       TextWrapping="Wrap" />
+                        </ScrollViewer>
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="2"
+                <Border x:Name="ActionsPanel" Grid.Row="2"
                         Background="{DynamicResource MessageBoxCardBackgroundBrush}"
                         CornerRadius="0,0,16,16"
                         Padding="14,14,14,14">
-                    <StackPanel Orientation="Horizontal"
-                                HorizontalAlignment="Right">
+                    <WrapPanel Orientation="Horizontal"
+                               HorizontalAlignment="Right">
                         <Button x:Name="OkButton"
                                 Style="{StaticResource OkButtonStyle}"
                                 PreviewMouseDown="OkButton_PreviewMouseDown"
@@ -183,7 +186,7 @@
                                 Style="{StaticResource NoButtonStyle}"
                                 PreviewMouseDown="NoButton_PreviewMouseDown"
                                 Content="Нет [N]"/>
-                    </StackPanel>
+                    </WrapPanel>
                 </Border>
             </Grid>
         </Border>

@@ -39,16 +39,26 @@ namespace Ask.UI.Features.Archive.Services
       }
     }
 
-    public static void UploadArchive()
+    public static async Task UploadArchiveAsync(
+      System.Windows.FrameworkElement? ownerElement = null,
+      Func<string, Task>? importLegacyApkAsync = null,
+      Func<bool>? isImportLocked = null)
     {
-      var archivePath = ArchiveFileDialogService.SelectArchiveImportFile(ownerElement: null);
-      if (string.IsNullOrWhiteSpace(archivePath))
+      var archivePath = ArchiveFileDialogService.SelectArchiveImportFile(ownerElement, includeLegacyApk: importLegacyApkAsync != null);
+      if (string.IsNullOrWhiteSpace(archivePath) || isImportLocked?.Invoke() == true)
       {
         return;
       }
 
       try
       {
+        if (importLegacyApkAsync != null &&
+            string.Equals(Path.GetExtension(archivePath), ".apk", StringComparison.OrdinalIgnoreCase))
+        {
+          await importLegacyApkAsync(archivePath);
+          return;
+        }
+
         var importResult = ArchiveOperationServices.Current.ExecuteImport(
           "Импорт готового архива",
           () => ArchiveTransferService.ImportArchive(archivePath),

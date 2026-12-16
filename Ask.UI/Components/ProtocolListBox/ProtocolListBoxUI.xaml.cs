@@ -32,6 +32,7 @@ namespace Ask.UI.Components.ProtocolListBox
     private const double ZoomStep = 1.0;
     private const double DefaultFontSize = 20.0;
     private const double MouseWheelScrollStep = 48.0;
+    private const double ScrollEndTolerance = 2.0;
     private readonly List<ShowMessageModel> _historyMessages = new();
     private readonly List<(int LineNumber, ErrorOverviewSeverity Severity, string Message)> _errorOverviewDiagnostics = new();
     private readonly List<(int LineNumber, ErrorOverviewSeverity Severity, string Message)> _overviewDiagnostics = new();
@@ -49,8 +50,8 @@ namespace Ask.UI.Components.ProtocolListBox
     private readonly Dictionary<ShowMessageModel, ProtocolDisplayItem> _messageItems = new();
     private readonly Dictionary<ProtocolDisplayItem, ProtocolCommandGroup> _itemGroups = new();
     private ProtocolDisplayItem? _lastMessageItem;
-    private bool _scrollToEndRequested;
     private bool _scrollMetricsUpdateRequested;
+    private bool _scrollToEndRequested;
     private bool _followTail = true;
     private bool _settingsSubscribed;
     private bool _themeSubscribed;
@@ -74,7 +75,7 @@ namespace Ask.UI.Components.ProtocolListBox
     /// <summary>
     /// Видимые строки плоского списка.
     /// </summary>
-    public ObservableCollection<ProtocolDisplayItem> DisplayItems { get; } = new();
+    public ObservableCollection<ProtocolDisplayItem> DisplayItems { get; } = new ProtocolDisplayCollection();
 
     public string Header { get; set; } = string.Empty;
 
@@ -100,6 +101,8 @@ namespace Ask.UI.Components.ProtocolListBox
         Interval = TimeSpan.FromMilliseconds(100)
       };
       _overviewUpdateTimer.Tick += (_, _) => FlushOverviewUpdate();
+      InitializeOutputQueue();
+      InitializeDrawingRenderer();
       errorOverviewBar.SetPositionPreviewFactory(GetOverviewPreview);
       DisplayItems.CollectionChanged += DisplayItems_CollectionChanged;
       PreviewKeyDown += ProtocolListBoxUI_PreviewKeyDown;
@@ -109,28 +112,37 @@ namespace Ask.UI.Components.ProtocolListBox
 
     private void DisplayItems_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-      if (!_visibleIndicesDirty && e.Action == NotifyCollectionChangedAction.Add &&
+      if (!_visibleIndicesDirty && DisplayItems is ProtocolDisplayCollection { AppendResetStart: >= 0 } batch)
+      {
+        for (int i = batch.AppendResetStart; i < DisplayItems.Count; i++)
+          _visibleIndices[DisplayItems[i]] = i;
+      }
+      else if (!_visibleIndicesDirty && e.Action == NotifyCollectionChangedAction.Add &&
           e.NewItems != null && e.NewStartingIndex == DisplayItems.Count - e.NewItems.Count)
       {
         for (int i = 0; i < e.NewItems.Count; i++)
           _visibleIndices[(ProtocolDisplayItem)e.NewItems[i]!] = e.NewStartingIndex + i;
+      }
+      else if (!_visibleIndicesDirty && e.Action == NotifyCollectionChangedAction.Remove &&
+               e.OldItems != null && e.OldStartingIndex == DisplayItems.Count)
+      {
+        foreach (ProtocolDisplayItem item in e.OldItems)
+          _visibleIndices.Remove(item);
       }
       else
       {
         _visibleIndicesDirty = true;
       }
 
-      RequestOverviewUpdate(diagnosticsChanged: true);
+      var drawingRows = (ProtocolDisplayCollection)DisplayItems;
+      DrawingViewport.RowsChanged(e, drawingRows.AppendResetStart, drawingRows.RangeChange);
+      RequestOverviewUpdate(diagnosticsChanged: false);
     }
 
     private void ProtocolListBoxUI_Loaded(object sender, RoutedEventArgs e)
     {
-      _protocolScrollViewer ??= FindVisualChild<ScrollViewer>(ProtocolListBox);
-      if (_protocolScrollViewer != null && !_protocolScrollViewerSubscribed)
-      {
-        _protocolScrollViewer.ScrollChanged += ProtocolScrollViewer_ScrollChanged;
-        _protocolScrollViewerSubscribed = true;
-      }
+      EnablePreferredDrawingRenderer();
+      if (!UsesDrawingRenderer) ConnectLegacyScrollViewer();
       RefreshErrorOverviewViewport();
       RefreshVerticalScrollBar();
       Dispatcher.BeginInvoke(
@@ -153,6 +165,7 @@ namespace Ask.UI.Components.ProtocolListBox
 
     private void ProtocolListBoxUI_Unloaded(object sender, RoutedEventArgs e)
     {
+      _tailTimer.Stop();
       if (_protocolScrollViewerSubscribed && _protocolScrollViewer != null)
       {
         _protocolScrollViewer.ScrollChanged -= ProtocolScrollViewer_ScrollChanged;
@@ -236,7 +249,8 @@ namespace Ask.UI.Components.ProtocolListBox
 
       if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.A)
       {
-        ProtocolListBox.SelectAll();
+        if (UsesDrawingRenderer) DrawingViewport.SelectAllRows();
+        else ProtocolListBox.SelectAll();
         e.Handled = true;
         return;
       }
@@ -259,6 +273,13 @@ namespace Ask.UI.Components.ProtocolListBox
 
     private void CopySelectedLines()
     {
+      if (UsesDrawingRenderer)
+      {
+        string renderedSelection = DrawingViewport.GetSelectedText(FormatDisplayItemForClipboard);
+        if (renderedSelection.Length > 0) Clipboard.SetText(renderedSelection);
+        return;
+      }
+
       var selected = ProtocolListBox.SelectedItems
         .OfType<ProtocolDisplayItem>()
         .ToHashSet();
@@ -315,6 +336,7 @@ namespace Ask.UI.Components.ProtocolListBox
 
     private void ProtocolScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+      if (UsesDrawingRenderer) return;
       if (e.VerticalChange != 0 && e.ExtentHeightChange == 0)
       {
         _followTail = IsScrolledToEnd();
@@ -341,6 +363,7 @@ namespace Ask.UI.Components.ProtocolListBox
 
     private void RefreshVerticalScrollBar()
     {
+      if (SyncDrawingScrollBar()) return;
       if (_protocolScrollViewer == null) return;
       ProtocolVerticalScrollBar.Maximum = _protocolScrollViewer.ScrollableHeight;
       ProtocolVerticalScrollBar.ViewportSize = _protocolScrollViewer.ViewportHeight;
@@ -353,12 +376,31 @@ namespace Ask.UI.Components.ProtocolListBox
 
     private void ProtocolVerticalScrollBar_Scroll(object sender, ScrollEventArgs e)
     {
-      _followTail = false;
-      _protocolScrollViewer?.ScrollToVerticalOffset(e.NewValue);
+      if (ScrollDrawingViewport(e)) return;
+      // Отпускание ползунка не меняет позицию и не отменяет последнее решение о прокрутке.
+      if (_protocolScrollViewer == null || e.ScrollEventType == ScrollEventType.EndScroll)
+      {
+        return;
+      }
+
+      _followTail = e.ScrollEventType == ScrollEventType.Last ||
+        e.NewValue >= ProtocolVerticalScrollBar.Maximum - ScrollEndTolerance;
+
+      if (_followTail)
+      {
+        _protocolScrollViewer.ScrollToVerticalOffset(_protocolScrollViewer.ExtentHeight);
+        // Высота журнала может увеличиться между перетаскиванием и обновлением разметки.
+        RequestScrollToEnd();
+      }
+      else
+      {
+        _protocolScrollViewer.ScrollToVerticalOffset(e.NewValue);
+      }
     }
 
     private void RefreshErrorOverviewViewport()
     {
+      if (UpdateDrawingOverviewViewport()) return;
       if (_protocolScrollViewer == null || _protocolScrollViewer.ExtentHeight <= 0)
       {
         errorOverviewBar.SetViewport(0, 1);
@@ -378,6 +420,19 @@ namespace Ask.UI.Components.ProtocolListBox
         _visibleIndices.Clear();
         for (int i = 0; i < DisplayItems.Count; i++) _visibleIndices[DisplayItems[i]] = i;
         _visibleIndicesDirty = false;
+      }
+
+      if (UsesDrawingRenderer)
+      {
+        PositionDrawingOverviewMarkers();
+        return;
+      }
+
+      if (_protocolScrollViewer == null || extent <= 0) return;
+      if (_overviewDiagnostics.Count == 0)
+      {
+        errorOverviewBar.SetLinePositions(_emptyOverviewPositions, ScrollToOverviewPosition);
+        return;
       }
 
       var samples = new SortedDictionary<int, double> { [0] = 0, [DisplayItems.Count] = extent };
@@ -405,12 +460,17 @@ namespace Ask.UI.Components.ProtocolListBox
         if (_visibleIndices.TryGetValue(item, out int index))
           positions[diagnostic.LineNumber] = ProjectOverviewOffset(index, anchors) / extent;
       }
-      errorOverviewBar.SetLinePositions(positions, fraction =>
-      {
-        _followTail = false;
-        _protocolScrollViewer!.ScrollToVerticalOffset(Math.Max(0,
-          fraction * _protocolScrollViewer.ExtentHeight - _protocolScrollViewer.ViewportHeight / 2));
-      });
+      errorOverviewBar.SetLinePositions(positions, ScrollToOverviewPosition);
+    }
+
+    private static readonly IReadOnlyDictionary<int, double> _emptyOverviewPositions = new Dictionary<int, double>();
+
+    private void ScrollToOverviewPosition(double fraction)
+    {
+      if (_protocolScrollViewer == null) return;
+      _followTail = false;
+      _protocolScrollViewer.ScrollToVerticalOffset(Math.Max(0,
+        fraction * _protocolScrollViewer.ExtentHeight - _protocolScrollViewer.ViewportHeight / 2));
     }
 
     // Нереализованные строки виртуализированного списка оцениваются между измеренными границами.
@@ -461,13 +521,7 @@ namespace Ask.UI.Components.ProtocolListBox
 
     public IReadOnlyList<ShowMessageModel> GetMessagesSnapshot()
     {
-      if (Application.Current.Dispatcher.CheckAccess())
-      {
-        return _historyMessages.ToList();
-      }
-
-      return Application.Current.Dispatcher.Invoke(
-        () => (IReadOnlyList<ShowMessageModel>)_historyMessages.ToList());
+      return Dispatcher.CheckAccess() ? SnapshotOutput() : Dispatcher.Invoke(SnapshotOutput);
     }
 
     /// <summary>
@@ -493,6 +547,7 @@ namespace Ask.UI.Components.ProtocolListBox
       }
 
       RestoreVisibleItems();
+      UpdateOutputCount();
     }
 
     private bool HandleZoomShortcuts(KeyEventArgs e)
@@ -543,6 +598,7 @@ namespace Ask.UI.Components.ProtocolListBox
     private void SetProtocolFontSize(double size)
     {
       ProtocolFontSize = size;
+      if (UsesDrawingRenderer) DrawingViewport.UpdateAppearance(size);
     }
 
     private static double Clamp(double value, double min, double max)
@@ -550,34 +606,40 @@ namespace Ask.UI.Components.ProtocolListBox
 
     public Task<int> RemoveLastLinesAsync(int count = 1)
     {
-      int removed = 0;
+      return QueueOutput(() => RemoveLastLines(count));
+    }
 
-      Application.Current.Dispatcher.Invoke(() =>
+    private int RemoveLastLines(int count)
+    {
+      int linesToRemove = Math.Min(count, _historyMessages.Count);
+      if (linesToRemove <= 0)
+        return 0;
+
+      int remaining = _historyMessages.Count - linesToRemove;
+      for (int i = _historyMessages.Count - 1; i >= remaining; i--)
       {
-        int linesToRemove = Math.Min(count, _historyMessages.Count);
-        if (linesToRemove <= 0)
-        {
-          return;
-        }
+        var message = _historyMessages[i];
+        RemoveLastVisibleMessage(message);
+        if (_messageItems.TryGetValue(message, out var item) &&
+            ReferenceEquals(item.Message, message)) _itemGroups.Remove(item);
+        _messageItems.Remove(message);
+        _messageIndices.Remove(message);
+        if (ReferenceEquals(_activeErrorMessage, message)) _activeErrorMessage = null;
+      }
 
-        int removeStartIndex = _historyMessages.Count - linesToRemove;
-        var removedMessages = _historyMessages.GetRange(removeStartIndex, linesToRemove);
-        _historyMessages.RemoveRange(removeStartIndex, linesToRemove);
+      _historyMessages.RemoveRange(remaining, linesToRemove);
+      _lastMessageItem = remaining > 0 &&
+        _messageItems.TryGetValue(_historyMessages[^1], out var tailItem) ? tailItem : null;
 
-        for (int i = removedMessages.Count - 1; i >= 0; i--)
-        {
-          RemoveLastVisibleMessage(removedMessages[i]);
-          if (_messageItems.TryGetValue(removedMessages[i], out var removedItem) &&
-              ReferenceEquals(removedItem.Message, removedMessages[i])) _itemGroups.Remove(removedItem);
-          _messageItems.Remove(removedMessages[i]);
-        }
-        _lastMessageItem = _historyMessages.Count > 0 &&
-          _messageItems.TryGetValue(_historyMessages[^1], out var tailItem) ? tailItem : null;
-        RefreshErrorOverview();
-        removed = linesToRemove;
-      });
-
-      return Task.FromResult(removed);
+      // Tail changes leave all earlier line numbers intact; update only removed markers.
+      bool removedDiagnostic = _overviewDiagnostics.Count > 0 && _overviewDiagnostics[^1].LineNumber > remaining;
+      while (_overviewDiagnostics.Count > 0 && _overviewDiagnostics[^1].LineNumber > remaining)
+        _overviewDiagnostics.RemoveAt(_overviewDiagnostics.Count - 1);
+      while (_errorOverviewDiagnostics.Count > 0 && _errorOverviewDiagnostics[^1].LineNumber > remaining)
+        _errorOverviewDiagnostics.RemoveAt(_errorOverviewDiagnostics.Count - 1);
+      if (_errorOverviewIndex >= _errorOverviewDiagnostics.Count) _errorOverviewIndex = -1;
+      RequestOverviewUpdate(diagnosticsChanged: removedDiagnostic);
+      return linesToRemove;
     }
 
     private void RemoveLastVisibleMessage(ShowMessageModel removedMessage)
@@ -624,7 +686,7 @@ namespace Ask.UI.Components.ProtocolListBox
 
     public async Task ClearAsync()
     {
-      await Application.Current.Dispatcher.InvokeAsync(() =>
+      await QueueOutput(() =>
       {
         _historyMessages.Clear();
         DisplayItems.Clear();
@@ -637,12 +699,13 @@ namespace Ask.UI.Components.ProtocolListBox
         _itemGroups.Clear();
         RefreshErrorOverview();
         LogInformation("Протокол полностью очищен.");
+        return true;
       });
     }
 
     public async Task<bool> RemoveLineContainingTextAsync(string textToRemove)
     {
-      return await Application.Current.Dispatcher.InvokeAsync(() =>
+      return await QueueOutput(() =>
       {
         try
         {
@@ -671,35 +734,7 @@ namespace Ask.UI.Components.ProtocolListBox
 
     public Task AppendLineAsync(ShowMessageModel showMessageModel, bool lastMessage = false)
     {
-      return InvokeOnUiAsync(() =>
-      {
-        _historyMessages.Add(showMessageModel);
-        AppendVisibleMessage(showMessageModel);
-        _messageIndices[showMessageModel] = _historyMessages.Count - 1;
-        AddOverviewDiagnostic(showMessageModel, _historyMessages.Count);
-        RequestOverviewUpdate();
-
-        if (lastMessage)
-        {
-          FinalizeLatestCommandGroup();
-        }
-
-        if (_followTail)
-        {
-          RequestScrollToEnd();
-        }
-      }, DispatcherPriority.DataBind);
-    }
-
-    private Task InvokeOnUiAsync(Action action, DispatcherPriority priority = DispatcherPriority.Normal)
-    {
-      if (Dispatcher.CheckAccess())
-      {
-        action();
-        return Task.CompletedTask;
-      }
-
-      return Dispatcher.InvokeAsync(action, priority).Task;
+      return AppendExecutionLineAsync(showMessageModel, lastMessage, deferDisplay: false, replacePrevious: false);
     }
 
     private void AppendVisibleMessage(ShowMessageModel model)
@@ -813,9 +848,13 @@ namespace Ask.UI.Components.ProtocolListBox
       {
         int startIndex = DisplayItems.IndexOf(group.HeaderItem) + 1;
 
-        for (int i = 0; i < group.VisibleBodyCount; i++)
+        if (UsesDrawingRenderer)
         {
-          DisplayItems.RemoveAt(startIndex);
+          ((ProtocolDisplayCollection)DisplayItems).EditRange(startIndex, group.VisibleBodyCount);
+        }
+        else
+        {
+          for (int i = 0; i < group.VisibleBodyCount; i++) DisplayItems.RemoveAt(startIndex);
         }
 
         group.VisibleBodyCount = 0;
@@ -844,9 +883,13 @@ namespace Ask.UI.Components.ProtocolListBox
         return;
       }
 
-      for (int i = 0; i < group.BodyItems.Count; i++)
+      if (UsesDrawingRenderer)
       {
-        DisplayItems.Insert(headerIndex + i + 1, group.BodyItems[i]);
+        ((ProtocolDisplayCollection)DisplayItems).EditRange(headerIndex + 1, 0, group.BodyItems);
+      }
+      else
+      {
+        for (int i = 0; i < group.BodyItems.Count; i++) DisplayItems.Insert(headerIndex + i + 1, group.BodyItems[i]);
       }
 
       group.VisibleBodyCount = group.BodyItems.Count;
@@ -915,13 +958,14 @@ namespace Ask.UI.Components.ProtocolListBox
       RequestOverviewUpdate(immediate: true);
     }
 
-    private void AddOverviewDiagnostic(ShowMessageModel message, int lineNumber)
+    private bool AddOverviewDiagnostic(ShowMessageModel message, int lineNumber)
     {
       var severity = GetOverviewSeverity(message);
-      if (severity == null) return;
+      if (severity == null) return false;
       var diagnostic = (lineNumber, severity.Value, ExecutionProtocolLineFormatter.Format(message));
       _overviewDiagnostics.Add(diagnostic);
       if (severity == ErrorOverviewSeverity.Error) _errorOverviewDiagnostics.Add(diagnostic);
+      return true;
     }
 
     internal static ErrorOverviewSeverity? GetOverviewSeverity(ShowMessageModel message)
@@ -959,8 +1003,12 @@ namespace Ask.UI.Components.ProtocolListBox
         _overviewDiagnosticsDirty = false;
         errorOverviewBar.SetLineDiagnostics(_historyMessages.Count,
           _overviewDiagnostics, NavigateToErrorOverviewLine);
-        RefreshOverviewPositions(_protocolScrollViewer?.ExtentHeight ?? 0);
       }
+      else
+      {
+        errorOverviewBar.UpdateExternalLineCount(_historyMessages.Count);
+      }
+      RefreshOverviewPositions(_protocolScrollViewer?.ExtentHeight ?? 0);
       UpdateOverviewSelection();
       RefreshErrorOverviewViewport();
     }
@@ -978,31 +1026,29 @@ namespace Ask.UI.Components.ProtocolListBox
 
     internal string? GetOverviewPreview(double fraction)
     {
-      if (_historyMessages.Count == 0) return null;
-
-      var relevant = Enumerable.Range(0, _historyMessages.Count)
-        .Where(index => GetOverviewSeverity(_historyMessages[index]) != null)
-        .ToArray();
-      if (relevant.Length == 0) return null;
-
-      int target = (int)Math.Round(Math.Clamp(fraction, 0, 1) * (_historyMessages.Count - 1));
-      int centerPosition = Array.BinarySearch(relevant, target);
-      if (centerPosition < 0) centerPosition = ~centerPosition;
-      centerPosition = Math.Clamp(centerPosition, 0, relevant.Length - 1);
-      if (centerPosition > 0 &&
-          (centerPosition == relevant.Length - 1 ||
-           target - relevant[centerPosition - 1] <= relevant[centerPosition] - target))
+      if (_overviewDiagnostics.Count == 0) return null;
+      int target = 1 + (int)Math.Round(Math.Clamp(fraction, 0, 1) * (_historyMessages.Count - 1));
+      int left = 0, right = _overviewDiagnostics.Count;
+      while (left < right)
       {
-        centerPosition--;
+        int middle = left + (right - left) / 2;
+        if (_overviewDiagnostics[middle].LineNumber < target) left = middle + 1;
+        else right = middle;
       }
 
+      int centerPosition = Math.Min(left, _overviewDiagnostics.Count - 1);
+      if (centerPosition > 0 &&
+          Math.Abs(target - _overviewDiagnostics[centerPosition - 1].LineNumber) <=
+          Math.Abs(_overviewDiagnostics[centerPosition].LineNumber - target))
+        centerPosition--;
+
       int startPosition = Math.Max(0, centerPosition - 1);
-      int endPosition = Math.Min(relevant.Length - 1, centerPosition + 1);
-      int centerLine = relevant[centerPosition] + 1;
+      int endPosition = Math.Min(_overviewDiagnostics.Count - 1, centerPosition + 1);
+      int centerLine = _overviewDiagnostics[centerPosition].LineNumber;
       var lines = new List<string> { $"Команды и ошибки · строка {centerLine}" };
       for (int position = startPosition; position <= endPosition; position++)
       {
-        int index = relevant[position];
+        int index = _overviewDiagnostics[position].LineNumber - 1;
         string line = ExecutionProtocolLineFormatter.Format(_historyMessages[index]);
         line = line.Replace("\r", " ").Replace("\n", " ").Trim();
         if (line.Length > 180) line = line[..177] + "...";
@@ -1039,9 +1085,7 @@ namespace Ask.UI.Components.ProtocolListBox
         return;
       }
 
-      ProtocolListBox.SelectedItem = item;
-      ProtocolListBox.ScrollIntoView(item);
-      ProtocolListBox.Focus();
+      RevealDisplayItem(item, focus: true);
       UpdateOverviewSelection();
     }
 
@@ -1180,35 +1224,42 @@ namespace Ask.UI.Components.ProtocolListBox
       return fallbackColor;
     }
 
-    private void RequestScrollToEnd()
+    private void RequestScrollToEnd(bool buffered = false)
     {
-      if (_scrollToEndRequested)
+      if (!_followTail) return;
+      if (UsesDrawingRenderer)
       {
+        DrawingViewport.FollowTail();
+        return;
+      }
+      if (buffered && IsLoaded)
+      {
+        if (!_tailTimer.IsEnabled) _tailTimer.Start();
         return;
       }
 
+      if (_scrollToEndRequested) return;
       _scrollToEndRequested = true;
-
       void HandleLayoutUpdated(object? sender, EventArgs e)
       {
         ProtocolListBox.LayoutUpdated -= HandleLayoutUpdated;
         _scrollToEndRequested = false;
-
-        if (!_followTail)
-        {
-          return;
-        }
-
-        _protocolScrollViewer ??= FindVisualChild<ScrollViewer>(ProtocolListBox);
-        if (_protocolScrollViewer == null)
-        {
-          return;
-        }
-
-        _protocolScrollViewer.ScrollToVerticalOffset(_protocolScrollViewer.ExtentHeight);
+        ScrollProtocolToEnd();
       }
 
       ProtocolListBox.LayoutUpdated += HandleLayoutUpdated;
+    }
+
+    private void ScrollProtocolToEnd()
+    {
+      if (!_followTail) return;
+      if (UsesDrawingRenderer)
+      {
+        DrawingViewport.FollowTail();
+        return;
+      }
+      _protocolScrollViewer ??= FindVisualChild<ScrollViewer>(ProtocolListBox);
+      _protocolScrollViewer?.ScrollToVerticalOffset(_protocolScrollViewer.ExtentHeight);
     }
 
     /// <summary>
@@ -1226,9 +1277,8 @@ namespace Ask.UI.Components.ProtocolListBox
         return true;
       }
 
-      const double tolerance = 2.0;
       return _protocolScrollViewer.VerticalOffset >=
-        _protocolScrollViewer.ScrollableHeight - tolerance;
+        _protocolScrollViewer.ScrollableHeight - ScrollEndTolerance;
     }
 
     public Task AppendEmptyLineAsync(int indentLevel = 0)
@@ -1248,11 +1298,12 @@ namespace Ask.UI.Components.ProtocolListBox
 
     public Task CompleteCommandAsync(bool hasErrors)
     {
-      return Application.Current.Dispatcher.InvokeAsync(() =>
+      return QueueOutput(() =>
       {
         var activeGroup = _currentGroup ?? _pendingGroup;
         activeGroup?.SetExecutionResult(hasErrors);
-      }).Task;
+        return true;
+      });
     }
 
     /// <summary>
@@ -1260,7 +1311,11 @@ namespace Ask.UI.Components.ProtocolListBox
     /// </summary>
     public Task FinalizeCurrentCommandGroupAsync()
     {
-      return Application.Current.Dispatcher.InvokeAsync(FinalizeLatestCommandGroup).Task;
+      return QueueOutput(() =>
+      {
+        FinalizeLatestCommandGroup();
+        return true;
+      });
     }
 
     public async Task ShowMessageAsync(
@@ -1278,31 +1333,27 @@ namespace Ask.UI.Components.ProtocolListBox
 
     public string GetText()
     {
-      return string.Join(Environment.NewLine, _historyMessages
+      return string.Join(Environment.NewLine, GetMessagesSnapshot()
         .Where(message => ProtocolConfig.GetCommandHeadersInProtocol() || message.Status != ShowMessageModel.MessageType.Command)
         .Select(Ask.Core.Services.Protocols.ExecutionProtocolLineFormatter.Format));
     }
 
     public int GetLastLineNumber()
     {
-      int count = _historyMessages.Count;
-      return count > 0 ? count - 1 : -1;
+      lock (_outputGate)
+        return Math.Max(-1, _renderedOutputCount + _pendingOutputDelta - 1);
     }
 
     public async Task MoveToLineAsync(int lineNumber)
     {
-      if (DisplayItems.Count == 0)
+      await QueueOutput(() =>
       {
-        return;
-      }
-
-      await Application.Current.Dispatcher.InvokeAsync(() =>
-      {
+        if (DisplayItems.Count == 0) return false;
         int index = Math.Max(0, Math.Min(lineNumber, DisplayItems.Count - 1));
         var item = DisplayItems[index];
         _followTail = false;
-        ProtocolListBox.SelectedItem = item;
-        ProtocolListBox.ScrollIntoView(item);
+        RevealDisplayItem(item, focus: false);
+        return true;
       });
     }
   }

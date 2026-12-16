@@ -1,4 +1,5 @@
-﻿using Ask.Core.Services.App;
+using Ask.Core.Shared.DTO.Devices.Breakdown;
+using Ask.Core.Services.App;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
@@ -22,6 +23,16 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
   /// </summary>
   internal class PiCommandParser : CommandParserBase<PiCommandModel>
   {
+    private readonly ParameterPipeline<SiCommandModel>? _referenceSiPipeline;
+    private readonly ParameterPipeline<PiCommandModel>? _referencePiPipeline;
+
+    public PiCommandParser() { }
+
+    internal PiCommandParser(VoltageRange ir, VoltageRange acw, VoltageRange dcw)
+    {
+      _referenceSiPipeline = SiParameterPipeline.Create(ir);
+      _referencePiPipeline = PiParameterPipeline.Create(acw, dcw);
+    }
     /// <summary>
     /// Определяет, может ли парсер обработать указанную мнемонику.
     /// </summary>
@@ -52,6 +63,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
       int numberLine,
       List<string> lines)
     {
+      if (_referencePiPipeline != null) return true;
       var breakdown = BreakdownTesters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault();
       if (breakdown == null)
       {
@@ -79,7 +91,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
       string mnemonic,
       int numberLine,
       PiCommandModel model)
-      => new(commandNumber, mnemonic, numberLine, BreakdownTesters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault());
+      => new(commandNumber, mnemonic, numberLine, _referencePiPipeline != null ? null :
+        BreakdownTesters.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault());
 
     /// <summary>
     /// Выполняет разбор параметров ПИ и вложенной части СИ.
@@ -87,7 +100,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
     protected override string ParseParameters(PiCommandModel model, string remainder, ParameterContext ctx, List<string> lines)
     {
       var breakdown = ctx.Breakdown;
-      if (breakdown == null)
+      if (breakdown == null && _referencePiPipeline == null)
         return remainder;
 
       remainder = PiSiSplitter.PreNormalize(remainder);
@@ -99,15 +112,16 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
         LogWarning($"Strict WS issues: {string.Join(" | ", errs)}");
       }
 
-      remainder = TextRemoveManager.RemoveCommandPrefix(remainder);
-
       var modelSi = new SiCommandModel
       {
+        CommandNumber = ctx.CommandNumber,
+        StartLineNumber = ctx.LineNumber,
         SourceLines = new List<string> { siPart }
       };
 
       var ctxSi = new ParameterContext(ctx.CommandNumber, ctx.Mnemonic, ctx.LineNumber, breakdown);
-      siPart = SiParameterPipeline.Execute(modelSi, siPart, ctxSi, breakdown);
+      siPart = _referenceSiPipeline?.Execute(modelSi, siPart, ctxSi)
+        ?? SiParameterPipeline.Execute(modelSi, siPart, ctxSi, breakdown!);
       UnparsedParametersManager.HandleUnparsedParameters(modelSi, ctx.LineNumber, siPart);
 
       model.SiCommand = modelSi;
@@ -118,7 +132,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
 
       var remainderPi = TextRemoveManager.RemoveCommandPrefix(piPart);
       var ctxPi = new ParameterContext(ctx.CommandNumber, ctx.Mnemonic, ctx.LineNumber, breakdown);
-      return PiParameterPipeline.Execute(model, remainderPi, ctxPi, breakdown);
+      return _referencePiPipeline?.Execute(model, remainderPi, ctxPi)
+        ?? PiParameterPipeline.Execute(model, remainderPi, ctxPi, breakdown!);
     }
 
     /// <summary>

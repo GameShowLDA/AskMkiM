@@ -1,7 +1,7 @@
 ﻿using Ask.Core.Shared.DTO.Devices.Base;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.Core.Shared.Metadata.Static;
-using System.Globalization;
+
 
 namespace Ask.Engine.Tests.Base
 {
@@ -39,10 +39,7 @@ namespace Ask.Engine.Tests.Base
 
       // 3) Проверка «тестируемого» номера (формат a.b)
       var t1 = tested.Trim();
-      var t1Parts = t1.Split('.');
-      if (t1Parts.Length != 2
-       || string.IsNullOrWhiteSpace(t1Parts[0])
-       || string.IsNullOrWhiteSpace(t1Parts[1]))
+      if (!CrossTestInputFormat.TryParseModule(t1, out var testedAddress))
       {
         await ValidationMessages.PublishInvalidTestedNumberAsync(message);
         inputHighlightService.HighlightTestedNumber();
@@ -51,10 +48,7 @@ namespace Ask.Engine.Tests.Base
 
       // 4) Проверка «тестирующего» номера (формат a.b)
       var t2 = tester.Trim();
-      var t2Parts = t2.Split('.');
-      if (t2Parts.Length != 2
-       || string.IsNullOrWhiteSpace(t2Parts[0])
-       || string.IsNullOrWhiteSpace(t2Parts[1]))
+      if (!CrossTestInputFormat.TryParseModule(t2, out var testerAddress))
       {
         await ValidationMessages.PublishInvalidTesterNumberAsync(message);
         inputHighlightService.HighlightTesterNumber();
@@ -62,7 +56,7 @@ namespace Ask.Engine.Tests.Base
       }
 
       // 5) Нельзя совпадать
-      if (t1 == t2)
+      if (testedAddress == testerAddress)
       {
         await ValidationMessages.PublishDuplicateNumbersAsync(message);
         inputHighlightService.HighlightTestedNumber();
@@ -78,8 +72,12 @@ namespace Ask.Engine.Tests.Base
         inputHighlightService.HighlightTestRange();
         return (false, "Диапазон не задан.", null);
       }
-      if (!ValidateRangeInput(rg, out var error))
+      if (!CrossTestInputFormat.TryValidateRange(rg, out var invalidSegment))
       {
+        var error = $"Допустимы точки от 1 до {CrossTestInputFormat.MaxPoint}, например 1,3-7,12.";
+        if (invalidSegment.Length > 0)
+          error += $" Неверная часть: '{invalidSegment}'.";
+
         await ValidationMessages.PublishInvalidRangeAsync(message, error);
         inputHighlightService.HighlightTestRange();
         return (false, "Неверный диапазон.", null);
@@ -94,71 +92,6 @@ namespace Ask.Engine.Tests.Base
 
       // 7) Всё ок
       return (true, "OK", dataModel);
-    }
-
-    #endregion
-
-    #region Проверка диапазона
-
-    /// <summary>
-    /// Проверяет строку диапазона вида "1,2-5,7" на корректность.
-    /// </summary>
-    /// <param name="rangeText">Входные значения в виде строки</param>
-    /// <param name="errorMessage">Сообщение об ошибке при некорректной валидации</param>
-    /// <returns>True, если не было найдено ошибок</returns>
-    private static bool ValidateRangeInput(string rangeText, out string errorMessage, int maxValue = 350)
-    {
-      errorMessage = "";
-      var segments = rangeText.Split(',');
-      foreach (var seg in segments)
-      {
-        var s = seg.Trim();
-        if (string.IsNullOrEmpty(s))
-        {
-          errorMessage = "пустой элемент";
-          return false;
-        }
-
-        if (s.Contains('-'))
-        {
-          var bounds = s.Split('-');
-          if (bounds.Length != 2
-           || !int.TryParse(bounds[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var start)
-           || !int.TryParse(bounds[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var end))
-          {
-            errorMessage = $"формат '{s}'";
-            return false;
-          }
-          if (start >= end)
-          {
-            errorMessage = $"неверный диапазон '{s}'";
-            return false;
-          }
-
-          // Проверка, чтобы значения диапазона не превышали 350
-          if (end > maxValue)
-          {
-            errorMessage = $"Значение не может превышать {maxValue} (для '{s}')";
-            return false;
-          }
-        }
-        else
-        {
-          if (!int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-          {
-            errorMessage = $"не число '{s}'";
-            return false;
-          }
-
-          // Проверка, чтобы значение не превышало 350
-          if (value > maxValue)
-          {
-            errorMessage = $"Значение не может превышать {maxValue} (для '{s}')";
-            return false;
-          }
-        }
-      }
-      return true;
     }
 
     #endregion

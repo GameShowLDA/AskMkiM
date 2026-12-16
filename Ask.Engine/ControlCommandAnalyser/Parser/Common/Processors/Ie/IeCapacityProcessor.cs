@@ -12,7 +12,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Ie
   /// Процессор параметров электрической ёмкости для команды IE.
   /// Извлекает диапазон ёмкости из строки и применяет его к модели.
   /// </summary>
-  internal class IeCapacityProcessor : IParameterProcessor<IeCommandModel>
+  internal class IeCapacityProcessor(bool referenceMeter) : IParameterProcessor<IeCommandModel>
   {
     /// <summary>
     /// Выполняет разбор параметров ёмкости и обновляет модель команды.
@@ -45,7 +45,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.Ie
         return remainder;
       }
 
-      CapacityManager.ProcessCapacity(model, lower, higher, unit, ctx.LineNumber, ctx.CommandNumber, ctx.Mnemonic);
+      CapacityManager.ProcessCapacity(model, lower, higher, unit, ctx.LineNumber, ctx.CommandNumber, ctx.Mnemonic, referenceMeter);
 
       return remainder;
     }

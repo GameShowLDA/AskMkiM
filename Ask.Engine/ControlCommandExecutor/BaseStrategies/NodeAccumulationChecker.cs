@@ -107,7 +107,7 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
           else
           {
             await ExecutionMessages.PublishLocalizationFailureAsync(messageService);
-            executionResult.Errors.Add(ExecutionMessages.BuildLocalizationError());
+            executionResult.AddError(ExecutionMessages.BuildLocalizationError());
           }
         }
 

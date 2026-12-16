@@ -1,5 +1,4 @@
 using Ask.UI.ThirdParty.Docking.Integration.ExecutionWorkspace;
-using System.IO;
 using System.ComponentModel;
 using System.Windows;
 using UI.Windows.WpfDocking.Windows.Docking;
@@ -12,10 +11,10 @@ namespace UI.Controls.Runner;
 
 public partial class RunControl
 {
-  private readonly string? _runnerLayoutPath = BuildAvalonLayoutPath();
   private readonly RoleType? _runnerLayoutRole = RoleAuthorizationConfig.CurrentRole;
   private bool _restoringRunnerLayout;
   private bool _runnerDocumentsReady;
+  private bool _runnerLayoutLoaded;
   private Window? _layoutHostWindow;
   private DockItem? _equipmentLayoutItem;
   private DockItem? _translationLayoutItem;
@@ -36,13 +35,14 @@ public partial class RunControl
       return;
 
     _runnerDocumentsReady = true;
-    if (_runnerLayoutPath == null)
+    if (_runnerLayoutRole is not { } role)
       return;
 
     _restoringRunnerLayout = true;
     try
     {
-      RunnerWorkspace.TryRestoreLayout(_runnerLayoutPath);
+      new RunnerWorkspaceLayoutPersistence().Restore(role, RunnerWorkspace);
+      _runnerLayoutLoaded = true;
       RebindWorkspaceContents();
       SelectRunnerDocument(translation);
     }
@@ -78,13 +78,13 @@ public partial class RunControl
 
   internal void SaveRunnerLayout(bool allowClosing = false)
   {
-    if (_runnerLayoutPath == null || !_runnerDocumentsReady || _restoringRunnerLayout
+    if (_runnerLayoutRole is not { } role || !_runnerLayoutLoaded || _restoringRunnerLayout
       || (_closingDockLayout && !allowClosing))
       return;
 
     try
     {
-      RunnerWorkspace.SaveLayout(_runnerLayoutPath);
+      new RunnerWorkspaceLayoutPersistence().Save(role, RunnerWorkspace);
     }
     catch (Exception exception)
     {
@@ -101,12 +101,6 @@ public partial class RunControl
     _layoutHostWindow = null;
   }
 
-  private static string? BuildAvalonLayoutPath()
-  {
-    var legacyPath = RunnerLayoutStore.GetCurrentPath();
-    return legacyPath == null ? null : Path.ChangeExtension(legacyPath, ".avalondock.json");
-  }
-
   private void OnRunnerLayoutResetRequested(ExecutionEvents.RunnerLayoutResetRequested request)
   {
     if (_closingDockLayout || request.Role != _runnerLayoutRole)
@@ -114,13 +108,14 @@ public partial class RunControl
 
     Dispatcher.Invoke(() =>
     {
+      // A successful explicit reset also permits later saves after a failed read.
+      _runnerLayoutLoaded = _runnerDocumentsReady;
       RunnerWorkspace.ResetLayout();
       RebindWorkspaceContents();
       if (_translationLayoutItem != null)
         SelectRunnerDocument(_translationLayoutItem);
       else
         RunnerWorkspace.ActivatePane(ExecutionWorkspacePane.Protocol);
-      SaveRunnerLayout();
     });
   }
 }

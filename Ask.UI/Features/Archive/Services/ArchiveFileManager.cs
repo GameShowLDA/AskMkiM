@@ -85,82 +85,47 @@ namespace Ask.UI.Features.Archive.Services
     /// </summary>
     /// <param name="archivePath">Путь к архиву.</param>
     /// <param name="filePath">Путь к добавляемому файлу.</param>
-    public void AddFile(string archivePath, string filePath)
+    public void AddFile(string archivePath, string filePath) => AddFiles(archivePath, new[] { filePath });
+
+    // A complete packet needs only one encryption session and one manifest update.
+    internal void AddFiles(string archivePath, IEnumerable<string> filePaths)
     {
-      if (string.IsNullOrWhiteSpace(archivePath))
+      var fullArchivePath = ValidateArchivePath(archivePath);
+      var files = filePaths.Select(filePath =>
       {
-        var message = $"Требуется указать путь к архиву.";
-        LogError(message);
-        throw new ArgumentException("Archive path is required.", nameof(archivePath));
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        var fullPath = Path.GetFullPath(filePath);
+        if (!File.Exists(fullPath))
+          throw new FileNotFoundException($"Файл не найден: {fullPath}.", fullPath);
+
+        ValidateArchiveEntryExtension(Path.GetFileName(fullPath), nameof(filePath));
+        var name = ResolveArchiveEntryNameFromFilePath(fullPath);
+        if (name.Equals(ArchiveManifestService.ManifestEntryName, StringComparison.OrdinalIgnoreCase))
+          throw new InvalidOperationException($"'{name}' зарезервирован для архивных метаданных.");
+
+        return (Path: fullPath, Name: name);
+      }).ToArray();
+
+      using var encryptionSession = ArchiveEncryptionSession.Acquire(fullArchivePath);
+      using var archiveStream = new FileStream(fullArchivePath, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+      using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Update, leaveOpen: false);
+      var entryNames = new HashSet<string>(archive.Entries.Where(ArchiveManifestService.IsArchiveFileEntry)
+        .Select(entry => ArchiveManifestService.NormalizeEntryName(entry.FullName)), StringComparer.OrdinalIgnoreCase);
+
+      foreach (var file in files)
+      {
+        if (!entryNames.Add(file.Name))
+          throw new InvalidOperationException($"Файл '{file.Name}' уже существует в архиве '{fullArchivePath}'.");
       }
 
-      if (string.IsNullOrWhiteSpace(filePath))
+      foreach (var file in files)
       {
-        var message = $"Требуется указать путь к файлу.";
-        LogError(message);
-        throw new ArgumentException(message, nameof(filePath));
+        using var source = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var target = archive.CreateEntry(file.Name, CompressionLevel.Optimal).Open();
+        source.CopyTo(target);
       }
 
-      var fullArchivePath = Path.GetFullPath(archivePath);
-      var fullFilePath = Path.GetFullPath(filePath);
-
-      if (!File.Exists(fullArchivePath))
-      {
-        var message = $"Архив не был найден: {fullArchivePath}.";
-        LogError(message);
-        throw new FileNotFoundException(message, fullArchivePath);
-      }
-
-      if (!string.Equals(Path.GetExtension(fullArchivePath), ArchiveExtension, StringComparison.OrdinalIgnoreCase))
-      {
-        var message = $"Расширение архива не поддерживается. Ожидалось: {ArchiveExtension}";
-        LogError(message);
-        throw new InvalidDataException(message);
-      }
-
-      if (!File.Exists(fullFilePath))
-      {
-        var message = $"Файл не был найден: {fullFilePath}";
-        LogError(message);
-        throw new FileNotFoundException(message, fullFilePath);
-      }
-
-      ValidateArchiveEntryExtension(Path.GetFileName(fullFilePath), nameof(filePath));
-
-      var normalizedArchiveEntryName = ResolveArchiveEntryNameFromFilePath(fullFilePath);
-      if (normalizedArchiveEntryName.Equals(ArchiveManifestService.ManifestEntryName, StringComparison.OrdinalIgnoreCase))
-      {
-        var message = $"'{ArchiveManifestService.ManifestEntryName}' зарезервирован для архивных метаданных.";
-        LogError(message);
-        throw new InvalidOperationException(message);
-      }
-
-      using (var encryptionSession = ArchiveEncryptionSession.Acquire(fullArchivePath))
-      using (var archiveStream = new FileStream(fullArchivePath, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
-      using (var archive = new ZipArchive(archiveStream, ZipArchiveMode.Update, leaveOpen: false))
-      {
-        var fileAlreadyExists = archive.Entries.Any(entry =>
-          ArchiveManifestService.IsArchiveFileEntry(entry) &&
-          ArchiveManifestService.NormalizeEntryName(entry.FullName)
-            .Equals(normalizedArchiveEntryName, StringComparison.OrdinalIgnoreCase));
-
-        if (fileAlreadyExists)
-        {
-          var message = $"Файл '{normalizedArchiveEntryName}' уже существует в архиве '{fullArchivePath}'.";
-          LogError(message);
-          throw new InvalidOperationException(message);
-        }
-
-        var archiveEntry = archive.CreateEntry(normalizedArchiveEntryName, CompressionLevel.Optimal);
-        using (var sourceFileStream = new FileStream(fullFilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-        using (var targetStream = archiveEntry.Open())
-        {
-          sourceFileStream.CopyTo(targetStream);
-        }
-
-        var manifestRecords = ArchiveManifestService.BuildManifestRecords(archive);
-        ArchiveManifestService.WriteManifest(archive, manifestRecords);
-      }
+      ArchiveManifestService.WriteManifest(archive, ArchiveManifestService.BuildManifestRecords(archive));
     }
 
     /// <summary>

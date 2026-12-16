@@ -426,7 +426,9 @@ namespace Ask.UI.Controls.TextEditorControl
 
       textEditor.ScrollToLine(lineNumber);
       ApplyIssueSelectionBrush(issue);
-      if (IssueSelectionHintResolver.TryResolve(issue, lineText, out var hint))
+      if ((!(useFormattedLineNumber && issue.FormattedLineNumber > 0) &&
+          IssueSelectionHintResolver.TryResolveSourceSelection(issue, line.Length, out var hint)) ||
+          IssueSelectionHintResolver.TryResolve(issue, lineText, out hint))
         textEditor.Select(line.Offset + hint.StartIndex, hint.Length);
       else
         textEditor.Select(line.Offset, line.Length);
@@ -584,7 +586,7 @@ namespace Ask.UI.Controls.TextEditorControl
         return;
       }
 
-      using var stream = OpenHighlightingStream(xshdFile);
+      using var stream = SyntaxHighlightingResources.Open(ThemeSettings.CurrentTheme, xshdFile);
       if (stream == null)
       {
         textEditor.SyntaxHighlighting = null;
@@ -596,13 +598,17 @@ namespace Ask.UI.Controls.TextEditorControl
       {
         using var reader = new XmlTextReader(stream);
         textEditor.SyntaxHighlighting = HighlightingLoader.Load(reader, HighlightingManager.Instance);
-        if (FileTypeResolver.SupportsOpkFolding(FileType))
+        if (FileTypeResolver.SupportsBraceCommentColorizer(FileType))
         {
-          // Keep comment coloring after the XSHD highlighter, including after theme changes.
+          // Keep nested comment coloring after the highlighter when the theme changes.
           var transformers = textEditor.TextArea.TextView.LineTransformers;
           foreach (var colorizer in transformers.OfType<Ask.UI.Shared.TextEditor.BracesCommentColorizer>().ToList())
             transformers.Remove(colorizer);
-          transformers.Add(new Ask.UI.Shared.TextEditor.BracesCommentColorizer());
+
+          Color? commentColor = FileType is FileType.PK or FileType.PKW
+            ? textEditor.SyntaxHighlighting.GetNamedColor("Comment")?.Foreground?.GetColor(null)
+            : null;
+          transformers.Add(new Ask.UI.Shared.TextEditor.BracesCommentColorizer(commentColor));
         }
         ApplyProtocolRuntimeColors();
         LogDebug($"Подсветка включена: {textEditor.SyntaxHighlighting?.Name}");
@@ -636,39 +642,6 @@ namespace Ask.UI.Controls.TextEditorControl
       if (highlightingColor != null)
         highlightingColor.Foreground = new SimpleHighlightingBrush(brush.Color);
     }
-
-    private static Stream? OpenHighlightingStream(string fileName)
-    {
-      foreach (var resourceUri in GetHighlightingResourceCandidates(fileName))
-      {
-        var resourceInfo = Application.GetResourceStream(resourceUri);
-        if (resourceInfo?.Stream != null)
-        {
-          return resourceInfo.Stream;
-        }
-      }
-
-      return null;
-    }
-
-    private static IEnumerable<Uri> GetHighlightingResourceCandidates(string fileName)
-    {
-      var preferredThemeFolder = ThemeSettings.CurrentTheme is ThemeMode.Light or ThemeMode.LightCustom
-        ? "Light"
-        : "Dark";
-
-      yield return BuildHighlightingResourceUri(preferredThemeFolder, fileName);
-
-      if (!string.Equals(preferredThemeFolder, "Dark", StringComparison.Ordinal))
-      {
-        yield return BuildHighlightingResourceUri("Dark", fileName);
-      }
-    }
-
-    private static Uri BuildHighlightingResourceUri(string themeFolder, string fileName) =>
-      new(
-        $"pack://application:,,,/Ask.UI;component/Resources/Assets/SyntaxHighlighting/{themeFolder}/{fileName}",
-        UriKind.Absolute);
 
     #region Конструкторы
 

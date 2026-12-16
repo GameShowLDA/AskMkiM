@@ -852,6 +852,12 @@ namespace Ask.UI.Controls.ErrorList
       UpdateTabsVisibilityAndSelection();
     }
 
+    private void GoToIssueButton_Click(object sender, RoutedEventArgs e)
+    {
+      if (IssuesTable.SelectedIssue is { } issue)
+        IssuesTable_ItemDoubleClicked(issue);
+    }
+
     private void IssuesTable_ItemDoubleClicked(IDisplayIssue selectedError)
     {
       ItemDoubleClicked?.Invoke(selectedError);

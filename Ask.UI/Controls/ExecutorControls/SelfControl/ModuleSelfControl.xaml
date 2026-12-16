@@ -11,9 +11,15 @@
              
              d:DesignHeight="450" d:DesignWidth="800">
     
-    <Protocol:ProtocolUI x:Name="ProtocolUI" Header="Самоконтроль модуля" Tag="selfTestHelp">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Ask.UI;component/Resources/Styles/Controls/MetrologyPanelStyles.xaml"/>
+    </UserControl.Resources>
+
+    <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}"
+                         Header="{Binding Source={StaticResource LS_Menu_Test_SelfControl_Module}, Path=Value}" Tag="selfTestHelp"
+                         CanStartWithCurrentInputs="{Binding ContentView.HasSelectedDevice, RelativeSource={RelativeSource Self}, FallbackValue=False}">
         <Protocol:ProtocolUI.ContentView>
-            <Custom:DeviceSelectorPanel Height="Auto"/>
+            <Custom:DeviceSelectorPanel Width="472"/>
         </Protocol:ProtocolUI.ContentView>
     </Protocol:ProtocolUI>
     

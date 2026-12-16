@@ -83,6 +83,7 @@ namespace UI.Services.FileManager
       {
         TextEditorModel = textEditorModel
       };
+      textEditor.EnablePersistentZoom();
       textEditor.TextArea.TextView.LineTransformers.Add(new BracesCommentColorizer());
       CancellationTokenSource redrawToken = null;
 

@@ -17,10 +17,10 @@ public static class UpdatePackageReader
     string executablePath,
     CancellationToken cancellationToken = default)
   {
-    string tempArchive = Path.Combine(Path.GetTempPath(), $"AskMkiM.Update.{Guid.NewGuid():N}.zip");
+    FileStream source = new(executablePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+      bufferSize: 4096, FileOptions.Asynchronous);
     try
     {
-      await using FileStream source = File.Open(executablePath, FileMode.Open, FileAccess.Read, FileShare.Read);
       if (source.Length < PackageConstants.TrailerSize)
       {
         throw new InvalidDataException("Файл не содержит пакет обновления.");
@@ -37,33 +37,28 @@ public static class UpdatePackageReader
       }
 
       long archiveLength = BitConverter.ToInt64(lengthBytes);
-      long archiveOffset = source.Length - PackageConstants.TrailerSize - archiveLength;
-      if (archiveLength <= 0 || archiveOffset < 0)
+      long available = source.Length - PackageConstants.TrailerSize;
+      if (archiveLength <= 0 || archiveLength > available)
       {
         throw new InvalidDataException("Повреждён размер встроенного пакета.");
       }
 
-      source.Position = archiveOffset;
-      await using (FileStream destination = new(tempArchive, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-      {
-        await CopyExactlyAsync(source, destination, archiveLength, cancellationToken);
-      }
-
-      UpdateManifest manifest = await ReadAndValidateManifestAsync(tempArchive, cancellationToken);
-      return new OpenedUpdatePackage(tempArchive, manifest);
+      long archiveOffset = available - archiveLength;
+      using ZipArchive archive = OpenedUpdatePackage.OpenArchive(source, archiveOffset, archiveLength);
+      UpdateManifest manifest = await ReadAndValidateManifestAsync(archive, cancellationToken).ConfigureAwait(false);
+      return new OpenedUpdatePackage(source, archiveOffset, archiveLength, manifest);
     }
     catch
     {
-      if (File.Exists(tempArchive)) File.Delete(tempArchive);
+      source.Dispose();
       throw;
     }
   }
 
   private static async Task<UpdateManifest> ReadAndValidateManifestAsync(
-    string archivePath,
+    ZipArchive archive,
     CancellationToken cancellationToken)
   {
-    using ZipArchive archive = ZipFile.OpenRead(archivePath);
     ZipArchiveEntry entry = archive.GetEntry(PackageConstants.ManifestEntryName)
       ?? throw new InvalidDataException("В пакете отсутствует манифест.");
     await using Stream stream = entry.Open();
@@ -81,6 +76,7 @@ public static class UpdatePackageReader
     var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (UpdateFileEntry file in manifest.Files)
     {
+      cancellationToken.ThrowIfCancellationRequested();
       string normalized = PathSafety.NormalizeRelativePath(file.Path);
       if (ProtectedPathPolicy.IsProtected(normalized) || !paths.Add(normalized))
       {
@@ -96,22 +92,5 @@ public static class UpdatePackageReader
     }
 
     return manifest;
-  }
-
-  private static async Task CopyExactlyAsync(
-    Stream source,
-    Stream destination,
-    long length,
-    CancellationToken cancellationToken)
-  {
-    var buffer = new byte[81920];
-    long remaining = length;
-    while (remaining > 0)
-    {
-      int read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), cancellationToken);
-      if (read == 0) throw new EndOfStreamException("Встроенный пакет неожиданно завершился.");
-      await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-      remaining -= read;
-    }
   }
 }

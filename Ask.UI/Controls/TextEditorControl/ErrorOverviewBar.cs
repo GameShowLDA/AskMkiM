@@ -108,6 +108,8 @@ namespace Ask.UI.Controls.TextEditorControl
       RebuildMarkers();
     }
 
+    internal void UpdateExternalLineCount(int lineCount) => _lineCount = Math.Max(0, lineCount);
+
     internal void SetLinePositions(IReadOnlyDictionary<int, double> positions, Action<double> positionClickAction)
     {
       _linePositions = positions;

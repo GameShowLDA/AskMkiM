@@ -1,34 +1,35 @@
+using System.IO.Compression;
 using AskMkiM.Updater.Core.Models;
 
 namespace AskMkiM.Updater.Core;
 
-/// <summary>
-/// Представляет проверенный временный архив автономного обновления.
-/// </summary>
+/// <summary>Представляет проверенный манифест и открытый источник офлайн-пакета.</summary>
 public sealed class OpenedUpdatePackage : IDisposable
 {
-  internal OpenedUpdatePackage(string archivePath, UpdateManifest manifest)
+  private readonly FileStream _source;
+  private readonly long _archiveOffset;
+  private readonly long _archiveLength;
+
+  internal OpenedUpdatePackage(FileStream source, long archiveOffset, long archiveLength, UpdateManifest manifest)
   {
-    ArchivePath = archivePath;
+    _source = source;
+    _archiveOffset = archiveOffset;
+    _archiveLength = archiveLength;
     Manifest = manifest;
   }
-
-  /// <summary>Путь к временному ZIP-архиву.</summary>
-  public string ArchivePath { get; }
 
   /// <summary>Манифест пакета.</summary>
   public UpdateManifest Manifest { get; }
 
-  /// <inheritdoc />
-  public void Dispose()
+  internal ZipArchive OpenArchive() => OpenArchive(_source, _archiveOffset, _archiveLength);
+
+  internal static ZipArchive OpenArchive(FileStream source, long offset, long length)
   {
-    try
-    {
-      if (File.Exists(ArchivePath)) File.Delete(ArchivePath);
-    }
-    catch
-    {
-      // Очистка временного каталога не влияет на результат установки.
-    }
+    var stream = new BufferedStream(new EmbeddedArchiveStream(source.SafeFileHandle, offset, length), 128 * 1024);
+    try { return new ZipArchive(stream, ZipArchiveMode.Read); }
+    catch { stream.Dispose(); throw; }
   }
+
+  /// <inheritdoc />
+  public void Dispose() => _source.Dispose();
 }

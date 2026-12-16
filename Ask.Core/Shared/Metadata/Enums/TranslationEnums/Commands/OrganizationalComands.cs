@@ -74,5 +74,11 @@ namespace Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands
     /// Команда управления источником питания.
     /// </summary>
     VI,
+
+    /// <summary>
+    /// Безусловный переход.
+    /// </summary>
+    [CommandOrganizationalAttribute("БП")]
+    BP,
   }
 }

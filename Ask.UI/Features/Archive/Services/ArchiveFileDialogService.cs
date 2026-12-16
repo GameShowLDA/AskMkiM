@@ -56,12 +56,14 @@ namespace Ask.UI.Features.Archive.Services
         : null;
     }
 
-    public static string? SelectArchiveImportFile(FrameworkElement? ownerElement)
+    public static string? SelectArchiveImportFile(FrameworkElement? ownerElement, bool includeLegacyApk)
     {
       var dialog = new OpenFileDialog
       {
         Title = "Импортировать архив",
-        Filter = "Архив ASK (*.apkw)|*.apkw",
+        Filter = includeLegacyApk
+          ? "Архивы АСК (*.apkw;*.apk)|*.apkw;*.apk|Архивы APKW (*.apkw)|*.apkw|Архивы APK (*.apk)|*.apk"
+          : "Архив ASK (*.apkw)|*.apkw",
         CheckFileExists = true,
         Multiselect = false,
       };

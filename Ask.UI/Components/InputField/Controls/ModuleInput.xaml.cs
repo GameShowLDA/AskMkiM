@@ -52,6 +52,24 @@ namespace Ask.UI.Components.InputField.Controls
       new PropertyMetadata(false, OnPresentationPropertyChanged));
 
     /// <summary>Заголовок поля.</summary>
+    public static readonly DependencyProperty WarningTextProperty =
+      DependencyProperty.Register(nameof(WarningText), typeof(string), typeof(ModuleInput),
+        new PropertyMetadata(string.Empty));
+
+    public string WarningText
+    {
+      get => (string)GetValue(WarningTextProperty);
+      set => SetValue(WarningTextProperty, value);
+    }
+
+    private static readonly DependencyPropertyKey HasLeftValueEditorPropertyKey =
+      DependencyProperty.RegisterReadOnly(nameof(HasLeftValueEditor), typeof(bool), typeof(ModuleInput),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty HasLeftValueEditorProperty = HasLeftValueEditorPropertyKey.DependencyProperty;
+
+    public bool HasLeftValueEditor => (bool)GetValue(HasLeftValueEditorProperty);
+
     public string Header
     {
       get => (string)GetValue(HeaderProperty);
@@ -115,6 +133,9 @@ namespace Ask.UI.Components.InputField.Controls
     /// </summary>
     public void DataError() => ModuleTextBox.DataError();
 
+    private void ModuleTextBox_IsKeyboardFocusWithinChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+      SetValue(HasLeftValueEditorPropertyKey, e.NewValue is false);
+
     private void SetLocalizationBinding(DependencyProperty property, string resourceKey)
     {
       var resource = TryFindResource(resourceKey);
@@ -135,9 +156,7 @@ namespace Ask.UI.Components.InputField.Controls
       EditingHeaderTextBlock.Visibility = IsExecuting ? Visibility.Collapsed : Visibility.Visible;
       ExecutionHeaderTextBlock.Visibility = IsExecuting ? Visibility.Visible : Visibility.Collapsed;
       ModuleTextBox.Visibility = IsExecuting ? Visibility.Collapsed : PlaceholderVisibility;
-      HeaderBorder.CornerRadius = IsExecuting
-        ? new CornerRadius(10)
-        : new CornerRadius(10, 10, 0, 0);
+
     }
   }
 }

@@ -26,7 +26,6 @@ using Ask.UI.Infrastructure.UI.Overlay.Drawer.Runtime;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
-using UI.Controls.Settings.AskMkiConfig;
 using UI.Controls.Settings.DeviceConfig.BreakDown;
 using UI.Controls.Settings.DeviceConfig.ChassisManager;
 using UI.Controls.Settings.DeviceConfig.DeviceBusCommutation;
@@ -112,12 +111,6 @@ namespace UI.Controls.Settings.DeviceConfig
 
         CollapseSelectedChassis(clearSelection: false);
         _openedChassisId = system.Id;
-
-        if (IsLegacyAskChassis(system))
-        {
-          deviceBorder.Child = new AskMkiConfigControl(system.Number);
-          return;
-        }
 
         var devices = new DeviceManagerControl();
         devices.SetEditingEnabled(_isEditingEnabled);
@@ -654,15 +647,6 @@ namespace UI.Controls.Settings.DeviceConfig
       devices.UninterruptiblePowerSupplyEvent += (s, a) => Devices_UninterruptiblePowerSupplyEvent(s, a, system, devices);
       devices.EditUninterruptiblePowerSupplyEvent += (s, a) => Devices_EditUninterruptiblePowerSupplyEvent(system, devices, a);
       devices.ExitEvent += Devices_ExitEvent;
-    }
-
-    /// <summary>
-    /// Определяет, является ли выбранная стойка legacy-тестером АСК.
-    /// </summary>
-    private static bool IsLegacyAskChassis(IChassisManager system)
-    {
-      return string.Equals(system.Name, "\u0422\u0435\u0441\u0442\u0435\u0440 \u0410\u0421\u041a", StringComparison.OrdinalIgnoreCase) ||
-        system.DeviceClass.EndsWith(".ManagerASKMKI", StringComparison.Ordinal);
     }
 
     /// <summary>

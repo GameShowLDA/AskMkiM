@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              FontFamily="{DynamicResource Manrope}" FontSize="13">
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="ZoomVisibilityConverter"/>
         <Style x:Key="EncodingButtonStyle" TargetType="Button">
             <Setter Property="Height" Value="32"/>
             <Setter Property="MinWidth" Value="68"/>
@@ -132,6 +133,24 @@
         </Style>
     </UserControl.Resources>
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,8,0">
+        <Border Height="28" Margin="0,0,12,0" Padding="7,0" VerticalAlignment="Center"
+                Background="{DynamicResource BackgroundBrushes}" CornerRadius="8"
+                BorderThickness="1" BorderBrush="{DynamicResource TopPanelButtonBevelBrush}"
+                Visibility="{Binding ShowZoom, Converter={StaticResource ZoomVisibilityConverter}}"
+                ToolTip="Масштаб шрифта: 20–400 %. Enter применяет, Esc отменяет.">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBox x:Name="ZoomInput" MinWidth="40" Padding="0" BorderThickness="0"
+                         Background="Transparent" Foreground="{DynamicResource MainTitleSolidColorBrush}"
+                         HorizontalContentAlignment="Right" VerticalContentAlignment="Center"
+                         Text="{Binding ZoomPercent, Mode=OneWay}"
+                         AutomationProperties.Name="Масштаб шрифта в процентах"
+                         GotKeyboardFocus="ZoomInput_GotKeyboardFocus"
+                         LostKeyboardFocus="ZoomInput_LostKeyboardFocus"
+                         PreviewKeyDown="ZoomInput_PreviewKeyDown"/>
+                <TextBlock Text="%" VerticalAlignment="Center" Margin="3,0,0,0"
+                           Foreground="{DynamicResource MainTitleSolidColorBrush}"/>
+            </StackPanel>
+        </Border>
         <Border Style="{StaticResource StatusSeparatorStyle}" Margin="0,0,14,0"/>
         <TextBlock x:Name="LineText" Style="{StaticResource StatusMetricStyle}" ToolTip="Текущая строка курсора">
             <Run Text="Строка: "/><Run Text="{Binding Line}" Foreground="{DynamicResource MainTitleSolidColorBrush}" FontWeight="SemiBold"/>

@@ -37,8 +37,24 @@ namespace Ask.UI.Features.ProtocolNew.Hotkeys
 
     internal void HandleKeyDown(object sender, KeyEventArgs e, ModifierKeys modifiers)
     {
+      if (e.Handled) return;
+
       var key = e.Key == Key.System ? e.SystemKey : e.Key;
-      var isExecutionHotkey = key is Key.Enter or Key.F4 or Key.F5 or Key.F10 or Key.F11 or Key.P or Key.Escape or Key.R;
+      if (key == Key.Escape && modifiers == ModifierKeys.None)
+      {
+        if (DrawerHostService.Instance.ShouldBlockGlobalInput || !_context.CanExit) return;
+
+        e.Handled = true;
+        if (!e.IsRepeat)
+        {
+          if (e.Timestamp != 0)
+            LogInput($"[StopTiming] Escape reached UI after {unchecked(Environment.TickCount - e.Timestamp)} ms.");
+          _context.Exit();
+        }
+        return;
+      }
+
+      var isExecutionHotkey = key is Key.Enter or Key.F4 or Key.F5 or Key.F10 or Key.F11 or Key.P or Key.R;
       if (isExecutionHotkey)
       {
         LogInput(
@@ -48,8 +64,7 @@ namespace Ask.UI.Features.ProtocolNew.Hotkeys
           $"canExit={_context.CanExit}, canRepeat={_context.CanRepeat}, canJump={_context.CanJumpToCommand}");
       }
 
-      if (e.Handled) return;
-      if (e.IsRepeat && key is Key.F5 or Key.F10 or Key.F11 or Key.P or Key.Escape or Key.R)
+      if (e.IsRepeat && key is Key.F5 or Key.F10 or Key.F11 or Key.P or Key.R)
       {
         LogInput($"Клавиша {modifiers}+{key}: повторное нажатие проигнорировано.");
         e.Handled = true;
@@ -138,12 +153,7 @@ namespace Ask.UI.Features.ProtocolNew.Hotkeys
           e.Handled = true;
           LogInput("Клавиша P: проигнорирована, пауза и продолжение недоступны.");
           break;
-        case Key.Escape when _context.CanExit:
-          _context.Exit();
-          e.Handled = true;
-          LogInput("Клавиша Escape: завершение передано обработчику.");
-          break;
-        case Key.R when _context.CanRepeat:
+         case Key.R when _context.CanRepeat:
           _context.Repeat();
           e.Handled = true;
           LogInput("Клавиша R: повтор передан обработчику.");
