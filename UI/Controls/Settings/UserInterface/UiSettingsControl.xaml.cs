@@ -1,4 +1,5 @@
-﻿using Ask.Core.Services.Config.AppSettings;
+﻿using Ask.Core.Services.App;
+using Ask.Core.Services.Config.AppSettings;
 using Ask.Core.Services.Config.Base;
 using Ask.Core.Services.EventCore.Events;
 using Ask.Core.Services.EventCore.Services;
@@ -31,7 +32,7 @@ namespace UI.Controls.Settings.UserInterface
     private static readonly CommandSpacingOption[] CommandSpacingOptions = new[] { 0, 1, 2, 3 }
       .Select(halfLines => new CommandSpacingOption(halfLines, new LocalizedString($"settings.userinterface.commandSpacing.{halfLines}")))
       .ToArray();
-    private static readonly List<AutoLockOption> AutoLockOptions = new[] { 0, 1, 2, 5, 10 }
+    private static readonly List<AutoLockOption> AutoLockOptions = InactivityLockPolicy.SupportedMinutes
       .Select(minutes => new AutoLockOption(minutes, new LocalizedString($"Settings_AutoLock_{minutes}"))).ToList();
     private record DiagnosticUnderliningOption(DiagnosticUnderliningMode Mode, string Title);
 

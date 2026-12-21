@@ -1,3 +1,4 @@
+using Ask.Core.Services.App;
 using Ask.Core.Services.Config.AppSettings;
 using Ask.Core.Services.EventCore.Adapters;
 using Ask.Core.Services.EventCore.Events;
@@ -105,7 +106,7 @@ namespace Ask.Core.Services.Config.Base
       RoleType.Root => UserInterfaceModel.RootAutoLockMinutes ?? 0,
       _ => 0
     });
-    private static int NormalizeAutoLockMinutes(int value) => value is 1 or 2 or 5 or 10 ? value : 0;
+    private static int NormalizeAutoLockMinutes(int value) => InactivityLockPolicy.SupportedMinutes.Contains(value) ? value : 0;
 
     private static void CopyRoleAutoLockMinutes(UserInterfaceDto source, UserInterfaceDto target)
     {

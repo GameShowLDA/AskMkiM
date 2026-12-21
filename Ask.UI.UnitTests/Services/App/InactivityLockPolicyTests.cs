@@ -12,6 +12,8 @@ public sealed class InactivityLockPolicyTests
   [InlineData(2)]
   [InlineData(5)]
   [InlineData(10)]
+  [InlineData(20)]
+  [InlineData(30)]
   public void LocksOnlyAtConfiguredBoundary(int minutes)
   {
     var policy = new InactivityLockPolicy();
@@ -24,6 +26,7 @@ public sealed class InactivityLockPolicyTests
   [InlineData(0)]
   [InlineData(-1)]
   [InlineData(3)]
+  [InlineData(25)]
   public void DisabledAndInvalidIntervalsNeverLock(int minutes)
   {
     var policy = new InactivityLockPolicy();
