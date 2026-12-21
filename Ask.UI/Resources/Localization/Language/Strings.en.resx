@@ -787,6 +787,8 @@
   <data name="Settings_AutoLock_2" xml:space="preserve"><value>2 minutes</value></data>
   <data name="Settings_AutoLock_5" xml:space="preserve"><value>5 minutes</value></data>
   <data name="Settings_AutoLock_10" xml:space="preserve"><value>10 minutes</value></data>
+  <data name="Settings_AutoLock_20" xml:space="preserve"><value>20 minutes</value></data>
+  <data name="Settings_AutoLock_30" xml:space="preserve"><value>30 minutes</value></data>
   <data name="menu.help.releaseNotes" xml:space="preserve"><value>What's New</value></data>
   <data name="input.electrical.range" xml:space="preserve"><value>Allowed range: {0} {1}</value></data>
   <data name="input.time.range" xml:space="preserve"><value>Allowed range: {0}–{1} s</value></data>

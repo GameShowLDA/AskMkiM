@@ -5,6 +5,9 @@ namespace Ask.Core.Services.App;
 /// <summary>Отсчитывает бездействие только вне выполнения рабочих процессов.</summary>
 public sealed class InactivityLockPolicy
 {
+  /// <summary>Допустимые интервалы автоблокировки в минутах; 0 отключает блокировку.</summary>
+  public static IReadOnlyList<int> SupportedMinutes { get; } = Array.AsReadOnly(new[] { 0, 1, 2, 5, 10, 20, 30 });
+
   private long _lastActivity;
   private int _minutes;
 
@@ -25,7 +28,7 @@ public sealed class InactivityLockPolicy
       _minutes = minutes;
       Reset(timestamp);
     }
-    if (isBusy || minutes is not (1 or 2 or 5 or 10))
+    if (isBusy || minutes == 0 || !SupportedMinutes.Contains(minutes))
     {
       Reset(timestamp);
       return false;

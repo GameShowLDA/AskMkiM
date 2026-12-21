@@ -44,17 +44,17 @@ public sealed class UserInterfaceAutoLockRoleTests : IAsyncLifetime
     await UserInterfaceConfig.SaveProtocolModel(new UserInterfaceDto { AutoLockMinutes = 0 });
     RoleAuthorizationConfig.SetCurrentRole(RoleType.Developer, "Разработчик");
     Assert.Equal(5, UserInterfaceConfig.GetAutoLockMinutes());
-    await UserInterfaceConfig.SaveProtocolModel(new UserInterfaceDto { AutoLockMinutes = 2 });
+    await UserInterfaceConfig.SaveProtocolModel(new UserInterfaceDto { AutoLockMinutes = 20 });
     RoleAuthorizationConfig.SetCurrentRole(RoleType.Adjuster, "Регулировщик");
     Assert.Equal(0, UserInterfaceConfig.GetAutoLockMinutes());
-    await UserInterfaceConfig.SaveProtocolModel(new UserInterfaceDto { AutoLockMinutes = 10 });
+    await UserInterfaceConfig.SaveProtocolModel(new UserInterfaceDto { AutoLockMinutes = 30 });
     Assert.NotNull(persisted);
     Assert.Equal(0, persisted.AdministratorAutoLockMinutes);
-    Assert.Equal(2, persisted.DeveloperAutoLockMinutes);
-    Assert.Equal(10, persisted.AdjusterAutoLockMinutes);
+    Assert.Equal(20, persisted.DeveloperAutoLockMinutes);
+    Assert.Equal(30, persisted.AdjusterAutoLockMinutes);
     await UserInterfaceConfig.SetUserInterfaceModel(new UserInterfaceDto());
     await UserInterfaceConfig.SetUserInterfaceModel(persisted);
-    foreach (var (role, minutes) in new[] { (RoleType.Administrator, 0), (RoleType.Developer, 2), (RoleType.Adjuster, 10) })
+    foreach (var (role, minutes) in new[] { (RoleType.Administrator, 0), (RoleType.Developer, 20), (RoleType.Adjuster, 30) })
     {
       RoleAuthorizationConfig.SetCurrentRole(role, role.ToString());
       Assert.Equal(minutes, UserInterfaceConfig.GetAutoLockMinutes());
