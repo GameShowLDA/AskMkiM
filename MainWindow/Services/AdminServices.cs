@@ -34,6 +34,7 @@ namespace MainWindowProgram.Services
     /// </summary>
     private readonly MultiWindowService _multiWindow;
     private MainWindowProgram.Views.AutoTests.AutoTestsView? _autoTests;
+    private DataBaseView? _database;
 
     /// <summary>
     /// Инициализирует новый экземпляр класса <see cref="AdminServices"/>.
@@ -44,12 +45,19 @@ namespace MainWindowProgram.Services
     {
       _multiWindow = multiWindow;
 
-      void UpdateAutoTestsAccess()
+      void UpdateAdminViewsAccess()
       {
         if (!mainWindow.Dispatcher.CheckAccess())
         {
-          _ = mainWindow.Dispatcher.InvokeAsync(UpdateAutoTestsAccess);
+          _ = mainWindow.Dispatcher.InvokeAsync(UpdateAdminViewsAccess);
           return;
+        }
+
+        if (_database is { } database)
+        {
+          _database = null;
+          database.Dispose();
+          _ = _multiWindow.WorkspaceService.RemoveControlAsync(database);
         }
 
         bool allowed = RoleAuthorizationConfig.CurrentRole == RoleType.Root;
@@ -62,13 +70,19 @@ namespace MainWindowProgram.Services
         _ = _multiWindow.WorkspaceService.RemoveControlAsync(view);
       }
 
-      RoleAuthorizationConfig.CurrentRoleChanged += UpdateAutoTestsAccess;
+      RoleAuthorizationConfig.CurrentRoleChanged += UpdateAdminViewsAccess;
+      mainWindow.Closing += (_, e) =>
+      {
+        if (!e.Cancel && _database?.CanClose() == false)
+          e.Cancel = true;
+      };
       mainWindow.Closed += (_, _) =>
       {
-        RoleAuthorizationConfig.CurrentRoleChanged -= UpdateAutoTestsAccess;
+        RoleAuthorizationConfig.CurrentRoleChanged -= UpdateAdminViewsAccess;
         _autoTests?.RevokeAccess();
+        _database?.Dispose();
       };
-      UpdateAutoTestsAccess();
+      UpdateAdminViewsAccess();
     }
 
     /// <summary>
@@ -184,11 +198,13 @@ namespace MainWindowProgram.Services
     /// <summary>
     /// Открывает административный интерфейс базы данных в отдельной вкладке рабочего пространства.
     /// </summary>
-    public void OpenDatabase() =>
-      _multiWindow.WorkspaceService.AddControl(
-        "База данных",
-        new DataBaseView(),
-        TypeWindow.Settings);
+    public void OpenDatabase()
+    {
+      if (RoleAuthorizationConfig.CurrentRole == null || !AdminConfig.GetAdminRights()) return;
+      if (_database == null || _database.IsDisposed)
+        _database = new DataBaseView();
+      _multiWindow.WorkspaceService.AddControl("База данных", _database, TypeWindow.Settings);
+    }
 
     public void ProtocolTest() => _multiWindow.WorkspaceService.AddControl("Тест протокола", new TestProtocol(), TypeWindow.DeviceControl);
     public void ProtocolBaseTest() => _multiWindow.WorkspaceService.AddControl("Тест теста протокола", new ProtocolTemplateEditorControl(), TypeWindow.DeviceControl);

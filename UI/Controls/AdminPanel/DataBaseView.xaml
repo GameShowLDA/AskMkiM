@@ -31,6 +31,9 @@
                                 <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SettingsInteractiveHoverSolidColorBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource ForegrounfBrushes}"/>
                             </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ItemBorder" Property="BorderThickness" Value="2"/>
+                            </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ActiveForegroundSolidColorBrush}"/>
                                 <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource ActiveBorderSolidColorBrush}"/>
@@ -44,14 +47,14 @@
 
         <Style x:Key="AdminDbTableTextStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{DynamicResource WinstonMedium}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="15"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
     </UserControl.Resources>
 
     <Grid Background="{DynamicResource SettingsMainBackgroundSolidColorBrush}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260"/>
+            <ColumnDefinition Width="220"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
@@ -62,6 +65,8 @@
                            Margin="6,4,6,10"
                            DockPanel.Dock="Top"/>
                 <ListBox x:Name="TablesList"
+                         AutomationProperties.Name="Таблицы базы данных"
+                         TextSearch.TextPath="Name"
                          Background="Transparent"
                          BorderThickness="0"
                          ItemContainerStyle="{StaticResource AdminDbTableItemStyle}"
@@ -71,6 +76,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Name}"
+                                       ToolTip="{Binding Name}"
                                        Style="{StaticResource AdminDbTableTextStyle}"/>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
