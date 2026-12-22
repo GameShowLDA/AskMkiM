@@ -201,10 +201,9 @@ public static class DeviceConfigurationService
     ValidateSupportedBusPairs(model.PowerSourceModules, SupportedBusPairs.All, "модули источника питания");
     ValidateSupportedBusPairs(model.FastMeters, SupportedBusPairs.All, "быстрые измерители");
     ValidateSupportedBusPairs(model.BreakdownTesters, SupportedBusPairs.AB1, "пробойные установки");
-    if (model.RelaySwitchModules.Any(device =>
-          device.SupportedBusPairs != SupportedBusPairsExtensions.FromBus(device.BusType)))
+    if (model.RelaySwitchModules.Any(device => !Enum.IsDefined(device.BusType)))
     {
-      throw new InvalidDataException("Пара шин модуля МКР не соответствует его типу структурной шины.");
+      throw new InvalidDataException("Неверно указана максимальная пара шин модуля МКР.");
     }
 
     var chassisNumbers = model.Chassis
@@ -338,15 +337,13 @@ public static class DeviceConfigurationService
       device.SupportedBusPairs = SupportedBusPairs.All;
     foreach (BreakdownTesterDto device in model.BreakdownTesters.Where(x => x.SupportedBusPairs == SupportedBusPairs.None))
       device.SupportedBusPairs = SupportedBusPairs.AB1;
-    foreach (RelaySwitchModuleDto device in model.RelaySwitchModules)
-      device.SupportedBusPairs = SupportedBusPairsExtensions.FromBus(device.BusType);
   }
 
   private static void ValidateSupportedBusPairs<TDevice>(
     IEnumerable<TDevice> devices,
     SupportedBusPairs allowedPairs,
     string sectionName)
-    where TDevice : AttachableDeviceDto
+    where TDevice : BusConfigurableDeviceDto
   {
     if (devices.Any(device =>
           device.SupportedBusPairs == SupportedBusPairs.None ||

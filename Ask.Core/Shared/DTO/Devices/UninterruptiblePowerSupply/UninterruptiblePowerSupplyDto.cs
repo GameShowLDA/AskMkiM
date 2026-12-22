@@ -8,7 +8,7 @@ namespace Ask.Core.Shared.DTO.Devices.UninterruptiblePowerSupply;
 /// Содержит параметры устройства без логики управления питанием и внешних зависимостей.
 /// </summary>
 [Table("UninterruptiblePowerSupplies")]
-public class UninterruptiblePowerSupplyDto : AttachableDeviceDto
+public class UninterruptiblePowerSupplyDto : BusConfigurableDeviceDto
 {
   /// <summary>
   /// Последний определённый системный путь к устройству.

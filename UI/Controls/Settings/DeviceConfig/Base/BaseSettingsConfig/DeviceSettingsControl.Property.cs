@@ -1,4 +1,4 @@
-﻿using Ask.Core.Shared.Interfaces.DeviceInterfaces;
+using Ask.Core.Shared.Interfaces.DeviceInterfaces;
 using Ask.Device.Communication.Com.Configuration;
 using System.Globalization;
 using System.Windows;
@@ -59,7 +59,7 @@ namespace UI.Controls.Settings.DeviceConfig.Base.BaseSettingsConfig
         if (BusTypeSelectionBox.Visibility == Visibility.Visible &&
             BusTypeSelectionBox.SelectedItem is Ask.Core.Shared.Metadata.Enums.DeviceEnums.SwitchingBusNew bus)
         {
-          return Ask.Core.Shared.Metadata.Enums.DeviceEnums.SupportedBusPairsExtensions.FromBus(bus);
+          return Ask.Core.Shared.Metadata.Enums.DeviceEnums.SupportedBusPairsExtensions.ThroughBus(bus);
         }
 
         var result = Ask.Core.Shared.Metadata.Enums.DeviceEnums.SupportedBusPairs.None;

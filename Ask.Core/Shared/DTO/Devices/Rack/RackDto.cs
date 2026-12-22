@@ -8,4 +8,4 @@ namespace Ask.Core.Shared.DTO.Devices.Rack;
 /// Содержит базовые параметры устройства без логики управления и runtime-состояния.
 /// </summary>
 [Table("Rack")]
-public class RackDto : AttachableDeviceDto { }
+public class RackDto : BusConfigurableDeviceDto { }

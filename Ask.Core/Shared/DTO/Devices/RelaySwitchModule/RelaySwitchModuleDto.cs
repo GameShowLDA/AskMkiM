@@ -22,7 +22,7 @@ public class RelaySwitchModuleDto : AttachableDeviceDto
   public int PointCount { get; set; }
 
   /// <summary>
-  /// Тип структурной шины модуля.
+  /// Максимальная поддерживаемая пара структурных шин модуля (включая предыдущие пары).
   /// </summary>
   public SwitchingBusNew BusType { get; set; }
 

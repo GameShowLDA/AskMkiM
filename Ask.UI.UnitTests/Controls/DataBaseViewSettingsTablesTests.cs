@@ -15,6 +15,36 @@ namespace Ask.UI.UnitTests.Controls;
 public sealed class DataBaseViewSettingsTablesTests
 {
   [Fact]
+  public void RelayModuleShowsOneBusFieldAndPersistsSelection()
+  {
+    OnSta((view, context, _) =>
+    {
+      context.RelaySwitchModules.Add(new Ask.Core.Shared.DTO.Devices.RelaySwitchModule.RelaySwitchModuleDto
+      {
+        Name = "Test", Number = 1, NumberChassis = 1, PointCount = 350,
+        BusType = Ask.Core.Shared.Metadata.Enums.DeviceEnums.SwitchingBusNew.AB1
+      });
+      context.SaveChanges();
+      var grid = SelectGrid(view, "RelaySwitchModules");
+      Assert.DoesNotContain(grid.Columns, c => c.SortMemberPath == "SupportedBusPairs");
+      var column = Assert.Single(grid.Columns.Where(c => c.SortMemberPath == "BusType"));
+      var row = Assert.Single(grid.ItemsSource.Cast<Ask.Core.Shared.DTO.Devices.RelaySwitchModule.RelaySwitchModuleDto>());
+      view.Measure(new Size(1400, 650));
+      view.Arrange(new Rect(0, 0, 1400, 650));
+      view.UpdateLayout();
+      grid.ScrollIntoView(row, column);
+      grid.UpdateLayout();
+      grid.CurrentCell = new DataGridCellInfo(row, column);
+      Assert.True(grid.BeginEdit());
+      var editor = Assert.IsType<ComboBox>(column.GetCellContent(row));
+      editor.SelectedItem = Ask.Core.Shared.Metadata.Enums.DeviceEnums.SwitchingBusNew.AB4;
+      Assert.True(view.TrySaveChanges());
+      Assert.Equal(Ask.Core.Shared.Metadata.Enums.DeviceEnums.SwitchingBusNew.AB4,
+        context.RelaySwitchModules.AsNoTracking().Single().BusType);
+    });
+  }
+
+  [Fact]
   public void SavesNewRolePayloadAndPreviouslyEmptyLayoutThroughEditor()
   {
     OnSta((view, context, _) =>

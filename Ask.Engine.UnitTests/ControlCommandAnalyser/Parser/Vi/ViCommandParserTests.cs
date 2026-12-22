@@ -164,7 +164,7 @@ public class ViCommandParserTests
 
     SupportedBusPairs pairs = RelayModuleBusPairResolver.Resolve(modules, 1);
 
-    Assert.Equal(SupportedBusPairs.AB2 | SupportedBusPairs.AB4, pairs);
+    Assert.Equal(SupportedBusPairs.All, pairs);
   }
 
   private static ViCommandModel Parse(string source, params ViPowerSupplyLimits[] supplies)

@@ -156,7 +156,7 @@ namespace UI.Controls.Settings.DeviceConfig.Base.BaseSettingsConfig
 
       BusTypeContainer.Visibility = Visibility.Visible;
       bool isRelayModule = device is IRelaySwitchModule;
-      BusSelectionTitle.Text = isRelayModule ? "Пара структурных шин" : "Доступные пары шин";
+      BusSelectionTitle.Text = isRelayModule ? "Максимальная пара структурных шин" : "Доступные пары шин";
       BusTypeSelectionBox.Visibility = isRelayModule ? Visibility.Visible : Visibility.Collapsed;
       BusPairsSelectionPanel.Visibility = isRelayModule ? Visibility.Collapsed : Visibility.Visible;
 

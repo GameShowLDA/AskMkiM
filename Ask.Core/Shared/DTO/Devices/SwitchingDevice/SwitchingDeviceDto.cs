@@ -8,5 +8,5 @@ namespace Ask.Core.Shared.DTO.Devices.SwitchingDevice;
 /// Содержит только базовые параметры устройства без логики управления.
 /// </summary>
 [Table("SwitchingDevices")]
-public class SwitchingDeviceDto : AttachableDeviceDto
+public class SwitchingDeviceDto : BusConfigurableDeviceDto
 { }

@@ -7,7 +7,7 @@ namespace Ask.Core.Shared.DTO.Devices.PowerSupply;
 /// Содержит сохранённую конфигурацию внешнего источника питания.
 /// </summary>
 [Table("PowerSupplies")]
-public class PowerSupplyDto : AttachableDeviceDto
+public class PowerSupplyDto : BusConfigurableDeviceDto
 {
   /// <summary>
   /// Номер ПИНТ, используемый в командах управления источником.

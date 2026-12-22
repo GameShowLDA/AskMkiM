@@ -8,7 +8,7 @@ namespace Ask.Core.Shared.DTO.Devices.PowerSourceModule
   /// Содержит параметры устройства без логики управления и зависимостей.
   /// </summary>
   [Table("PowerSourceModules")]
-  public class PowerSourceModuleDto : AttachableDeviceDto
+  public class PowerSourceModuleDto : BusConfigurableDeviceDto
   {
     /// <summary>
     /// JSON-строка с калибровочными коэффициентами по диапазонам сопротивления.

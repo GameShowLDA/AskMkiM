@@ -1,4 +1,4 @@
-﻿using Ask.Core.Services.Errors.Models;
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
@@ -1032,9 +1032,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         return false;
       }
 
-      BusConverter.TrySplitAbBus(busType.Value, out var busA, out var busB);
+      var supportedPairs = SupportedBusPairsExtensions.ThroughBus(busType.Value);
+      bool supported = Enum.GetValues<SwitchingBusNew>().Any(pair =>
+        supportedPairs.Supports(pair) &&
+        BusConverter.TrySplitAbBus(pair, out var busA, out var busB) &&
+        (bus == busA || bus == busB));
 
-      if (bus != busA && bus != busB)
+      if (!supported)
       {
         errors.Add(GeneralErrors.BusPointConfiguration(
           $"Модуль {point.DeviceNumber}.{point.ModuleNumber} не поддерживает шину {bus}.",

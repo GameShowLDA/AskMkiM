@@ -44,17 +44,11 @@ namespace Ask.Device.Runtime.Device
     /// <inheritdoc />
     public SupportedBusPairs SupportedBusPairs
     {
-      get => SupportedBusPairsExtensions.FromBus(BusType);
+      get => SupportedBusPairsExtensions.ThroughBus(BusType);
       set
       {
-        BusType = value switch
-        {
-          SupportedBusPairs.AB1 => SwitchingBusNew.AB1,
-          SupportedBusPairs.AB2 => SwitchingBusNew.AB2,
-          SupportedBusPairs.AB3 => SwitchingBusNew.AB3,
-          SupportedBusPairs.AB4 => SwitchingBusNew.AB4,
-          _ => BusType
-        };
+        if (value != SupportedBusPairsExtensions.ThroughBus(BusType))
+          throw new InvalidOperationException("Пары шин МКР определяются только настройкой BusType.");
       }
     }
 
@@ -105,7 +99,6 @@ namespace Ask.Device.Runtime.Device
       {
         Id = Id,
         NumberChassis = NumberChassis,
-        SupportedBusPairs = SupportedBusPairs,
         NumberRack = NumberRack,
         PointCount = PointCount,
         Name = Name ?? string.Empty,

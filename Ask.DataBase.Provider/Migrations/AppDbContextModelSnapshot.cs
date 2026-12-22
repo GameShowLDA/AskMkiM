@@ -360,9 +360,6 @@ namespace Ask.DataBase.Provider.Migrations
                     b.Property<int>("NumberChassis")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("SupportedBusPairs")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("NumberRack")
                         .HasColumnType("INTEGER");
 

@@ -1,4 +1,4 @@
-﻿using Ask.Core.Shared.DTO.Settings;
+using Ask.Core.Shared.DTO.Settings;
 using Ask.Core.Shared.Metadata.Dictonary;
 using Ask.DataBase.Provider.Configuration;
 using Ask.DataBase.Provider.Context;
@@ -168,7 +168,7 @@ public static class DatabaseInitializationService
           string.Equals(pendingMigrations[0], SupportedBusPairsMigrationId, StringComparison.OrdinalIgnoreCase))
       {
         pendingMigrations.RemoveAt(0);
-        await EnsureSupportedBusPairsColumnsAsync(databasePath, report, progress, cancellationToken);
+        await EnsureSupportedBusPairsColumnsAsync(databasePath, report, progress, cancellationToken, includeLegacyRelayColumn: true);
         await MarkMigrationAppliedAsync(
           context.Database.GetDbConnection(), SupportedBusPairsMigrationId, cancellationToken);
         report.AppliedMigrations++;
@@ -805,11 +805,12 @@ public static class DatabaseInitializationService
       new DatabaseInitializationReport(), null, cancellationToken);
   }
 
-  private static async Task EnsureSupportedBusPairsColumnsAsync(
+  internal static async Task EnsureSupportedBusPairsColumnsAsync(
     string databasePath,
     DatabaseInitializationReport report,
     Action<string>? progress,
-    CancellationToken cancellationToken)
+    CancellationToken cancellationToken,
+    bool includeLegacyRelayColumn = false)
   {
     await using var connection = new SqliteConnection($"Data Source={databasePath}");
     await connection.OpenAsync(cancellationToken);
@@ -821,7 +822,6 @@ public static class DatabaseInitializationService
       ["PowerSourceModules"] = 15,
       ["PowerSupplies"] = 14,
       ["Rack"] = 0,
-      ["RelaySwitchModules"] = 1,
       ["SwitchingDevices"] = 15,
       ["UninterruptiblePowerSupplies"] = 0,
     };
@@ -841,19 +841,22 @@ public static class DatabaseInitializationService
       }
     }
 
-    if (await TableExistsAsync(connection, "RelaySwitchModules", cancellationToken))
+    if (!await TableExistsAsync(connection, "RelaySwitchModules", cancellationToken))
+      return;
+
+    // The historical migration expects this column until the subsequent removal.
+    if (includeLegacyRelayColumn)
+    {
+      await EnsureColumnAsync(connection, "RelaySwitchModules", "SupportedBusPairs",
+        "INTEGER NOT NULL DEFAULT 1", report, progress, cancellationToken);
+      return;
+    }
+
+    // Existing databases can have no migration history; reconcile their schema too.
+    if (await ColumnExistsAsync(connection, "RelaySwitchModules", "SupportedBusPairs", cancellationToken))
     {
       await using var command = connection.CreateCommand();
-      command.CommandText =
-        """
-        UPDATE "RelaySwitchModules"
-        SET "SupportedBusPairs" = CASE "BusType"
-          WHEN 1 THEN 2
-          WHEN 2 THEN 4
-          WHEN 3 THEN 8
-          ELSE 1
-        END;
-        """;
+      command.CommandText = Migrations.RemoveRelaySupportedBusPairs.DropColumnSql;
       await command.ExecuteNonQueryAsync(cancellationToken);
     }
   }

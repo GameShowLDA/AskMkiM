@@ -127,7 +127,7 @@ namespace UI.Controls.Settings.DeviceConfig.Base.BaseSettingsConfig
         BusTypeContainer.Visibility == Visibility.Visible &&
           BusTypeSelectionBox.Visibility == Visibility.Visible &&
           BusTypeSelectionBox.SelectedItem is not SwitchingBusNew,
-        "Пара структурных шин",
+        "Максимальная пара структурных шин",
         BusTypeContainer,
         BusTypeSelectionBox);
 
