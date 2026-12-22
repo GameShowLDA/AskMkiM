@@ -288,7 +288,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.ColumnSpan="11"
+            <Border x:Name="ExecutionToolbarBackground" Grid.ColumnSpan="11"
                     Background="{DynamicResource SettingsNestedGroupBackgroundSolidColorBrush}"
                     BorderBrush="{DynamicResource TopPanelHoverBackgroundBrush}"
                     BorderThickness="1"
@@ -312,10 +312,9 @@
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                         <TextBlock Name="headerFile"
                                    Text="{Binding Source={StaticResource LS_Protocol_Header_File}, Path=Value}"
-                                   Foreground="{StaticResource ForegroundSolidColorBrush}" FontSize="13"
+                                   Foreground="{DynamicResource ForegrounfBrushes}" FontSize="13"
                                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Style="{StaticResource ExecutionModeLabelStyle}"
-                                   Foreground="{StaticResource ForegroundSolidColorBrush}"/>
+                        <TextBlock x:Name="ExecutionModeLabel" Style="{StaticResource ExecutionModeLabelStyle}"/>
                     </StackPanel>
                 </Grid>
             </Button>
@@ -405,12 +404,12 @@
             <Button x:Name="ExecutionSettingsButtonTop"
                     Grid.Column="9"
                     Style="{StaticResource TopMenuButtonStyle}"
-                    Foreground="{DynamicResource ForegroundSolidColorBrush}"
+                    Foreground="{DynamicResource ForegrounfBrushes}"
                     ToolTip="Настройки выполнения"
                     Visibility="Collapsed"
                     Click="ExecutionSettingsButtonTop_Click">
                 <Icons:SettingsGearIcon Size="17"
-                                        Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
+                                        Foreground="{DynamicResource ForegrounfBrushes}"
                                         IsHovering="False"/>
             </Button>
 
