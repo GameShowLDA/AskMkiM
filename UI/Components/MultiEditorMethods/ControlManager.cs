@@ -9,6 +9,7 @@ using System.Windows.Input;
 using UI.Components.Invoke;
 using UI.Controls;
 using UI.Controls.Runner;
+using UI.Controls.AdminPanel;
 using UI.Controls.TextEditorControl;
 using UI.Services.FileManager;
 using UI.Windows.WpfDocking.Windows.Docking;
@@ -105,6 +106,12 @@ namespace UI.Components.MultiEditorMethods
           HandleClosingEvents(control, tabButton);
         }
 
+        if (control is DataBaseView database)
+        {
+          if (!database.CanClose())
+            return;
+          database.Dispose();
+        }
         RemoveTabAndControl(tabButton, control);
         if (index > -1)
         {
