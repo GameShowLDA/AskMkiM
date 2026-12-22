@@ -1,4 +1,4 @@
-﻿using Ask.Core.Shared.DTO.Devices.Base;
+using Ask.Core.Shared.DTO.Devices.Base;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using UI.Controls.Settings.DeviceConfig.Base.BaseSettingsConfig;
@@ -35,7 +35,7 @@ namespace UI.Controls.Settings.DeviceConfig.Base
       deviceModel.ConnectionDetails = connectString;
       deviceModel.IsHardwareFailureSimulationEnabled = selectedDevice.IsHardwareFailureSimulationEnabled;
       SetChassisNumber(deviceModel, control);
-      if (deviceModel is AttachableDeviceDto attachableDevice)
+      if (deviceModel is BusConfigurableDeviceDto attachableDevice)
       {
         attachableDevice.SupportedBusPairs = control.SelectedSupportedBusPairs;
       }

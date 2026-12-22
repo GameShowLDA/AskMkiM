@@ -1,4 +1,4 @@
-﻿namespace Ask.Core.Shared.DTO.Devices.Base;
+namespace Ask.Core.Shared.DTO.Devices.Base;
 
 /// <summary>
 /// DTO для устройств, подключаемых к шасси.
@@ -11,8 +11,4 @@ public class AttachableDeviceDto : DeviceDto
   /// </summary>
   public int NumberChassis { get; set; }
 
-  /// <summary>
-  /// Получает или задаёт пары структурных шин, доступные устройству.
-  /// </summary>
-  public Ask.Core.Shared.Metadata.Enums.DeviceEnums.SupportedBusPairs SupportedBusPairs { get; set; }
 }

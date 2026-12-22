@@ -37,7 +37,19 @@ public static class SupportedBusPairsExtensions
     (supportedPairs & FromBus(bus)) != 0;
 
   /// <summary>
-  /// Возвращает набор с одной указанной парой шин.
+  /// Возвращает все пары от AB1 до указанной включительно.
+  /// </summary>
+  public static SupportedBusPairs ThroughBus(SwitchingBusNew bus) => bus switch
+  {
+    SwitchingBusNew.AB1 => SupportedBusPairs.AB1,
+    SwitchingBusNew.AB2 => SupportedBusPairs.AB1 | SupportedBusPairs.AB2,
+    SwitchingBusNew.AB3 => SupportedBusPairs.AB1 | SupportedBusPairs.AB2 | SupportedBusPairs.AB3,
+    SwitchingBusNew.AB4 => SupportedBusPairs.All,
+    _ => SupportedBusPairs.None
+  };
+
+  /// <summary>
+  /// Возвращает флаг только для одной указанной пары, без предыдущих пар.
   /// </summary>
   public static SupportedBusPairs FromBus(SwitchingBusNew bus) => bus switch
   {

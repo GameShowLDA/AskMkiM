@@ -9,7 +9,7 @@ namespace Ask.Core.Shared.DTO.Devices.FastMeter;
 /// Содержит параметры устройства без логики измерений и управляющих зависимостей.
 /// </summary>
 [Table("FastMeters")]
-public class FastMeterDto : AttachableDeviceDto
+public class FastMeterDto : BusConfigurableDeviceDto
 {
   /// <summary>
   /// Текущий режим работы мультиметра.

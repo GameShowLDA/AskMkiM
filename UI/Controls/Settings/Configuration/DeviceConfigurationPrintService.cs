@@ -97,7 +97,7 @@ public static class DeviceConfigurationPrintService
         insertSectionSeparator: devicesPrinted > 0,
         (builder, device) =>
         {
-          AppendField(builder, "Тип структурной шины", device.BusType.ToString(), 4);
+          AppendField(builder, "Доступные пары шин", FormatBusPairs(SupportedBusPairsExtensions.ThroughBus(device.BusType)), 4);
           AppendField(builder, "Сопротивление коммутатора, Ом", device.SwitchResistance, 4);
           AppendField(builder, "Ёмкость коммутатора, нФ", device.SwitchCapacitance, 4);
         });
@@ -179,7 +179,7 @@ public static class DeviceConfigurationPrintService
       AppendField(sb, "Модель устройства", device.Name, 4);
       AppendField(sb, "Номер устройства", device.Number, 4);
       AppendConnectionDetails(sb, device.ConnectionDetails, 4);
-      if (device is AttachableDeviceDto attachableDevice &&
+      if (device is BusConfigurableDeviceDto attachableDevice &&
           attachableDevice.SupportedBusPairs != SupportedBusPairs.None)
       {
         AppendField(sb, "Доступные пары шин", FormatBusPairs(attachableDevice.SupportedBusPairs), 4);

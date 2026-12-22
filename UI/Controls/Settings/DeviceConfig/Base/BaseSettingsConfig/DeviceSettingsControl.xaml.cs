@@ -233,7 +233,7 @@ namespace UI.Controls.Settings.DeviceConfig.Base.BaseSettingsConfig
         BusTypeSelectionBox.SelectedItem = relayDevice.BusType;
       }
 
-      if (device is AttachableDeviceDto attachableDevice)
+      if (device is BusConfigurableDeviceDto attachableDevice)
       {
         SetSupportedBusPairs(attachableDevice.SupportedBusPairs);
       }

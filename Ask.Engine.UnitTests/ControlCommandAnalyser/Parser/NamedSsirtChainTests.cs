@@ -126,6 +126,22 @@ public class NamedSsirtChainTests
       scheme.EnumeratePoints().Select(point => point.ToString()));
   }
 
+  [Theory]
+  [InlineData("A1", 2, true)]
+  [InlineData("B2", 2, true)]
+  [InlineData("A3", 2, false)]
+  [InlineData("B4", 4, true)]
+  [InlineData("A1", 4, true)]
+  [InlineData("A2", 1, false)]
+  public void ParseBusPoints_RespectsConfiguredMaximumPair(string bus, int maximum, bool expected)
+  {
+    var rm = CreateNumericRmCommand(1);
+    var (_, errors) = PointParser.ParseBusPoints(
+      $"*{bus}:1*", rm, 80, "80 ПТ",
+      (_, _) => (Ask.Core.Shared.Metadata.Enums.DeviceEnums.SwitchingBusNew)maximum);
+    Assert.Equal(expected, errors.Count == 0);
+  }
+
   [Fact(DisplayName = "Точки шин: отсутствующий диапазон объединяется в одну ошибку")]
   public void ParseBusPoints_WithMissingRange_ReturnsSingleRangeError()
   {

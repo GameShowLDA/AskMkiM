@@ -9,7 +9,7 @@ namespace Ask.Core.Shared.DTO.Devices.Breakdown;
 /// Содержит параметры режимов и ограничений устройства без логики управления.
 /// </summary>
 [Table("BreakdownTesters")]
-public class BreakdownTesterDto : AttachableDeviceDto
+public class BreakdownTesterDto : BusConfigurableDeviceDto
 {
   /// <summary>
   /// Текущий режим работы пробойной установки.

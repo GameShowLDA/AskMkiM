@@ -24,6 +24,6 @@ internal static class RelayModuleBusPairResolver
       .Where(module => module.NumberChassis == chassisNumber)
       .Aggregate(
         SupportedBusPairs.None,
-        (pairs, module) => pairs | SupportedBusPairsExtensions.FromBus(module.BusType));
+        (pairs, module) => pairs | SupportedBusPairsExtensions.ThroughBus(module.BusType));
   }
 }
