@@ -44,4 +44,9 @@ internal enum ProtocolButtonState
   /// Доступно только завершение текущего пользовательского сценария.
   /// </summary>
   ExitOnly,
+
+  /// <summary>
+  /// ЦУ ожидает продолжения для повторного показа вопроса или завершения исполнения.
+  /// </summary>
+  CuConfirmationPending,
 }

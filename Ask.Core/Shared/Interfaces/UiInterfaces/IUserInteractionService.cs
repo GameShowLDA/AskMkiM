@@ -1,4 +1,4 @@
-﻿using Ask.Core.Services.Errors.Models;
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Shared.Metadata.Enums.UiEnums;
 using System.Windows.Controls;
 
@@ -39,6 +39,13 @@ namespace Ask.Core.Shared.Interfaces.UiInterfaces
     /// <returns>Действие, выбранное оператором.</returns>
     Task<UserAction> ConfirmControlProgramCommandRetryAsync(int errorCount, string commandNumber, string mnemonic) =>
       WaitUserActionAsync();
+
+    /// <summary>
+    /// Ожидает продолжения или завершения после отрицательного ответа на ЦУ.
+    /// В интерфейсе выполнения повтор измерения для этого ожидания не предлагается.
+    /// </summary>
+    Task<UserAction> WaitForCuResumeAsync() =>
+      WaitUserActionAsync(loop: true, deviceTask: true, canContinue: true);
 
     CancellationToken GetCancellationToken();
 
