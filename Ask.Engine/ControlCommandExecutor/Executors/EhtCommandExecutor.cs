@@ -67,7 +67,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       await EquipmentService.ValidatePointsExistInAnalyzedPointsAsync(points, context.Console);
 
       var relayModules = DeviceManager.RelayModule.PrepareRelayModules(points, context);
-      await DeviceManager.RelayModule.BusManager.ConnectAllBusLinesAsync(relayModules, context.Console);
+      await DeviceManager.RelayModule.BusManager.EnsureBusStructureAsync(relayModules, context);
 
       var dbc = EquipmentService.GetSwitchingDevice();
       await DeviceManager.SwitchModuleManager.DeviceConnectionManager.ConnectMultimeter(dbc, context.Console);

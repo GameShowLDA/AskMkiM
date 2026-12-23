@@ -22,6 +22,23 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       await CommandMessages.PublishCommandExecutionAsync(context.Console, nameCommand, message);
 
       var relayModules = EquipmentService.ValidRelayModules;
+      var selection = context.CommandExecutionManager.RelayBuses;
+      if (selection.IsSelected)
+      {
+        foreach (var module in relayModules)
+        {
+          var selected = selection.SelectedLines(module);
+          if (selected.Any(bus => bus is >= SwitchingBus.A1 and <= SwitchingBus.A4 && command.BusList.Contains(bus)))
+            await module.PointManager.DisconnectingAllPointFromBusA(context.Console);
+          if (selected.Any(bus => bus is >= SwitchingBus.B1 and <= SwitchingBus.B4 && command.BusList.Contains(bus)))
+            await module.PointManager.DisconnectingAllPointFromBusB(context.Console);
+        }
+        return;
+      }
+
+      if (context.CommandExecutionManager.CommandsToExecute.Any(model => model is VshCommandModel))
+        throw new InvalidOperationException("Структура шин не задана: необходимо выполнить ВШ.");
+
       foreach (var realysModule in relayModules)
       {
         BusConverter.TrySplitAbBus(realysModule.BusType, out SwitchingBus busA, out SwitchingBus busB);

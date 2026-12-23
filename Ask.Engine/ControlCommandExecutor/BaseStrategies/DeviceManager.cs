@@ -30,8 +30,50 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
       /// </summary>
       internal static class BusManager
       {
-        internal static async Task ConnectAllBusLinesAsync(IEnumerable<IRelaySwitchModule> relaySwitchModules, IUserInteractionService userMessageService)
+        /// <summary>
+        /// Проверяет все запросы ПТ/ОТ до изменения любой точки. При подключении
+        /// восстанавливает только выбранную ВШ структуру, если её сбросили.
+        /// </summary>
+        internal static async Task ValidatePointBusOperationsAsync(
+          IDictionary<SwitchingBus, List<PointModel>> requests, CommandExecutionContext context, bool prepareForConnect)
         {
+          if (requests.Count == 0) return;
+          var selection = context.CommandExecutionManager.RelayBuses;
+          if (!selection.IsSelected)
+          {
+            if (context.CommandExecutionManager.CommandsToExecute.Any(command => command is VshCommandModel))
+              throw new InvalidOperationException("Структура шин не задана: необходимо выполнить ВШ.");
+            return;
+          }
+
+          var modules = new List<IRelaySwitchModule>();
+          foreach (var (bus, points) in requests)
+            foreach (var point in points)
+            {
+              var module = EquipmentService.GetModuleByPoint(point)
+                ?? throw new InvalidOperationException($"Модуль {point.DeviceNumber}.{point.ModuleNumber} не найден.");
+              selection.ValidatePointBus(module, bus);
+              modules.Add(module);
+            }
+
+          if (prepareForConnect)
+            await selection.EnsureAsync(modules, context.Console);
+        }
+
+        internal static async Task EnsureBusStructureAsync(IEnumerable<IRelaySwitchModule> relaySwitchModules, CommandExecutionContext context)
+        {
+          var selection = context.CommandExecutionManager.RelayBuses;
+          if (selection.IsSelected)
+          {
+            await selection.EnsureAsync(relaySwitchModules, context.Console);
+            return;
+          }
+
+          if (context.CommandExecutionManager.CommandsToExecute.Any(command => command is VshCommandModel))
+            throw new InvalidOperationException("Структура шин не задана: необходимо выполнить ВШ.");
+
+          // Прежнее поведение для автономного вызова исполнителя без модели ВШ.
+          var userMessageService = context.Console;
           foreach (var module in relaySwitchModules)
           {
             BusConverter.TrySplitAbBus(module.BusType, out SwitchingBus busA, out SwitchingBus busB);
