@@ -27,9 +27,11 @@
 		</Compile>
 	</ItemGroup>
 	<ItemGroup>
-		<EmbeddedResource Update="Properties\Resources.ca-ES.resx">
-			<Generator>PublicResXFileCodeGenerator</Generator>
-		</EmbeddedResource>
+		<!-- AskMkiM supports Russian and English. Compile neutral resources and
+		     the supported satellite cultures only; keep upstream .resx files. -->
+		<EmbeddedResource Remove="Properties\Resources.*.resx" />
+		<EmbeddedResource Include="Properties\Resources.ru.resx;Properties\Resources.ru-*.resx;Properties\Resources.en-*.resx" />
+		<EmbeddedResource Include="Properties\Resources.en.resx" Condition="Exists('Properties\Resources.en.resx')" />
 		<EmbeddedResource Update="Properties\Resources.resx">
 			<Generator>PublicResXFileCodeGenerator</Generator>
 			<LastGenOutput>Resources.Designer.cs</LastGenOutput>

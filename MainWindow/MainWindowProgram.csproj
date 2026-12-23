@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
@@ -18,7 +18,11 @@
 		<SelfContained>true</SelfContained>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<PublishSingleFile>true</PublishSingleFile>
+		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 		<PublishTrimmed>false</PublishTrimmed>
+		<CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+		<PublishReferencesSymbols>false</PublishReferencesSymbols>
+		<PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildProjectDirectory)\..\artifacts\AskMkiM.Publish\</PublishDir>
 
 		<Version>1.2.1</Version>
 		<AssemblyVersion>1.2.1.0</AssemblyVersion>
@@ -79,15 +83,6 @@
 		</Content>
 	</ItemGroup>
 
-	<Target Name="FixPublishOutput" AfterTargets="Publish">
-		<ItemGroup>
-			<PublishFiles Include="$(PublishDir)**\*" />
-		</ItemGroup>
-
-		<Move SourceFiles="@(PublishFiles)" DestinationFolder="C:\AskMkiM\Bin\" SkipUnchangedFiles="true" OverwriteReadOnlyFiles="true" />
-
-		<RemoveDir Directories="$(PublishDir)" />
-	</Target>
 
 	<Target Name="CopyTestsNextToBin" AfterTargets="Build">
 		<ItemGroup>
