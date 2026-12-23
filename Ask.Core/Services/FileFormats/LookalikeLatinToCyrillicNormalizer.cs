@@ -5,7 +5,7 @@ namespace Ask.Core.Services.FileFormats
   /// <summary>
   /// Выполняет замену визуально похожих латинских символов на кириллические аналоги.
   /// </summary>
-  public sealed class LookalikeLatinToCyrillicNormalizer
+  public sealed partial class LookalikeLatinToCyrillicNormalizer
   {
     /// <summary>
     /// Содержит таблицу соответствия латинских символов кириллическим аналогам.

@@ -15,7 +15,6 @@ using Ask.UI.Features.ProtocolNew.Execution;
 using Message;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
@@ -37,9 +36,6 @@ namespace MainWindowProgram.Services
   /// </summary>
   public class TranslationServices
   {
-    private static readonly Regex LatinLettersRegex = new("[A-Za-z]", RegexOptions.Compiled);
-    private readonly LookalikeLatinToCyrillicNormalizer _lookalikeNormalizer = new(Encoding.UTF8);
-    private readonly HashSet<string> _acceptedNormalizationSources = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Сервис для управления многооконным интерфейсом.
@@ -1201,65 +1197,8 @@ namespace MainWindowProgram.Services
 
     private bool TryPrepareTextForTranslation(TextEditorUI editor, out string text)
     {
-      text = TranslationInputNormalizer.Normalize(editor.Text);
-
-      if (!LatinLettersRegex.IsMatch(text))
-      {
-        return true;
-      }
-
-      var normalizedText = _lookalikeNormalizer.Normalize(text);
-      if (string.Equals(normalizedText, text, StringComparison.Ordinal))
-      {
-        return true;
-      }
-
-      var normalizationSource = GetNormalizationSourceKey(editor);
-      if (!string.IsNullOrWhiteSpace(normalizationSource)
-          && _acceptedNormalizationSources.Contains(normalizationSource))
-      {
-        editor.Text = normalizedText;
-        text = normalizedText;
-        return true;
-      }
-
-      var replaceDecision = MessageBoxCustom.Show(
-        "В тексте найдены английские буквы.\nЗаменить их на русские аналоги перед трансляцией?\nЕсли не заменить, возможны ошибки локализации, и часть параметров может быть не распознана.",
-        "Проверка текста перед трансляцией",
-        MessageBoxButton.YesNo,
-        MessageBoxImage.Warning);
-
-      if (replaceDecision == MessageBoxResult.Yes)
-      {
-        if (!string.IsNullOrWhiteSpace(normalizationSource))
-        {
-          _acceptedNormalizationSources.Add(normalizationSource);
-        }
-
-        editor.Text = normalizedText;
-        text = normalizedText;
-
-        return true;
-      }
-
-      MessageBoxCustom.Show(
-        "Трансляция будет выполнена без замены английских букв. Возможны ошибки локализации, и часть параметров может быть не распознана.",
-        "Предупреждение",
-        MessageBoxButton.OK,
-        MessageBoxImage.Warning);
-
+      text = TranslationInputNormalizer.Normalize(editor.NormalizeProgramForTranslation());
       return true;
-    }
-
-    private static string GetNormalizationSourceKey(TextEditorUI editor)
-    {
-      var filePath = editor.TextEditorModel?.FilePath;
-      if (!string.IsNullOrWhiteSpace(filePath))
-      {
-        return Path.GetFullPath(filePath);
-      }
-
-      return editor.TextEditorModel?.FileName ?? string.Empty;
     }
   }
 }

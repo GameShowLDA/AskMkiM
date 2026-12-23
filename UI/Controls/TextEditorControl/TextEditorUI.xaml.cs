@@ -722,6 +722,7 @@ namespace UI.Controls.TextEditorControl
       _inlineCommandSuggestion.Attach(_liveDiagnostics);
       _liveDiagnostics.Configure(FileType);
       InitializeCommandSpacing();
+      InitializeProgramTextNormalization();
     }
 
     /// <summary>

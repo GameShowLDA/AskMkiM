@@ -1,4 +1,4 @@
-﻿using Ask.Core.Shared.DTO.TextEditor;
+using Ask.Core.Shared.DTO.TextEditor;
 using Ask.Core.Shared.Metadata.Enums.FileEnums;
 using Ask.Core.Shared.Metadata.Static;
 using UI.Components.MultiEditorMethods;
@@ -57,10 +57,8 @@ namespace UI.Services
     /// <returns>Экземпляр <see cref="TextEditorUI"/> с установленным содержимым.</returns>
     public TextEditorUI CreateTextEditor(TextEditorModel textEditorModel, string fileContent, FileType fileType = FileType.None)
     {
-      var editor = new TextEditorUI(fileType, textEditorModel)
-      {
-        Text = fileContent
-      };
+      var editor = new TextEditorUI(fileType, textEditorModel);
+      editor.LoadProgramText(fileContent);
 
       editor.EnablePersistentZoom();
 

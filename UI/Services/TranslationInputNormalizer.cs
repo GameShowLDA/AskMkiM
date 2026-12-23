@@ -19,6 +19,7 @@ namespace UI.Services
     internal static string Normalize(string? sourceText)
     {
       var text = TextSanitizer.RemoveLegacyControlChars(sourceText ?? string.Empty);
+      text = LookalikeLatinToCyrillicNormalizer.NormalizeProgram(text);
       text = CommandTranslationManager.NormalizeCommandMnemonics(text);
       return NormalizeIndentation(text);
     }
