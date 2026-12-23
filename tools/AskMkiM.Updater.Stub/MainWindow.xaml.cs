@@ -66,7 +66,7 @@ public partial class MainWindow : Window
       _package = await Task.Run(() => UpdatePackageReader.OpenAsync(executablePath));
       NewVersionTextBlock.Text = _package.Manifest.Version;
       PackageVersionTextBlock.Text = $"Пакет версии {_package.Manifest.Version}";
-      TargetPathTextBox.Text = InstallationPathStore.FindExistingInstallation() ?? @"C:\AskMkiM\Bin\AskMkiM.exe";
+      TargetPathTextBox.Text = InstallationPathStore.FindExistingInstallation() ?? @"C:\";
       RefreshTargetVersion();
     }
     catch (Exception ex)
@@ -190,13 +190,13 @@ public partial class MainWindow : Window
   {
     try
     {
-      _target = InstallationTarget.Resolve(TargetPathTextBox.Text);
+      _target = InstallationTarget.ResolveSelection(TargetPathTextBox.Text);
       bool fresh = _target.Mode == InstallationMode.FreshInstall;
       CurrentVersionTextBlock.Text = _target.CurrentVersion?.Version ?? "Не установлена";
       ActionTextBlock.Text = fresh ? "Установить" : "Обновить";
       ModeTitleTextBlock.Text = fresh ? "Установка AskMkiM" : "Обновление AskMkiM";
       ModeInfoTextBlock.Text = fresh
-        ? "Чистая установка: программа будет размещена в новой или пустой папке. База данных и настройки создадутся при первом запуске."
+        ? "Чистая установка: в выбранной папке будет создан каталог AskMkiM\\Bin. База данных и настройки создадутся при первом запуске."
         : "Перед заменой файлов будет создана резервная копия программы, базы данных и настроек. Архивы, история и пользовательские данные не изменяются.";
       string blockingReason = _package is null
         ? "Пакет ещё не загружен."
@@ -204,7 +204,7 @@ public partial class MainWindow : Window
           : ApplicationVersionComparer.GetBlockingReason(_target.CurrentVersion, _package.Manifest);
       StatusTextBlock.Text = string.IsNullOrEmpty(blockingReason)
         ? fresh ? $"Можно установить новую копию AskMkiM в:\n{_target.DirectoryPath}"
-          : "Установка найдена. Можно выполнить обновление."
+          : $"Установка найдена. Будет обновлена:\n{_target.DirectoryPath}"
         : blockingReason;
     }
     catch (Exception ex)
@@ -213,7 +213,7 @@ public partial class MainWindow : Window
       CurrentVersionTextBlock.Text = "—";
       ActionTextBlock.Text = "Установить / обновить";
       ModeTitleTextBlock.Text = "Установка и обновление AskMkiM";
-      ModeInfoTextBlock.Text = "Выберите каталог существующей системы или новую пустую папку.";
+      ModeInfoTextBlock.Text = "Выберите папку для новой установки или каталог существующей системы.";
       StatusTextBlock.Text = ex.Message;
     }
 

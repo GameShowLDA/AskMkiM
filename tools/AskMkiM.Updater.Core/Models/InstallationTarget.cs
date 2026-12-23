@@ -44,6 +44,36 @@ public sealed record InstallationTarget(string ExecutablePath, ApplicationVersio
     return new InstallationTarget(executable, null);
   }
 
+  /// <summary>Определяет конечный каталог по выбранной пользователем папке или файлу.</summary>
+  /// <remarks>Для новой установки создаётся AskMkiM/Bin, а существующая система не переносится.</remarks>
+  public static InstallationTarget ResolveSelection(string path)
+  {
+    string trimmed = path.Trim();
+    if (string.IsNullOrWhiteSpace(trimmed) || !Path.IsPathFullyQualified(trimmed))
+      throw new ArgumentException("Укажите полный путь к папке установки или файлу AskMkiM.exe.");
+
+    string selected = Path.TrimEndingDirectorySeparator(Path.GetFullPath(trimmed));
+    string name = Path.GetFileName(selected);
+    if (!Directory.Exists(selected) && (File.Exists(selected)
+      || Path.GetExtension(selected).Equals(".exe", StringComparison.OrdinalIgnoreCase)))
+      return Resolve(selected);
+
+    // Уже установленная система прямо в выбранной папке имеет приоритет.
+    if (File.Exists(Path.Combine(selected, ApplicationVersionReader.ExecutableName)))
+      return Resolve(selected);
+
+    string? parent = Path.GetDirectoryName(selected);
+    string destination = name.Equals("Bin", StringComparison.OrdinalIgnoreCase)
+      && string.Equals(Path.GetFileName(parent), "AskMkiM", StringComparison.OrdinalIgnoreCase)
+        ? selected
+        : name.Equals("AskMkiM", StringComparison.OrdinalIgnoreCase)
+          ? Path.Combine(selected, "Bin")
+          : Path.Combine(selected, "AskMkiM", "Bin");
+
+    // Resolve проверяет, что конечный Bin пуст или содержит действующую систему.
+    return Resolve(destination);
+  }
+
   internal static void EnsureNoReparseDirectories(string root)
   {
     for (DirectoryInfo? directory = new(root); directory is not null; directory = directory.Parent)

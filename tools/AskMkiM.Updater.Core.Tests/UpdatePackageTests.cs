@@ -281,6 +281,58 @@ public sealed class UpdatePackageTests
     Assert.Equal("2.0.0", InstallationTarget.Resolve(target).CurrentVersion!.Version);
   }
 
+  [Theory]
+  [InlineData("")]
+  [InlineData("AskMkiM")]
+  [InlineData("AskMkiM/Bin")]
+  public async Task Install_SelectedParentCreatesCanonicalLayoutAndPreservesOtherFiles(string suffix)
+  {
+    using var temp = new TemporaryDirectory();
+    string parent = temp.Combine("selected");
+    Directory.CreateDirectory(parent);
+    string unrelated = Path.Combine(parent, "unrelated.txt");
+    File.WriteAllText(unrelated, "keep");
+    string selection = Path.Combine(parent, suffix);
+    string bin = Path.Combine(parent, "AskMkiM", "Bin");
+    var target = InstallationTarget.ResolveSelection(selection);
+    Assert.Equal(InstallationMode.FreshInstall, target.Mode);
+    Assert.Equal(Path.Combine(bin, "AskMkiM.exe"), target.ExecutablePath);
+    Assert.False(Directory.Exists(bin));
+
+    using var package = await CreateFreshPackageAsync(temp);
+    var result = await new UpdateInstallationService().InstallAsync(package, target.ExecutablePath, expectedMode: target.Mode);
+    Assert.Equal(InstallationMode.FreshInstall, result.Mode);
+    Assert.Equal("new executable", File.ReadAllText(target.ExecutablePath));
+    Assert.Equal("keep", File.ReadAllText(unrelated));
+    Assert.False(File.Exists(Path.Combine(parent, "AskMkiM.exe")));
+    Assert.Equal(InstallationMode.Update, InstallationTarget.ResolveSelection(selection).Mode);
+  }
+
+  [Fact]
+  public void ResolveSelection_RecognizesExistingLegacyFolderAndExplicitExecutable()
+  {
+    using var temp = new TemporaryDirectory();
+    string old = temp.Combine("legacy");
+    PrepareProgram(old, "1.0.0", "old executable");
+    var target = InstallationTarget.ResolveSelection(old);
+    Assert.Equal(InstallationMode.Update, target.Mode);
+    Assert.Equal(Path.Combine(old, "AskMkiM.exe"), target.ExecutablePath);
+    Assert.Equal(target, InstallationTarget.ResolveSelection(target.ExecutablePath));
+  }
+
+  [Fact]
+  public void ResolveSelection_RefusesOccupiedFinalBin()
+  {
+    using var temp = new TemporaryDirectory();
+    string parent = temp.Combine("parent");
+    string bin = Path.Combine(parent, "AskMkiM", "Bin");
+    Directory.CreateDirectory(bin);
+    string unrelated = Path.Combine(bin, "keep.txt");
+    File.WriteAllText(unrelated, "keep");
+    Assert.Throws<InvalidOperationException>(() => InstallationTarget.ResolveSelection(parent));
+    Assert.Equal("keep", File.ReadAllText(unrelated));
+  }
+
   [Fact]
   public async Task Install_FreshCopyCanBeUpdatedNormallyLater()
   {
