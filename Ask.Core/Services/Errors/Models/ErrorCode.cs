@@ -801,6 +801,10 @@ namespace Ask.Core.Services.Errors.Models
     Bp_MultipleTargetLabels,
 
     #endregion
+
+    /// <summary> Модуль не поддерживает требуемые пары шин ВШ. </summary>
+    [ErrorCodeTag("VSH005")]
+    Vsh_UnsupportedModuleBusPairs,
   }
 
   /// <summary>

@@ -1,4 +1,4 @@
-﻿using Ask.Core.Services.Errors.Models;
+using Ask.Core.Services.Errors.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -56,6 +56,23 @@ namespace Ask.Core.Services.Errors.Translation
         Code = ErrorCode.Vsh_DuplicateStand,
         DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
         Description = $"Системная ошибка: стойка {standNumber} указана в структуре шин более одного раза. Проверьте конфигурацию."
+      };
+
+    /// <summary>
+    /// Ошибка: модуль не поддерживает все пары шин выбранной структуры.
+    /// </summary>
+    public static ErrorItem UnsupportedModuleBusPairs(
+      int startLineNumber, string command, string structure, string module, string missingPairs, string sourceFragment,
+      [CallerMemberName] string callerName = "",
+      [CallerFilePath] string callerFile = "",
+      [CallerLineNumber] int callerLine = 0) => new()
+      {
+        SourceLineNumber = startLineNumber,
+        Command = command,
+        Code = ErrorCode.Vsh_UnsupportedModuleBusPairs,
+        SourceFragment = sourceFragment,
+        DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
+        Description = $"Модуль {module} не поддерживает шины {missingPairs}, необходимые для структуры {structure}."
       };
 
     /// <summary>

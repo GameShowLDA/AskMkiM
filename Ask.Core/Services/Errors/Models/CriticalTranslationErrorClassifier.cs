@@ -11,7 +11,8 @@ namespace Ask.Core.Services.Errors.Models
         ErrorCode.Gen_DuplicateCommand or
         ErrorCode.Gen_MissingPointsMap or
         ErrorCode.Vsh_InvalidVshBusStructure or
-        ErrorCode.Vsh_NoneVshBusStructure;
+        ErrorCode.Vsh_NoneVshBusStructure or
+        ErrorCode.Vsh_UnsupportedModuleBusPairs;
     }
   }
 }

@@ -1,12 +1,32 @@
 using Ask.Core.Services.Errors.Translation;
+using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
+using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
-using Ask.DataBase.Engine.Static.Devices;
+using Ask.DataBase.Provider.Context;
+using Microsoft.EntityFrameworkCore;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
 {
-  internal sealed record BusInventory(int[] Chassis, int[] Racks);
+  /// <summary>
+  /// Снимок конфигурации для трансляции, без создания runtime-устройств.
+  /// </summary>
+  internal sealed record BusInventory(int[] Chassis, int[] Racks, IReadOnlyList<RelaySwitchModuleDto>? Modules = null)
+  {
+    /// <summary>Считывает текущую конфигурацию из БД без изменения записей.</summary>
+    internal static BusInventory ReadFromConfiguration()
+    {
+      using var context = new AppDbContext();
+      return Read(context);
+    }
+
+    /// <summary>Формирует снимок из указанного контекста, в том числе из изолированной тестовой БД.</summary>
+    internal static BusInventory Read(AppDbContext context) => new(
+      context.ChassisManagers.AsNoTracking().Select(c => c.Number).ToArray(),
+      context.Rack.AsNoTracking().Select(r => r.Number).ToArray(),
+      context.RelaySwitchModules.AsNoTracking().ToArray());
+  }
 
   /// <summary>
   /// Вспомогательный парсер структуры шин (Ш) для команды ВШ.
@@ -96,9 +116,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
       if (hasOpeningSeparator && !input.TrimEnd().EndsWith('*'))
         return Invalid(operands[^1].Text, "В команде ВШ не хватает закрывающей звёздочки (*).");
 
-      inventory ??= new(
-        ChassisManagers.GetAllAsync().GetAwaiter().GetResult().Select(c => c.Number).ToArray(),
-        Racks.GetAllAsync().GetAwaiter().GetResult().Select(r => r.Number).ToArray());
+      inventory ??= BusInventory.ReadFromConfiguration();
       // Формат без номера адресует основное шасси и настроенные стойки.
       var defaults = inventory.Chassis.Take(1).Concat(inventory.Racks).Distinct().ToArray();
       var explicitStands = inventory.Chassis.Concat(inventory.Racks).ToHashSet();
@@ -131,11 +149,42 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
           return;
         }
 
+        ValidateModuleBusPairs(type, number, source);
         if (!model.BusStructure.TryGetValue(type, out var stands))
           model.BusStructure[type] = stands = [];
 
         stands.Add(number);
       }
+
+      void ValidateModuleBusPairs(BusStructureEnum.Type type, int standNumber, string source)
+      {
+        var required = type switch
+        {
+          BusStructureEnum.Type.Bus2 => SwitchingBusNew.AB1,
+          BusStructureEnum.Type.Bus4 => SwitchingBusNew.AB2,
+          BusStructureEnum.Type.Bus6 => SwitchingBusNew.AB3,
+          BusStructureEnum.Type.Bus8 => SwitchingBusNew.AB4,
+          _ => throw new ArgumentOutOfRangeException(nameof(type))
+        };
+        var requiredPairs = SupportedBusPairsExtensions.ThroughBus(required);
+        foreach (var module in (inventory.Modules ?? [])
+          .Where(m => (m.NumberRack > 0 ? m.NumberRack : m.NumberChassis) == standNumber)
+          .OrderBy(m => m.NumberChassis).ThenBy(m => m.Number))
+        {
+          var supportedPairs = SupportedBusPairsExtensions.ThroughBus(module.BusType);
+          var missingPairs = requiredPairs & ~supportedPairs;
+          if (missingPairs == SupportedBusPairs.None)
+            continue;
+
+          string missing = string.Join(", ", Enum.GetValues<SwitchingBusNew>()
+            .Where(bus => missingPairs.Supports(bus))
+            .Select(bus => $"А{(int)bus}/В{(int)bus}"));
+          string address = $"{standNumber}.{module.Number}";
+          model.Errors.Add(VshErrors.UnsupportedModuleBusPairs(model.StartLineNumber,
+            model.Mnemonic, $"{(int)required * 2}Ш", address, missing, source));
+        }
+      }
+
       return model;
     }
   }
