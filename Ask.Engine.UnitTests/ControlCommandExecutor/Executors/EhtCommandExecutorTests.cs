@@ -81,7 +81,7 @@ public sealed class EhtCommandExecutorTests
     using var harness = new EhtExecutionHarness(CreateExecutionMeasurements(), SwitchingBusNew.AB4);
     var protocol = await harness.ExecuteAsync(CreateCommand(), configureVsh: true);
     Assert.Equal(58, harness.MeasurementCallCount);
-    Assert.Equal(new[] { SwitchingBus.A1, SwitchingBus.B1, SwitchingBus.A2, SwitchingBus.B2 }, harness.BusWrites);
+    Assert.Equal(new[] { SwitchingBus.A1, SwitchingBus.B1 }, harness.BusWrites);
   }
 
   public static IEnumerable<object[]> FortyExecutionScenarios()

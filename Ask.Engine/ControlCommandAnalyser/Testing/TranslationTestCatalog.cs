@@ -23,7 +23,7 @@ public sealed record TranslationUpSnapshot(TranslationJumpSnapshot Jump, Transla
 public sealed record TranslationTextField(int CommandIndex, string Field, string? Value);
 public sealed record TranslationTestCase(Guid Id, string Name, string Source,
   TranslationExpectedDiagnostic[]? Expected = null, TranslationRmPair[]? ExpectedRmPairs = null, TranslationSiSnapshot[]? ExpectedSi = null, int? ExpectedErrorLine = null, TranslationPiSnapshot[]? ExpectedPi = null, TranslationJumpSnapshot[]? ExpectedBp = null, TranslationUpSnapshot[]? ExpectedUp = null,
-  TranslationTextField[]? ExpectedText = null, string? ExpectationReason = null);
+  TranslationTextField[]? ExpectedText = null, string? ExpectationReason = null, string? VshProfile = null);
 public enum TranslationTestStatus { Passed, Mismatch, NoExpectation, Error }
 public sealed record TranslationTestResult(TranslationTestCase TestCase, TranslationTestStatus Status,
   IReadOnlyList<SourceDiagnostic> Diagnostics, string? Error = null, IReadOnlyList<TranslationRmPair>? RmPairs = null, IReadOnlyList<TranslationSiSnapshot>? Si = null, IReadOnlyList<TranslationPiSnapshot>? Pi = null, IReadOnlyList<TranslationJumpSnapshot>? Bp = null, IReadOnlyList<TranslationUpSnapshot>? Up = null,
@@ -60,7 +60,7 @@ public static class TranslationTestCatalog
     if (!entries.TryGetValue(ManifestName, out var manifestEntry))
       throw new InvalidDataException("В APKTT нет манифеста.");
     var manifest = JsonSerializer.Deserialize<Manifest>(ReadEntry(manifestEntry), JsonOptions);
-    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16) ||
+    if (manifest == null || manifest.Kind != Kind || manifest.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17) ||
         !string.Equals(manifest.Command, command, StringComparison.OrdinalIgnoreCase) ||
         manifest.Cases == null || manifest.Cases.Length > MaxCases || entries.Count != manifest.Cases.Length + 1)
       throw new InvalidDataException("Неизвестный формат APKTT или команда не соответствует имени архива.");
@@ -72,7 +72,8 @@ public static class TranslationTestCatalog
           !entries.TryGetValue(SourceEntry(item.Id), out var source))
         throw new InvalidDataException("В APKTT есть неполный или повторяющийся сценарий.");
       ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-      return new TranslationTestCase(item.Id, item.Name, ReadEntry(source), item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp, item.ExpectedUp, item.ExpectedText, item.ExpectationReason);
+      VshAutotestProfiles.Validate(command, item.VshProfile);
+      return new TranslationTestCase(item.Id, item.Name, ReadEntry(source), item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp, item.ExpectedUp, item.ExpectedText, item.ExpectationReason, item.VshProfile);
     }).ToArray();
   }
 
@@ -83,8 +84,13 @@ public static class TranslationTestCatalog
         cases.Select(c => c.Id).Distinct().Count() != cases.Count)
       throw new InvalidDataException("Недопустимое количество сценариев или повтор идентификаторов.");
 
-    foreach (var item in cases) ValidateExpectation(item.Expected, item.ExpectedErrorLine);
-    int version = (command.Equals("ПЭ", StringComparison.OrdinalIgnoreCase) || command.Equals("ЭТ", StringComparison.OrdinalIgnoreCase))
+    foreach (var item in cases)
+    {
+      ValidateExpectation(item.Expected, item.ExpectedErrorLine);
+      VshAutotestProfiles.Validate(command, item.VshProfile);
+    }
+    int version = cases.Any(item => item.VshProfile != null) ? 17
+      : (command.Equals("ПЭ", StringComparison.OrdinalIgnoreCase) || command.Equals("ЭТ", StringComparison.OrdinalIgnoreCase))
       && cases.Any(item => item.ExpectedText != null) ? 16
       : (command.Equals("ОТ", StringComparison.OrdinalIgnoreCase) || command.Equals("ПТ", StringComparison.OrdinalIgnoreCase))
       && cases.Any(item => item.ExpectedText != null) ? 15
@@ -104,7 +110,7 @@ public static class TranslationTestCatalog
       : cases.Any(item => item.ExpectedPi != null) ? 3
       : cases.Any(item => item.ExpectedSi != null || item.ExpectedErrorLine != null) ? 2 : 1;
     string manifest = JsonSerializer.Serialize(new Manifest(Kind, version, command,
-      cases.Select(item => new CaseManifest(item.Id, item.Name, item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp, item.ExpectedUp, item.ExpectedText, item.ExpectationReason)).ToArray()), JsonOptions);
+      cases.Select(item => new CaseManifest(item.Id, item.Name, item.Expected, item.ExpectedRmPairs, item.ExpectedSi, item.ExpectedErrorLine, item.ExpectedPi, item.ExpectedBp, item.ExpectedUp, item.ExpectedText, item.ExpectationReason, item.VshProfile)).ToArray()), JsonOptions);
     if (cases.Sum(item => (long)Utf8.GetByteCount(item.Source)) + Utf8.GetByteCount(manifest) > MaxTotalBytes)
       throw new InvalidDataException("Превышен размер набора автотестов.");
 
@@ -141,6 +147,8 @@ public static class TranslationTestCatalog
       bool isSp = string.Equals(command, "СП", StringComparison.OrdinalIgnoreCase);
       bool isCu = string.Equals(command, "ЦУ", StringComparison.OrdinalIgnoreCase);
       bool isVsh = string.Equals(command, "ВШ", StringComparison.OrdinalIgnoreCase);
+      VshAutotestProfiles.Validate(command, item.VshProfile);
+      var vshProfile = item.VshProfile is null ? null : VshAutotestProfiles.Get(item.VshProfile);
       bool isVi = string.Equals(command, "ВИ", StringComparison.OrdinalIgnoreCase);
       bool isIe = string.Equals(command, "ИЕ", StringComparison.OrdinalIgnoreCase);
       bool isKs = string.Equals(command, "КС", StringComparison.OrdinalIgnoreCase);
@@ -163,7 +171,7 @@ public static class TranslationTestCatalog
       TranslationRmPair[]? rmPairs = isRm ? [] : null;
       TranslationSiSnapshot[]? si = isSi ? [] : null;
       var convertedPe = new HashSet<Model.Pr.PrCommandModel>(ReferenceEqualityComparer.Instance);
-      var analyzer = isKs || isPr || isPe || isEht ? CommandTranslationManager.CreateResistanceRegressionAnalyzer(isPe ? model => convertedPe.Add(model) : null) : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isOt || isPt ? CommandTranslationManager.CreateBusPointsRegressionAnalyzer() : isVsh || isKsc || isNe || isOc || isCk ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
+      var analyzer = vshProfile is not null ? CommandTranslationManager.CreateVshRegressionAnalyzer(vshProfile.Inventory, vshProfile.Legacy) : isKs || isPr || isPe || isEht ? CommandTranslationManager.CreateResistanceRegressionAnalyzer(isPe ? model => convertedPe.Add(model) : null) : isIe ? CommandTranslationManager.CreateIeRegressionAnalyzer() : isVi ? CommandTranslationManager.CreateViRegressionAnalyzer() : isOt || isPt ? CommandTranslationManager.CreateBusPointsRegressionAnalyzer() : isVsh || isKsc || isNe || isOc || isCk ? CommandTranslationManager.CreateVshRegressionAnalyzer() : isPi ? CommandTranslationManager.CreatePiRegressionAnalyzer() : isSi ? CommandTranslationManager.CreateSiRegressionAnalyzer() : isRm || isBp || isUp || captureText ? CommandTranslationManager.CreateRmRegressionAnalyzer() : new CommandTranslationManager();
       var diagnostics = analyzer.AnalyzeSourceCore(item.Source, !isRm && !isSi && !isPi && !isBp && !isUp && !captureText ? null : models =>
       {
         if (isRm) rmPairs = models.OfType<Model.RmCommandModel>().SelectMany(model => model.Pairs)
@@ -186,14 +194,14 @@ public static class TranslationTestCatalog
         if (isKs || isPr) textFields = CaptureResistance(models, isKs).ToArray();
         if (isIe) textFields = CaptureIe(models).ToArray();
         if (isVi) textFields = CaptureVi(models).ToArray();
-        if (isVsh) textFields = CaptureVsh(models).ToArray();
+        if (isVsh) textFields = CaptureVsh(models, vshProfile?.Legacy).ToArray();
         if (isCu) textFields = CaptureCu(models).ToArray();
         if (isPi) pi = models.OfType<Model.PiCommandModel>().Select(model =>
           new TranslationPiSnapshot(model.VoltageType.ToString(), model.Voltage, model.Time, CaptureKeys(model.AlgorithmKey),
             model.VoltageOptions?.Primary, model.VoltageOptions == null ? null :
               string.Join(";", model.VoltageOptions.Alternatives.Select(value => value.ToString("R", CultureInfo.InvariantCulture))),
             CaptureScheme(model.Scheme), model.SiCommand == null ? null : CaptureSi(model.SiCommand))).ToArray();
-      }, token, includeGeneratedModels: isBp || isUp || isCu || isVsh);
+      }, token, includeGeneratedModels: isBp || isUp || isCu || isVsh, resolveGeneratedEquipment: vshProfile is not null);
       if (item.Expected == null && item.ExpectedRmPairs == null && item.ExpectedSi == null && item.ExpectedErrorLine == null && item.ExpectedPi == null && item.ExpectedBp == null && item.ExpectedUp == null && item.ExpectedText == null)
         return new(item, TranslationTestStatus.NoExpectation, diagnostics, RmPairs: rmPairs, Si: si, Pi: pi, Bp: bp, Up: up, TextFields: textFields);
 
@@ -445,7 +453,7 @@ public static class TranslationTestCatalog
     }
   }
 
-  private static IEnumerable<TranslationTextField> CaptureVsh(IReadOnlyList<BaseCommandModel> models)
+  private static IEnumerable<TranslationTextField> CaptureVsh(IReadOnlyList<BaseCommandModel> models, bool? legacy)
   {
     int index = 0;
     foreach (var model in models.OfType<Model.VshCommandModel>())
@@ -459,6 +467,13 @@ public static class TranslationTestCatalog
         var label = bus.ToString().Replace("BusCombined", "К").Replace("Bus", "") + "Ш";
         yield return new(index, label, generated && stands.Count == 0
           ? "Без разрешения оборудования" : string.Join(", ", stands.OrderBy(value => value)));
+      }
+      // Новые сценарии сравнивают именно видимый вывод, сохраняя старые эталоны.
+      if (legacy is bool useLegacy)
+      {
+        int line = 0;
+        foreach (string text in Formatter.VshCommandFormatter.FormatRackAssignments(model, useLegacy))
+          yield return new(index, $"Вывод ВШ {++line}", text.Trim());
       }
     }
   }
@@ -599,5 +614,5 @@ public static class TranslationTestCatalog
 
   private sealed record Manifest(string Kind, int Version, string Command, CaseManifest[] Cases);
   private sealed record CaseManifest(Guid Id, string Name, TranslationExpectedDiagnostic[]? Expected, TranslationRmPair[]? ExpectedRmPairs, TranslationSiSnapshot[]? ExpectedSi, int? ExpectedErrorLine, TranslationPiSnapshot[]? ExpectedPi, TranslationJumpSnapshot[]? ExpectedBp, TranslationUpSnapshot[]? ExpectedUp,
-    TranslationTextField[]? ExpectedText, string? ExpectationReason);
+    TranslationTextField[]? ExpectedText, string? ExpectationReason, string? VshProfile);
 }

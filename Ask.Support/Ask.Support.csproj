@@ -2087,6 +2087,12 @@
 	  <Content Include="AppHelp\ru\Content\TranslatorChapter\ErrorListChapter\ErrorsVSHChapter\ErrorVSH005_Part.html">
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </Content>
+	  <Content Include="AppHelp\ru\Content\TranslatorChapter\ErrorListChapter\ErrorsVSHChapter\ErrorVSH006_Part.html">
+	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+	  </Content>
+	  <Content Include="AppHelp\ru\Content\TranslatorChapter\ErrorListChapter\ErrorsVSHChapter\ErrorVSH007_Part.html">
+	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+	  </Content>
 	  <Content Include="AppHelp\ru\Content\TranslatorChapter\ErrorListChapter\ErrorsVSHPart.html">
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </Content>

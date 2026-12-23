@@ -392,7 +392,7 @@ public partial class AutoTestsView : UserControl
           (original.ExpectedUp == null) != (row.Item.ExpectedUp == null) ||
             !(original.ExpectedText ?? []).SequenceEqual(row.Item.ExpectedText ?? []) ||
             (original.ExpectedText == null) != (row.Item.ExpectedText == null) ||
-            original.ExpectationReason != row.Item.ExpectationReason)
+            original.ExpectationReason != row.Item.ExpectationReason || original.VshProfile != row.Item.VshProfile)
         throw new InvalidDataException("Сценарий изменился на диске. Обновите набор и повторите прогон.");
       var saved = original with { Expected = TranslationTestCatalog.ToExpected(result.Diagnostics), ExpectedRmPairs = result.RmPairs?.ToArray(), ExpectedSi = result.Si?.ToArray(), ExpectedErrorLine = null, ExpectedPi = result.Pi?.ToArray(), ExpectedBp = result.Bp?.ToArray(), ExpectedUp = result.Up?.ToArray(), ExpectedText = result.TextFields?.ToArray(), ExpectationReason = null };
       var cases = current.Select(item => item.Id == saved.Id ? saved : item).ToArray();

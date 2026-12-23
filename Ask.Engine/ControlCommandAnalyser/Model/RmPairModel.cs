@@ -1,4 +1,4 @@
-﻿namespace Ask.Engine.ControlCommandAnalyser.Model
+namespace Ask.Engine.ControlCommandAnalyser.Model
 {
   public class RmPairModel
   {
@@ -7,6 +7,10 @@
     public string AskInput { get; set; }
     public string? LegacyAskInput { get; set; }
     public int? PartNumber { get; set; }
+
+    internal int SourceLineNumber { get; set; }
+    internal Ask.Core.Services.Errors.Models.IssueSelectionHint? SourceSelection { get; set; }
+    internal string? SourceFragment { get; set; }
 
     public override string ToString()
     {

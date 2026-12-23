@@ -7,6 +7,7 @@ using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 
 namespace Ask.Engine.ControlCommandExecutor.Execution;
 
@@ -16,13 +17,13 @@ namespace Ask.Engine.ControlCommandExecutor.Execution;
 /// </summary>
 internal sealed class RelayBusSelection
 {
-  private Dictionary<int, SwitchingBusNew>? selectedByStand;
+  private Dictionary<(int Stand, int Chassis, int Number), SwitchingBusNew>? selectedByModule;
 
   /// <summary>Признак успешно заданной структуры ВШ.</summary>
-  internal bool IsSelected => selectedByStand is not null;
+  internal bool IsSelected => selectedByModule is not null;
 
   /// <summary>Сбрасывает только программное состояние между запусками ПК.</summary>
-  internal void Clear() => selectedByStand = null;
+  internal void Clear() => selectedByModule = null;
 
   /// <summary>
   /// Проверяет весь план до первой коммутации и сохраняет его только после успеха.
@@ -33,14 +34,7 @@ internal sealed class RelayBusSelection
     var next = new Dictionary<int, SwitchingBusNew>();
     foreach (var (structure, stands) in command.BusStructure)
     {
-      var maxPair = structure switch
-      {
-        BusStructureEnum.Type.Bus2 => SwitchingBusNew.AB1,
-        BusStructureEnum.Type.Bus4 => SwitchingBusNew.AB2,
-        BusStructureEnum.Type.Bus6 => SwitchingBusNew.AB3,
-        BusStructureEnum.Type.Bus8 => SwitchingBusNew.AB4,
-        _ => throw new InvalidOperationException("ВШ: недопустимая структура шин.")
-      };
+      var maxPair = VshBusAssignment.MaximumPair(structure);
       foreach (int? stand in stands)
       {
         if (stand is not int number || !next.TryAdd(number, maxPair))
@@ -51,37 +45,51 @@ internal sealed class RelayBusSelection
     if (next.Count == 0)
       throw new InvalidOperationException("ВШ: не задана структура ни одной системы.");
 
-    // Проверяем свежие данные БД и фактически используемые runtime-объекты.
-    foreach (var dto in configuration ?? [])
-      if (next.TryGetValue(Stand(dto), out var required))
-        ValidateCapability(dto.BusType, required, $"{Stand(dto)}.{dto.Number}", command);
+    // Назначение зависит от всех модулей стойки из конфигурации, а не только
+    // от модулей, используемых текущей программой контроля.
+    var runtime = modules.DistinctBy(Key).ToArray();
+    var inventory = configuration ?? runtime.Select(module => new RelaySwitchModuleDto
+      { Number = module.Number, NumberChassis = module.NumberChassis,
+        NumberRack = Stand(module), BusType = module.BusType }).ToArray();
+    var starts = VshBusAssignment.WorkplaceStarts(inventory,
+      runtime.Select(module => (module.NumberChassis, module.Number)));
+    // РМ уже определила реальный набор задействованных модулей. Не допускаем
+    // расхождения границы с результатом трансляции перед первой коммутацией.
+    if (command.WorkplaceStarts is not null &&
+      next.Keys.Any(stand => command.WorkplaceStarts.GetValueOrDefault(stand) != starts.GetValueOrDefault(stand)))
+      throw new InvalidOperationException("ВШ: начало рабочего места изменилось после трансляции.");
 
-    var runtime = modules.DistinctBy(m => (m.NumberChassis, m.Number)).ToArray();
+    var assignments = new Dictionary<(int Stand, int Chassis, int Number), SwitchingBusNew>();
+    foreach (var (stand, maximum) in next)
+      foreach (var (dto, pair) in VshBusAssignment.ForStand(inventory, stand, maximum, starts))
+      {
+        ValidateCapability(dto.BusType, pair, maximum, $"{stand}.{dto.Number}", command);
+        if (!assignments.TryAdd(Key(dto), pair))
+          throw new InvalidOperationException($"ВШ: дублируется модуль {stand}.{dto.Number}.");
+      }
+
     var plan = runtime.Select(module =>
     {
-      var stand = Stand(module);
-      var included = next.TryGetValue(stand, out var required);
-      if (included)
+      var included = assignments.TryGetValue(Key(module), out var pair);
+      if (next.TryGetValue(Stand(module), out var maximum))
       {
-        if (configuration is not null && !configuration.Any(dto =>
-          dto.NumberChassis == module.NumberChassis && dto.Number == module.Number && Stand(dto) == stand))
+        if (!included)
           throw new InvalidOperationException($"ВШ: конфигурация модуля {Label(module)} изменилась после инициализации.");
-        ValidateCapability(module.BusType, required, Label(module), command);
+        ValidateCapability(module.BusType, pair, maximum, Label(module), command);
       }
       return (Module: module, Included: included,
-        Lines: included ? Lines(required) : Array.Empty<SwitchingBus>());
+        Lines: included ? Lines(pair) : Array.Empty<SwitchingBus>());
     }).ToArray();
 
-    var snapshots = plan.Where(p => p.Included || (selectedByStand?.ContainsKey(Stand(p.Module)) ?? false))
+    var snapshots = plan.Where(p => p.Included || (selectedByModule?.ContainsKey(Key(p.Module)) ?? false))
       .Select(p => (p.Module, p.Lines, Current: Connected(p.Module))).ToArray();
-
     // Изменение структуры при подключённых точках не должно неявно менять цепь.
     foreach (var item in snapshots)
       if (!item.Current.SelectMany(Expand).ToHashSet().SetEquals(item.Lines) && HasConnectedPoints(item.Module))
         throw new InvalidOperationException($"ВШ: у модуля {Label(item.Module)} подключены точки. Сначала сбросьте точки.");
 
     var token = console.GetCancellationToken();
-    selectedByStand = null;
+    selectedByModule = null;
     foreach (var item in snapshots)
       foreach (var bus in item.Current.Where(b => !Expand(b).All(item.Lines.Contains)))
       {
@@ -93,7 +101,7 @@ internal sealed class RelayBusSelection
     foreach (var item in snapshots)
       await EnsureLinesAsync(item.Module, item.Lines, console);
 
-    selectedByStand = next;
+    selectedByModule = assignments;
   }
 
   /// <summary>
@@ -103,7 +111,7 @@ internal sealed class RelayBusSelection
   /// </summary>
   internal async Task EnsureAsync(IEnumerable<IRelaySwitchModule> modules, IUserInteractionService console)
   {
-    var plan = modules.DistinctBy(m => (m.NumberChassis, m.Number))
+    var plan = modules.DistinctBy(Key)
       .Select(m => (Module: m, Lines: RequiredLines(m))).ToArray();
     foreach (var item in plan)
     {
@@ -126,14 +134,14 @@ internal sealed class RelayBusSelection
 
   /// <summary>Возвращает линии выбранной структуры для модуля, если он задействован.</summary>
   internal IReadOnlyList<SwitchingBus> SelectedLines(IRelaySwitchModule module)
-    => selectedByStand is not null && selectedByStand.TryGetValue(Stand(module), out var selected)
+    => selectedByModule is not null && selectedByModule.TryGetValue(Key(module), out var selected)
       ? Lines(selected) : [];
 
   private SwitchingBus[] RequiredLines(IRelaySwitchModule module)
   {
-    if (selectedByStand is null || !selectedByStand.TryGetValue(Stand(module), out var required))
+    if (selectedByModule is null || !selectedByModule.TryGetValue(Key(module), out var required))
       throw new InvalidOperationException($"Модуль {Label(module)} не включён в структуру ВШ.");
-    ValidateCapability(module.BusType, required, Label(module), null);
+    ValidateCapability(module.BusType, required, required, Label(module), null);
     return Lines(required);
   }
 
@@ -155,10 +163,11 @@ internal sealed class RelayBusSelection
   private static bool HasConnectedPoints(IRelaySwitchModule module) =>
     (module.PointManager?.GetConnectedPoints()?.Count ?? 0) > 0;
 
-  private static SwitchingBus[] Lines(SwitchingBusNew maxPair) =>
-    Enum.GetValues<SwitchingBusNew>().Where(b => (int)b <= (int)maxPair)
-      .SelectMany(b => { BusConverter.TrySplitAbBus(b, out var a, out var c); return new[] { a, c }; }).ToArray();
-
+  private static SwitchingBus[] Lines(SwitchingBusNew pair)
+  {
+    BusConverter.TrySplitAbBus(pair, out var a, out var b);
+    return [a, b];
+  }
   private static IEnumerable<SwitchingBus> Expand(SwitchingBus bus) => bus switch
   {
     SwitchingBus.AB1 => [SwitchingBus.A1, SwitchingBus.B1],
@@ -168,20 +177,17 @@ internal sealed class RelayBusSelection
     _ => [bus]
   };
 
-  private static int Stand(RelaySwitchModuleDto dto) => dto.NumberRack > 0 ? dto.NumberRack : dto.NumberChassis;
+  private static (int Stand, int Chassis, int Number) Key(RelaySwitchModuleDto dto) => (VshBusAssignment.Stand(dto), dto.NumberChassis, dto.Number);
+  private static (int Stand, int Chassis, int Number) Key(IRelaySwitchModule module) => (Stand(module), module.NumberChassis, module.Number);
   private static int Stand(IRelaySwitchModule module) => module.Convert()?.NumberRack is int rack && rack > 0
     ? rack : module.NumberChassis;
   private static string Label(IRelaySwitchModule module) => $"{Stand(module)}.{module.Number}";
 
-  private static void ValidateCapability(SwitchingBusNew supported, SwitchingBusNew required,
-    string label, VshCommandModel? command)
+  private static void ValidateCapability(SwitchingBusNew supported, SwitchingBusNew pair,
+    SwitchingBusNew maximum, string label, VshCommandModel? command)
   {
-    var missing = SupportedBusPairsExtensions.ThroughBus(required) &
-      ~SupportedBusPairsExtensions.ThroughBus(supported);
-    if (missing == SupportedBusPairs.None) return;
-    var description = string.Join(", ", Enum.GetValues<SwitchingBusNew>()
-      .Where(b => missing.Supports(b)).Select(b => $"А{(int)b}/В{(int)b}"));
+    if (SupportedBusPairsExtensions.ThroughBus(supported).Supports(pair)) return;
     throw new InputValidationException(VshErrors.UnsupportedModuleBusPairs(
-      command?.StartLineNumber ?? 0, "ВШ", $"{(int)required * 2}Ш", label, description, ""));
+      command?.StartLineNumber ?? 0, "ВШ", $"{(int)maximum * 2}Ш", label, $"А{(int)pair}/В{(int)pair}", ""));
   }
 }

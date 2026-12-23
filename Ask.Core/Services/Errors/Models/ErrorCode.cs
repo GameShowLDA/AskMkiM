@@ -805,6 +805,14 @@ namespace Ask.Core.Services.Errors.Models
     /// <summary> Модуль не поддерживает требуемые пары шин ВШ. </summary>
     [ErrorCodeTag("VSH005")]
     Vsh_UnsupportedModuleBusPairs,
+
+    /// <summary> Адрес РМ принадлежит вспомогательному модулю группы ВШ. </summary>
+    [ErrorCodeTag("VSH006")]
+    Vsh_AuxiliaryModuleInRm,
+
+    /// <summary> Для используемой группы ВШ недостаточно модулей. </summary>
+    [ErrorCodeTag("VSH007")]
+    Vsh_IncompleteModuleGroup,
   }
 
   /// <summary>

@@ -6,7 +6,8 @@ using Ask.Core.Shared.DTO.Executor;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.Metadata.View.EditorHost.TextEditor;
-using Ask.DataBase.Engine.Static.Devices;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
+using Ask.Engine.ControlCommandAnalyser.Parser.Vsh;
 using Ask.Engine.ControlCommandAnalyser.ComandBody;
 using Ask.Engine.ControlCommandAnalyser.Formatter.Base;
 using Ask.Engine.ControlCommandAnalyser.Model;
@@ -161,7 +162,7 @@ namespace Ask.Engine.ControlCommandAnalyser
       return new TranslationBuildResult(models, formattedText);
     }
 
-    private static VshCommandModel? CheckVshModel(List<BaseCommandModel> models, bool resolveEquipment = true)
+    private VshCommandModel? CheckVshModel(List<BaseCommandModel> models, bool resolveEquipment = true)
     {
       if (models.FirstOrDefault(model => (model is VshCommandModel) == true) == null)
       {
@@ -185,19 +186,15 @@ namespace Ask.Engine.ControlCommandAnalyser
               { BusStructureEnum.Type.Bus2, new List<int?> () },
             }
           };
-          var managerShassi = resolveEquipment ? ChassisManagers.GetAllAsync().GetAwaiter().GetResult().FirstOrDefault() : null;
-
-          if (managerShassi != null)
+          if (resolveEquipment)
           {
-            vshModel.BusStructure[BusStructureEnum.Type.Bus2].Add(managerShassi.Number);
-          }
-          var managerRack = resolveEquipment ? Racks.GetAllAsync().GetAwaiter().GetResult() : null;
-          if (managerRack != null && managerRack.Count > 0)
-          {
-            foreach (var rack in managerRack)
-            {
-              vshModel.BusStructure[BusStructureEnum.Type.Bus2].Add(rack.Number);
-            }
+            // Автоматически добавленная ВШ получает тот же снимок назначений,
+            // что и явно написанная команда, без обращения к устройствам.
+            var inventory = _parsers.OfType<VshCommandParser>().FirstOrDefault()?.Inventory
+              ?? BusInventory.ReadFromConfiguration();
+            BusStructureParser.ParseVshCommand("2Ш", vshModel, inventory,
+              ((RmCommandModel)models[rmIndex]).GetAllDestinationPoints());
+            vshModel.BusStructure.TryAdd(BusStructureEnum.Type.Bus2, []);
           }
           vshModel.Warnings.Add(GeneralWarnings.VshCommandAddedAutomatically(vshModel.StartLineNumber, $"{vshModel.CommandNumber} {vshModel.Mnemonic}"));
           models.Insert(rmIndex + 1, vshModel);
@@ -562,6 +559,24 @@ namespace Ask.Engine.ControlCommandAnalyser
         });
       }
 
+      if (model is RmCommandModel rm)
+      {
+        foreach (var pair in rm.Pairs)
+        {
+          int index = pair.SourceLineNumber - startLine;
+          if (index < 0 || index >= sourceLineNumbers.Count) continue;
+          pair.SourceLineNumber = sourceLineNumbers[index];
+          if (pair.SourceSelection is { } span &&
+            sourceColumns?.TryGetValue(pair.SourceLineNumber - 1, out var columns) == true)
+          {
+            int lastColumn = span.StartIndex + span.Length - 1;
+            pair.SourceSelection = lastColumn < columns.Count
+              ? new IssueSelectionHint(columns[span.StartIndex], columns[lastColumn] - columns[span.StartIndex] + 1)
+              : null;
+          }
+        }
+      }
+
       // Parsers number their compacted input consecutively. Restore physical lines
       // after blank lines/comments have been removed by the preprocessor.
       foreach (var issue in model.Errors.Cast<IDisplayIssue>().Concat(model.Warnings))
@@ -658,6 +673,15 @@ namespace Ask.Engine.ControlCommandAnalyser
       foreach (var parser in _parsers)
         if (parser.CanParse(mnemonic))
         {
+          if (parser is VshCommandParser vshParser)
+          {
+            var rm = CommandsModel.CommandModels.OfType<RmCommandModel>().LastOrDefault();
+            var vsh = (VshCommandModel)vshParser.Parse(commandNumber, mnemonic, lineNumber, lines,
+              rm?.GetAllDestinationPoints());
+            if (rm is not null)
+              VshRmGroupValidator.Validate(vsh, rm);
+            return vsh;
+          }
           return parser.Parse(commandNumber, mnemonic, lineNumber, lines);
         }
 

@@ -59,7 +59,7 @@ namespace Ask.Core.Services.Errors.Translation
       };
 
     /// <summary>
-    /// Ошибка: модуль не поддерживает все пары шин выбранной структуры.
+    /// Ошибка: модуль не поддерживает назначенную пару шин выбранной структуры.
     /// </summary>
     public static ErrorItem UnsupportedModuleBusPairs(
       int startLineNumber, string command, string structure, string module, string missingPairs, string sourceFragment,
@@ -74,6 +74,28 @@ namespace Ask.Core.Services.Errors.Translation
         DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
         Description = $"Модуль {module} не поддерживает шины {missingPairs}, необходимые для структуры {structure}."
       };
+
+    /// <summary>Ошибка: адрес РМ принадлежит вспомогательному модулю группы ВШ.</summary>
+    public static ErrorItem AuxiliaryModuleInRm(int line, string command, string address,
+      string module, string leader, int pair, string? sourceFragment) => new()
+    {
+      SourceLineNumber = line,
+      Command = command,
+      Code = ErrorCode.Vsh_AuxiliaryModuleInRm,
+      SourceFragment = sourceFragment,
+      Description = $"Адрес РМ {address} относится к вспомогательному модулю {module} (А{pair}В{pair}) группы {leader}. В РМ разрешён только первый модуль группы."
+    };
+
+    /// <summary>Ошибка: в используемой группе ВШ не хватает модулей.</summary>
+    public static ErrorItem IncompleteModuleGroup(int line, string command, int stand, string leader,
+      int expected, int actual, string sourceFragment) => new()
+    {
+      SourceLineNumber = line,
+      Command = command,
+      Code = ErrorCode.Vsh_IncompleteModuleGroup,
+      SourceFragment = sourceFragment,
+      Description = $"Стойка {stand}, группа модуля {leader}: для {expected * 2}Ш требуется {expected} модулей, в конфигурации доступно {actual}."
+    };
 
     /// <summary>
     /// Ошибка: в команде ВШ указан неверный номер стойки коммутации в конфигурации.
