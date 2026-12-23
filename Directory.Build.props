@@ -1,6 +1,6 @@
 <Project>
 	<PropertyGroup>
-		<SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+		<SatelliteResourceLanguages>en;en-US;ru;ru-RU</SatelliteResourceLanguages>
 		<OutputPath>$(MSBuildThisFileDirectory)Bin\$(MSBuildProjectName)\</OutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 	</PropertyGroup>

@@ -52,9 +52,20 @@ public sealed class UpdateInstallationService
     OpenedUpdatePackage package,
     string targetExecutablePath,
     IProgress<string>? progress = null,
-    CancellationToken cancellationToken = default)
+    CancellationToken cancellationToken = default,
+    InstallationMode? expectedMode = null)
   {
-    ApplicationVersionInfo currentVersion = ApplicationVersionReader.Read(targetExecutablePath);
+    InstallationTarget target = InstallationTarget.Resolve(targetExecutablePath);
+    if (expectedMode is not null && target.Mode != expectedMode)
+      throw new InvalidOperationException("Состояние каталога изменилось. Проверьте выбранный путь и повторите операцию.");
+
+    if (target.CurrentVersion is null)
+      return await InstallFreshAsync(package, target, progress, cancellationToken).ConfigureAwait(false);
+
+    ApplicationVersionInfo currentVersion = target.CurrentVersion;
+    string blockingReason = ApplicationVersionComparer.GetBlockingReason(currentVersion, package.Manifest);
+    if (!string.IsNullOrEmpty(blockingReason))
+      throw new InvalidOperationException(blockingReason);
     string targetRoot = Path.GetDirectoryName(currentVersion.ExecutablePath)!;
     if (IsApplicationRunning(currentVersion.ExecutablePath))
     {
@@ -158,6 +169,111 @@ public sealed class UpdateInstallationService
     {
       TryDeleteDirectory(stagingDirectory);
     }
+  }
+
+  /// <summary>
+  /// Устанавливает новую копию в пустой каталог. Не использует предыдущий манифест,
+  /// не создаёт резервную копию и никогда не перезаписывает существующие файлы.
+  /// </summary>
+  private static async Task<UpdateInstallationResult> InstallFreshAsync(
+    OpenedUpdatePackage package,
+    InstallationTarget target,
+    IProgress<string>? progress,
+    CancellationToken cancellationToken)
+  {
+    cancellationToken.ThrowIfCancellationRequested();
+    if (!package.Manifest.Files.Any(file => string.Equals(PathSafety.NormalizeRelativePath(file.Path),
+      ApplicationVersionReader.ExecutableName, StringComparison.OrdinalIgnoreCase)))
+      throw new InvalidDataException("Пакет не содержит AskMkiM.exe и не подходит для чистой установки.");
+
+    if (package.Manifest.Files.Any(file => string.Equals(PathSafety.NormalizeRelativePath(file.Path),
+      PackageConstants.InstalledManifestName, StringComparison.OrdinalIgnoreCase)))
+      throw new InvalidDataException("Пакет содержит зарезервированный манифест установленной версии.");
+
+    string root = target.DirectoryPath;
+    Directory.CreateDirectory(root);
+    // Повторная проверка непосредственно перед созданием временного каталога.
+    if (InstallationTarget.Resolve(target.ExecutablePath).Mode != InstallationMode.FreshInstall)
+      throw new InvalidOperationException("Каталог уже содержит установку AskMkiM.");
+
+    string staging = Path.Combine(root, $".update-staging-{Guid.NewGuid():N}");
+    var applied = new List<BackupRecord>();
+    var createdDirectories = new List<string>();
+    int installedFiles = 0;
+    try
+    {
+      progress?.Report("Проверка файлов для чистой установки...");
+      Directory.CreateDirectory(staging);
+      IReadOnlyList<UpdateFileEntry> files = await VerifyAndStageAsync(
+        package, root, staging, progress, cancellationToken).ConfigureAwait(false);
+
+      cancellationToken.ThrowIfCancellationRequested();
+      InstallationTarget.EnsureNoReparseDirectories(root);
+      // Каталог может измениться, пока пакет проверяется. Не смешиваем его
+      // содержимое с установкой. Сам временный каталог принадлежит нам.
+      if (Directory.EnumerateFileSystemEntries(root).Any(path =>
+        !path.Equals(staging, StringComparison.OrdinalIgnoreCase)) || files.Count != package.Manifest.Files.Count)
+        throw new IOException("Во время подготовки в каталоге появились файлы. Выберите пустую папку.");
+
+      progress?.Report("Установка программных файлов...");
+      foreach (UpdateFileEntry file in files)
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        string sourcePath = PathSafety.CombineInsideRoot(staging, file.Path);
+        string targetPath = PathSafety.CombineInsideRoot(root, file.Path);
+        CreateFreshDirectories(root, Path.GetDirectoryName(targetPath)!, createdDirectories);
+        // Не перезаписываем файл даже при появлении после проверки каталога.
+        File.Move(sourcePath, targetPath, overwrite: false);
+        applied.Add(new BackupRecord(targetPath, null, false));
+        installedFiles++;
+      }
+
+      cancellationToken.ThrowIfCancellationRequested();
+      string installedManifest = Path.Combine(root, PackageConstants.InstalledManifestName);
+      WriteJsonAtomically(installedManifest, package.Manifest, overwrite: false);
+      applied.Add(new BackupRecord(installedManifest, null, false));
+      progress?.Report("AskMkiM установлен. База данных и настройки будут созданы при первом запуске.");
+      return new UpdateInstallationResult(null, package.Manifest, null, installedFiles, 0);
+    }
+    catch (Exception installationException)
+    {
+      progress?.Report("Ошибка установки. Удаление только новых программных файлов...");
+      IReadOnlyList<Exception> rollbackErrors = Rollback(applied);
+      foreach (string directory in createdDirectories.AsEnumerable().Reverse())
+      {
+        try
+        {
+          // Никогда не удаляем каталог рекурсивно: в нём могли появиться чужие файлы.
+          if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+            Directory.Delete(directory, recursive: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+      }
+      if (rollbackErrors.Count > 0)
+        throw new AggregateException("Не удалось полностью удалить файлы неудачной установки.",
+          new[] { installationException }.Concat(rollbackErrors));
+      throw;
+    }
+    finally
+    {
+      TryDeleteDirectory(staging);
+    }
+  }
+
+  private static void CreateFreshDirectories(string root, string destination, List<string> created)
+  {
+    InstallationTarget.EnsureNoReparseDirectories(destination);
+    if (destination.Equals(root, StringComparison.OrdinalIgnoreCase)) return;
+    if (Directory.Exists(destination))
+    {
+      if (!created.Contains(destination, StringComparer.OrdinalIgnoreCase))
+        throw new IOException($"Во время установки появился посторонний каталог: {destination}");
+      return;
+    }
+
+    CreateFreshDirectories(root, Path.GetDirectoryName(destination)!, created);
+    Directory.CreateDirectory(destination);
+    created.Add(destination);
   }
 
   private static async Task<IReadOnlyList<UpdateFileEntry>> VerifyAndStageAsync(
@@ -417,11 +533,18 @@ public sealed class UpdateInstallationService
       JsonSerializer.Serialize(metadata, JsonOptions));
   }
 
-  private static void WriteJsonAtomically<T>(string path, T value)
+  private static void WriteJsonAtomically<T>(string path, T value, bool overwrite = true)
   {
     string temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
-    File.WriteAllText(temporaryPath, JsonSerializer.Serialize(value, JsonOptions));
-    File.Move(temporaryPath, path, true);
+    try
+    {
+      File.WriteAllText(temporaryPath, JsonSerializer.Serialize(value, JsonOptions));
+      File.Move(temporaryPath, path, overwrite);
+    }
+    finally
+    {
+      if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+    }
   }
 
   private static string CreateBackupDirectory(string targetRoot, string oldVersion, string newVersion)

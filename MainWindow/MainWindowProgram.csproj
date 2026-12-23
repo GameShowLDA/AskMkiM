@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
@@ -11,14 +11,21 @@
 		<SignAssembly>False</SignAssembly>
 		<ApplicationIcon>Resources\АСКМ.ico</ApplicationIcon>
 		<PackageOutputPath>$(OutputPath)</PackageOutputPath>
-		<OutputPath>D:\AskMkiM\Bin\</OutputPath>
+		<AskMkiMRuntimeDirectory Condition="'$(AskMkiMRuntimeDirectory)' == ''">D:\AskMkiM\Bin\</AskMkiMRuntimeDirectory>
+		<AskMkiMBuildDirectory>$(MSBuildProjectDirectory)\..\Bin\MainWindowProgram\$(Configuration)\</AskMkiMBuildDirectory>
+		<OutputPath>$(AskMkiMBuildDirectory)</OutputPath>
+		<AskMkiMAutoPublish Condition="'$(AskMkiMAutoPublish)' == '' and '$(OutputPath)' == '$(AskMkiMBuildDirectory)' and '$(_IsPublishing)' != 'true'">true</AskMkiMAutoPublish>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 
 		<SelfContained>true</SelfContained>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<PublishSingleFile>true</PublishSingleFile>
+		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 		<PublishTrimmed>false</PublishTrimmed>
+		<CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+		<PublishReferencesSymbols>false</PublishReferencesSymbols>
+		<PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildProjectDirectory)\..\artifacts\AskMkiM.Publish\</PublishDir>
 
 		<Version>1.2.1</Version>
 		<AssemblyVersion>1.2.1.0</AssemblyVersion>
@@ -79,24 +86,27 @@
 		</Content>
 	</ItemGroup>
 
-	<Target Name="FixPublishOutput" AfterTargets="Publish">
-		<ItemGroup>
-			<PublishFiles Include="$(PublishDir)**\*" />
-		</ItemGroup>
 
-		<Move SourceFiles="@(PublishFiles)" DestinationFolder="C:\AskMkiM\Bin\" SkipUnchangedFiles="true" OverwriteReadOnlyFiles="true" />
-
-		<RemoveDir Directories="$(PublishDir)" />
+	<Target Name="PublishAfterBuild" AfterTargets="Build" Condition="'$(AskMkiMAutoPublish)' == 'true' and '$(DesignTimeBuild)' != 'true' and '$(NoBuild)' != 'true' and '$(_IsPublishing)' != 'true'">
+		<MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish" Properties="AskMkiMAutoPublish=false;NoBuild=true;PublishDir=$(AskMkiMRuntimeDirectory);CopyOutputSymbolsToPublishDirectory=true;PublishReferencesSymbols=true" />
+		<GetFileHash Files="$(AskMkiMRuntimeDirectory)AskMkiM.exe" Algorithm="SHA256">
+			<Output TaskParameter="Hash" PropertyName="PublishedExecutableHash" />
+		</GetFileHash>
+		<WriteLinesToFile File="$(AskMkiMRuntimeDirectory)build-manifest.json" Lines="{&quot;Version&quot;:&quot;$(Version)&quot;,&quot;BuildIdentifier&quot;:&quot;$(InformationalVersion)&quot;,&quot;ExecutableSha256&quot;:&quot;$(PublishedExecutableHash)&quot;}" Overwrite="true" Encoding="UTF-8" />
 	</Target>
 
 	<Target Name="CopyTestsNextToBin" AfterTargets="Build">
+		<PropertyGroup>
+			<TestsOutputPath Condition="'$(AskMkiMAutoPublish)' == 'true'">$(AskMkiMRuntimeDirectory)</TestsOutputPath>
+			<TestsOutputPath Condition="'$(TestsOutputPath)' == ''">$(OutputPath)</TestsOutputPath>
+		</PropertyGroup>
 		<ItemGroup>
 			<TestFiles Include="Тесты ПК\**\*" />
 		</ItemGroup>
 
 		<Copy
 		  SourceFiles="@(TestFiles)"
-		  DestinationFiles="@(TestFiles->'$(OutputPath)..\Тесты ПК\%(RecursiveDir)%(Filename)%(Extension)')"
+		  DestinationFiles="@(TestFiles->'$(TestsOutputPath)..\Тесты ПК\%(RecursiveDir)%(Filename)%(Extension)')"
 		  SkipUnchangedFiles="true" />
 	</Target>
 
