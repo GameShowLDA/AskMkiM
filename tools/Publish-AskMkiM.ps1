@@ -1,10 +1,12 @@
-param(
-  [string]$OutputDirectory
+﻿param(
+  [string]$OutputDirectory,
+  [ValidateSet('Debug', 'Release')]
+  [string]$Configuration = 'Release'
 )
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
-  $OutputDirectory = Join-Path $repositoryRoot "artifacts\AskMkiM.Publish.$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+  $OutputDirectory = Join-Path $repositoryRoot "artifacts\AskMkiM.Publish.$Configuration.$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 }
 $publish = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $publish) {
@@ -14,11 +16,13 @@ if (Test-Path -LiteralPath $publish) {
 }
 $build = Join-Path $repositoryRoot "Bin\PublishBuild-$([Guid]::NewGuid().ToString('N'))"
 $project = Join-Path $repositoryRoot 'MainWindow\MainWindowProgram.csproj'
-dotnet publish $project -c Release -r win-x64 --self-contained true -o $publish "-p:OutputPath=$build\"
+dotnet publish $project -c $Configuration -r win-x64 --self-contained true -o $publish "-p:OutputPath=$build\"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $exe = Join-Path $publish 'AskMkiM.exe'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Опубликованный AskMkiM.exe не найден.' }
+$dlls = @(Get-ChildItem -LiteralPath $publish -File -Recurse -Filter '*.dll')
+if ($dlls.Count -gt 0) { throw "Single-file publication contains $($dlls.Count) loose DLL files: $publish" }
 $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
 $buildId = $versionInfo.ProductVersion
 if ([string]::IsNullOrWhiteSpace($buildId)) { throw 'Не удалось определить версию опубликованного EXE.' }

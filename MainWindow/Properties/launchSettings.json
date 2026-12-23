@@ -1,6 +1,11 @@
 {
   "profiles": {
     "MainWindowProgram": {
+      "commandName": "Executable",
+      "executablePath": "D:\\AskMkiM\\Bin\\AskMkiM.exe",
+      "workingDirectory": "D:\\AskMkiM\\Bin"
+    },
+    "MainWindowProgram (Project)": {
       "commandName": "Project"
     }
   }
