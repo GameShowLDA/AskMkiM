@@ -9,4 +9,7 @@ public sealed record AddressMapping(
   TextSpan SourceSpan)
 {
   public MachineAddress SourceMachineAddress { get; init; } = MachineAddress;
+
+  /// <summary>Фрагмент исходного выражения машинных адресов, в том числе диапазона.</summary>
+  internal TextSpan SourceMachineSpan { get; init; } = SourceSpan;
 }

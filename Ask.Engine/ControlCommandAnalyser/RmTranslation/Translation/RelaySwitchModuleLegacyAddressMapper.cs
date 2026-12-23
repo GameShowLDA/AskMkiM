@@ -15,6 +15,31 @@ public sealed class RelaySwitchModuleLegacyAddressMapper : ILegacyAddressMapper
       .ToArray();
   }
 
+  /// <summary>Возвращает диапазон старых адресов, приходящийся на указанный реальный модуль.</summary>
+  /// <remarks>Использует тот же порядок и размер старого блока, что и преобразование РМ.</remarks>
+  internal string? DescribeLegacyModuleAddress(int chassis, int moduleNumber)
+  {
+    long offset = 0;
+    foreach (var module in modules)
+    {
+      if (module.NumberChassis == chassis && module.Number == moduleNumber)
+      {
+        if (module.PointCount <= 0)
+          return null;
+        long firstBlock = offset / LegacyModulePointCount + 1;
+        int firstPoint = (int)(offset % LegacyModulePointCount) + 1;
+        long lastOffset = offset + module.PointCount - 1;
+        long lastBlock = lastOffset / LegacyModulePointCount + 1;
+        int lastPoint = (int)(lastOffset % LegacyModulePointCount) + 1;
+        if (firstPoint == 1 && lastPoint == LegacyModulePointCount)
+          return firstBlock == lastBlock ? $"{chassis}.{firstBlock}" : $"{chassis}.{firstBlock}–{chassis}.{lastBlock}";
+        return $"{chassis}.{firstBlock}.{firstPoint}–{chassis}.{lastBlock}.{lastPoint}";
+      }
+      offset += module.PointCount;
+    }
+    return null;
+  }
+
   public LegacyAddressMapResult Map(MachineAddress address, TextSpan span)
   {
     var rackModules = modules

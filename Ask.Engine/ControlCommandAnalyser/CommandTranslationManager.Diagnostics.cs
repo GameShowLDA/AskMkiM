@@ -24,9 +24,10 @@ public partial class CommandTranslationManager
       .Append(new Parser.Rm.RmCommandParser(() => [])));
 
   internal static CommandTranslationManager CreateVshRegressionAnalyzer(
-    Parser.Common.HelperParserParametr.BusInventory? inventory = null) =>
+    Parser.Common.HelperParserParametr.BusInventory? inventory = null, bool? legacy = null) =>
     new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser))
-      .Append(new Parser.Rm.RmCommandParser(() => []))
+      .Append(new Parser.Rm.RmCommandParser(() => legacy is null ? [] : (inventory?.Modules ?? [])
+        .Select(module => new RmTranslation.Translation.LegacyRelaySwitchModuleInfo(module.Number, module.PointCount, module.NumberChassis)).ToArray(), legacy))
       .Append(new Parser.Vsh.VshCommandParser { Inventory = inventory ?? new([1, 2], [2, 3]) }));
 
   internal static CommandTranslationManager CreateViRegressionAnalyzer() =>
@@ -95,7 +96,7 @@ public partial class CommandTranslationManager
 
   internal IReadOnlyList<SourceDiagnostic> AnalyzeSourceCore(
     string text, Action<IReadOnlyList<BaseCommandModel>>? captureModels, CancellationToken cancellationToken,
-    bool includeGeneratedModels = false)
+    bool includeGeneratedModels = false, bool resolveGeneratedEquipment = false)
   {
     cancellationToken.ThrowIfCancellationRequested();
     if (string.IsNullOrWhiteSpace(text)) return Array.Empty<SourceDiagnostic>();
@@ -108,7 +109,7 @@ public partial class CommandTranslationManager
     if (!HasCriticalStructuralErrors(models))
     {
       // Keep the default 2Ш diagnostic in the editor without resolving generated equipment.
-      var unresolvedGeneratedVsh = CheckVshModel(models, resolveEquipment: false);
+      var unresolvedGeneratedVsh = CheckVshModel(models, resolveEquipment: resolveGeneratedEquipment);
       CkCommandValidator.ValidateVshCompatibility(models, unresolvedGeneratedVsh);
     }
     CommandPostAnalyzer.Analyze(models);

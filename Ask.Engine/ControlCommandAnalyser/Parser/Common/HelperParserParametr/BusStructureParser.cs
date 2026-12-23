@@ -5,6 +5,7 @@ using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.DataBase.Provider.Context;
 using Microsoft.EntityFrameworkCore;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.RmTranslation.Translation;
 using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
@@ -48,9 +49,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
     /// </remarks>
     /// <remarks>Без номера используются первое шасси и настроенные стойки.
     /// Явный номер допустим, если он есть среди шасси или стоек.</remarks>
-    public static VshCommandModel ParseVshCommand(string input, VshCommandModel model, BusInventory? inventory = null)
+    public static VshCommandModel ParseVshCommand(string input, VshCommandModel model, BusInventory? inventory = null,
+      IReadOnlyList<string>? realAddresses = null)
     {
       model.BusStructure = [];
+      model.ModuleAssignments.Clear();
+      model.ModuleIssues.Clear();
+      model.WorkplaceStarts = null;
       const string supported = "2Ш, 4Ш, 6Ш, 8Ш";
       VshCommandModel Invalid(string fragment, string? description = null)
       {
@@ -117,6 +122,15 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
         return Invalid(operands[^1].Text, "В команде ВШ не хватает закрывающей звёздочки (*).");
 
       inventory ??= BusInventory.ReadFromConfiguration();
+      HashSet<(int Chassis, int Number)>? referencedModules = null;
+      if (realAddresses is not null)
+      {
+        var points = PointModel.ConvertToPointModels(realAddresses.ToList());
+        referencedModules = points.Select(p => (p.DeviceNumber, p.ModuleNumber)).ToHashSet();
+        model.WorkplaceStarts = VshBusAssignment.WorkplaceStarts(inventory.Modules ?? [], referencedModules);
+      }
+      var legacyMapper = new RelaySwitchModuleLegacyAddressMapper((inventory.Modules ?? [])
+        .Select(m => new LegacyRelaySwitchModuleInfo(m.Number, m.PointCount, m.NumberChassis)));
       // Формат без номера адресует основное шасси и настроенные стойки.
       var defaults = inventory.Chassis.Take(1).Concat(inventory.Racks).Distinct().ToArray();
       var explicitStands = inventory.Chassis.Concat(inventory.Racks).ToHashSet();
@@ -158,33 +172,30 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
 
       void ValidateModuleBusPairs(BusStructureEnum.Type type, int standNumber, string source)
       {
-        var required = type switch
+        var maximum = VshBusAssignment.MaximumPair(type);
+        var assignments = VshBusAssignment.ForStand(inventory.Modules ?? [], standNumber, maximum, model.WorkplaceStarts);
+        // Сначала сохраняем границы групп по полной конфигурации. Затем исключаем
+        // группы без ссылок РМ: их наличие не влияет на результат и диагностику.
+        if (referencedModules is not null)
+          assignments = assignments.Chunk((int)maximum)
+            .Where(group => group.Any(entry => referencedModules.Contains((entry.Module.NumberChassis, entry.Module.Number))))
+            .SelectMany(group => group);
+
+        foreach (var (module, pair) in assignments)
         {
-          BusStructureEnum.Type.Bus2 => SwitchingBusNew.AB1,
-          BusStructureEnum.Type.Bus4 => SwitchingBusNew.AB2,
-          BusStructureEnum.Type.Bus6 => SwitchingBusNew.AB3,
-          BusStructureEnum.Type.Bus8 => SwitchingBusNew.AB4,
-          _ => throw new ArgumentOutOfRangeException(nameof(type))
-        };
-        var requiredPairs = SupportedBusPairsExtensions.ThroughBus(required);
-        foreach (var module in (inventory.Modules ?? [])
-          .Where(m => (m.NumberRack > 0 ? m.NumberRack : m.NumberChassis) == standNumber)
-          .OrderBy(m => m.NumberChassis).ThenBy(m => m.Number))
-        {
-          var supportedPairs = SupportedBusPairsExtensions.ThroughBus(module.BusType);
-          var missingPairs = requiredPairs & ~supportedPairs;
-          if (missingPairs == SupportedBusPairs.None)
+          var assignment = new VshModuleAssignment(standNumber, module.NumberChassis, module.Number, pair,
+            legacyMapper.DescribeLegacyModuleAddress(module.NumberChassis, module.Number));
+          model.ModuleAssignments.Add(assignment);
+          if (SupportedBusPairsExtensions.ThroughBus(module.BusType).Supports(pair))
             continue;
 
-          string missing = string.Join(", ", Enum.GetValues<SwitchingBusNew>()
-            .Where(bus => missingPairs.Supports(bus))
-            .Select(bus => $"А{(int)bus}/В{(int)bus}"));
           string address = $"{standNumber}.{module.Number}";
-          model.Errors.Add(VshErrors.UnsupportedModuleBusPairs(model.StartLineNumber,
-            model.Mnemonic, $"{(int)required * 2}Ш", address, missing, source));
+          var error = VshErrors.UnsupportedModuleBusPairs(model.StartLineNumber,
+            model.Mnemonic, $"{(int)maximum * 2}Ш", address, $"А{(int)pair}/В{(int)pair}", source);
+          model.Errors.Add(error);
+          model.AddModuleIssue(assignment, error, $"Не поддерживает пару А{(int)pair}В{(int)pair}.");
         }
       }
-
       return model;
     }
   }

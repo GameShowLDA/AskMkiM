@@ -130,7 +130,8 @@ public sealed class ControlAddressTranslationEngine
           synonyms?[i],
           mapping.Span)
         {
-          SourceMachineAddress = machineAddresses[i]
+          SourceMachineAddress = machineAddresses[i],
+          SourceMachineSpan = mapping.Machine.Span
         });
       }
     }

@@ -59,7 +59,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Vsh
     /// <returns>
     /// Заполненная модель <see cref="VshCommandModel"/> с результатами разбора и возможными ошибками.
     /// </returns>
-    public BaseCommandModel Parse(string commandNumber, string mnemonic, int numberLine, List<string> lines)
+    public BaseCommandModel Parse(string commandNumber, string mnemonic, int numberLine, List<string> lines) =>
+      Parse(commandNumber, mnemonic, numberLine, lines, null);
+
+    internal BaseCommandModel Parse(string commandNumber, string mnemonic, int numberLine, List<string> lines,
+      IReadOnlyList<string>? realAddresses)
     {
       var model = new VshCommandModel
       {
@@ -84,7 +88,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Vsh
       }
       else
       {
-        BusStructureParser.ParseVshCommand(body, model, Inventory);
+        BusStructureParser.ParseVshCommand(body, model, Inventory, realAddresses);
       }
 
       model.SourceLines = model.SourceLines

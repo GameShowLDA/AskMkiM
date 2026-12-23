@@ -25,8 +25,10 @@ public sealed class VshCommandExecutorTests
     public Mock<IPointManager> Points { get; } = new();
     public HashSet<SwitchingBus> Connected { get; } = [];
     public List<(bool Connect, SwitchingBus Bus)> Writes { get; } = [];
-    public FakeModule(int chassis, int number, SwitchingBusNew supported)
+    private readonly int rack;
+    public FakeModule(int chassis, int number, SwitchingBusNew supported, int rack = 0)
     {
+      this.rack = rack;
       Device.SetupGet(x => x.NumberChassis).Returns(chassis);
       Device.SetupGet(x => x.Number).Returns(number);
       Device.SetupProperty(x => x.BusType, supported);
@@ -45,7 +47,7 @@ public sealed class VshCommandExecutorTests
     }
     public RelaySwitchModuleDto Dto() => new()
     {
-      Number = Device.Object.Number, NumberChassis = Device.Object.NumberChassis, BusType = Device.Object.BusType
+      Number = Device.Object.Number, NumberChassis = Device.Object.NumberChassis, NumberRack = rack, BusType = Device.Object.BusType
     };
   }
 
@@ -66,28 +68,84 @@ public sealed class VshCommandExecutorTests
   }
 
   [Theory]
-  [InlineData(BusStructureEnum.Type.Bus2, 2)]
-  [InlineData(BusStructureEnum.Type.Bus4, 4)]
-  [InlineData(BusStructureEnum.Type.Bus6, 6)]
-  [InlineData(BusStructureEnum.Type.Bus8, 8)]
-  public async Task SelectedMode_ConnectsOnlyItsLinesAndDoesNotRepeatWrites(BusStructureEnum.Type mode, int count)
+  [InlineData(BusStructureEnum.Type.Bus2, "1111111111")]
+  [InlineData(BusStructureEnum.Type.Bus4, "1212121212")]
+  [InlineData(BusStructureEnum.Type.Bus6, "1231231231")]
+  [InlineData(BusStructureEnum.Type.Bus8, "1234123412")]
+  public async Task SelectedMode_AssignsTenModulesBySortedNumberAndDoesNotRepeatWrites(
+    BusStructureEnum.Type mode, string expected)
   {
-    var module = new FakeModule(1, 6, SwitchingBusNew.AB4);
-    var state = new RelayBusSelection();
+    int[] numbers = [6, 9, 12, 15, 18, 20, 22, 25, 27, 31];
+    var sorted = numbers.Select(n => new FakeModule(1, n, SwitchingBusNew.AB4)).ToArray();
+    var modules = sorted.Reverse().Select(m => m.Device.Object).ToArray();
+    var inventory = sorted.Reverse().Select(m => m.Dto()).ToArray();
     var console = ConsoleMock().Object;
-    var command = Command(mode);
-    await state.ApplyAsync(command, [module.Device.Object], console);
-    Assert.Equal(count, module.Writes.Count);
-    Assert.All(module.Writes, w => Assert.True(w.Connect));
-    Assert.Equal(count, module.Connected.Count);
-    Assert.Contains(SwitchingBus.A1, module.Connected);
-    Assert.Contains(SwitchingBus.B1, module.Connected);
-    if (count < 8)
-      Assert.DoesNotContain(SwitchingBus.A4, module.Connected);
+    var state = new RelayBusSelection();
+    await state.ApplyAsync(Command(mode), modules, console, inventory);
+    for (int i = 0; i < sorted.Length; i++)
+    {
+      var pair = (SwitchingBusNew)(expected[i] - '0');
+      Ask.Core.Services.Extensions.BusConverter.TrySplitAbBus(pair, out var a, out var b);
+      Assert.True(sorted[i].Connected.SetEquals([a, b]));
+      Assert.Equal(2, sorted[i].Writes.Count);
+      Assert.All(sorted[i].Writes, w => Assert.True(w.Connect));
+    }
 
-    await state.EnsureAsync([module.Device.Object], console);
-    await state.ApplyAsync(command, [module.Device.Object], console);
-    Assert.Equal(count, module.Writes.Count);
+    await state.EnsureAsync(modules, console);
+    await state.ApplyAsync(Command(mode), modules, console, inventory);
+    Assert.All(sorted, m => Assert.Equal(2, m.Writes.Count));
+  }
+
+  [Fact]
+  public async Task StartsAtFirstReferencedModuleIndependentlyInEachRack()
+  {
+    var onlyUsedInFirst = new FakeModule(1, 15, SwitchingBusNew.AB1);
+    var rackSecond = new FakeModule(2, 9, SwitchingBusNew.AB2, rack: 3);
+    var rackFirst = new FakeModule(2, 6, SwitchingBusNew.AB1, rack: 3);
+    var config = new[] { onlyUsedInFirst.Dto(), rackSecond.Dto(), rackFirst.Dto(),
+      new FakeModule(1, 6, (SwitchingBusNew)0).Dto(),
+      new FakeModule(1, 9, SwitchingBusNew.AB2).Dto(),
+      new FakeModule(1, 12, SwitchingBusNew.AB3).Dto() };
+    var state = new RelayBusSelection();
+    var command = Command(BusStructureEnum.Type.Bus4);
+    command.BusStructure[BusStructureEnum.Type.Bus4].Add(3);
+    await state.ApplyAsync(command, [rackSecond.Device.Object, onlyUsedInFirst.Device.Object, rackFirst.Device.Object],
+      ConsoleMock().Object, config);
+    Assert.True(onlyUsedInFirst.Connected.SetEquals([SwitchingBus.A1, SwitchingBus.B1]));
+    Assert.True(rackFirst.Connected.SetEquals([SwitchingBus.A1, SwitchingBus.B1]));
+    Assert.True(rackSecond.Connected.SetEquals([SwitchingBus.A2, SwitchingBus.B2]));
+  }
+
+  [Fact]
+  public async Task SkipsEarlierModulesButKeepsUnusedModulesInsideWorkplace()
+  {
+    var before4 = new FakeModule(1, 4, (SwitchingBusNew)0);
+    var before5 = new FakeModule(1, 5, (SwitchingBusNew)0);
+    var first = new FakeModule(1, 6, SwitchingBusNew.AB1);
+    var middle = new FakeModule(1, 9, SwitchingBusNew.AB2);
+    var unused = new FakeModule(1, 12, SwitchingBusNew.AB3);
+    var last = new FakeModule(1, 15, SwitchingBusNew.AB4);
+    var config = new[] { before4, last, before5, unused, middle, first }.Select(m => m.Dto()).ToArray();
+    var state = new RelayBusSelection();
+    var command = Command(BusStructureEnum.Type.Bus8);
+    command.WorkplaceStarts = new Dictionary<int, int> { [1] = 6 };
+    await state.ApplyAsync(command, [last.Device.Object, first.Device.Object, middle.Device.Object],
+      ConsoleMock().Object, config);
+    Assert.Empty(before4.Writes);
+    Assert.Empty(before5.Writes);
+    Assert.Empty(unused.Writes);
+    Assert.True(first.Connected.SetEquals([SwitchingBus.A1, SwitchingBus.B1]));
+    Assert.True(middle.Connected.SetEquals([SwitchingBus.A2, SwitchingBus.B2]));
+    Assert.True(last.Connected.SetEquals([SwitchingBus.A4, SwitchingBus.B4]));
+    Assert.Empty(state.SelectedLines(before4.Device.Object));
+
+    var stale = Command(BusStructureEnum.Type.Bus8);
+    stale.WorkplaceStarts = new Dictionary<int, int> { [1] = 9 };
+    var untouched = new RelayBusSelection();
+    first.Writes.Clear();
+    await Assert.ThrowsAsync<InvalidOperationException>(() => untouched.ApplyAsync(
+      stale, [first.Device.Object, middle.Device.Object, last.Device.Object], ConsoleMock().Object, config));
+    Assert.Empty(first.Writes);
   }
 
   [Fact]
@@ -96,20 +154,20 @@ public sealed class VshCommandExecutorTests
     var first = new FakeModule(1, 6, SwitchingBusNew.AB4);
     var later = new FakeModule(1, 9, SwitchingBusNew.AB4);
     var stale = later.Dto();
-    stale.BusType = SwitchingBusNew.AB2;
+    stale.BusType = SwitchingBusNew.AB1;
     var state = new RelayBusSelection();
     var error = await Assert.ThrowsAsync<InputValidationException>(() => state.ApplyAsync(
       Command(BusStructureEnum.Type.Bus8), [first.Device.Object, later.Device.Object], ConsoleMock().Object,
       [first.Dto(), stale]));
     Assert.Equal(ErrorCode.Vsh_UnsupportedModuleBusPairs, error.Code);
     Assert.Contains("1.9", error.Description);
-    Assert.Contains("А3/В3", error.Description);
-    Assert.Contains("А4/В4", error.Description);
+    Assert.Contains("А2/В2", error.Description);
+    Assert.DoesNotContain("А3/В3", error.Description);
     Assert.Empty(first.Writes);
     Assert.Empty(later.Writes);
     Assert.False(state.IsSelected);
 
-    later.Device.Object.BusType = SwitchingBusNew.AB2;
+    later.Device.Object.BusType = SwitchingBusNew.AB1;
     await Assert.ThrowsAsync<InputValidationException>(() => state.ApplyAsync(
       Command(BusStructureEnum.Type.Bus8), [first.Device.Object, later.Device.Object], ConsoleMock().Object));
     Assert.Empty(first.Writes);
@@ -126,8 +184,8 @@ public sealed class VshCommandExecutorTests
     command.BusStructure[BusStructureEnum.Type.Bus8] = [2];
     var modules = new[]{first.Device.Object, second.Device.Object};
     await state.ApplyAsync(command, modules, ConsoleMock().Object);
-    Assert.Equal(4, first.Connected.Count);
-    Assert.Equal(8, second.Connected.Count);
+    Assert.Equal(2, first.Connected.Count);
+    Assert.Equal(2, second.Connected.Count);
     await state.ApplyAsync(Command(BusStructureEnum.Type.Bus2), modules, ConsoleMock().Object);
     Assert.Equal(new[]{SwitchingBus.A1, SwitchingBus.B1}, first.Connected.Order().ToArray());
     Assert.Empty(second.Connected);
@@ -135,17 +193,45 @@ public sealed class VshCommandExecutorTests
   }
 
   [Fact]
-  public async Task RestoresOnlySelectedLinesAfterResetAndRejectsUnexpectedState()
+  public async Task ModeChangeRejectsConnectedPointsAndChangesOnlyAffectedModule()
   {
-    var module = new FakeModule(1, 6, SwitchingBusNew.AB4);
+    var modules = new[] { 6, 9, 12, 15 }.Select(n => new FakeModule(1, n, SwitchingBusNew.AB4)).ToArray();
+    var runtime = modules.Select(m => m.Device.Object).ToArray();
     var state = new RelayBusSelection();
     var console = ConsoleMock().Object;
-    await state.ApplyAsync(Command(BusStructureEnum.Type.Bus4), [module.Device.Object], console);
+    await state.ApplyAsync(Command(BusStructureEnum.Type.Bus8), runtime, console);
+    foreach (var m in modules) m.Writes.Clear();
+    var last = modules[3];
+    last.Points.Setup(x => x.GetConnectedPoints()).Returns(new[] { new PointConnectionInfo(1, BusPoint.A) });
+    await Assert.ThrowsAsync<InvalidOperationException>(() => state.ApplyAsync(
+      Command(BusStructureEnum.Type.Bus6), runtime, console));
+    Assert.All(modules, m => Assert.Empty(m.Writes));
+    Assert.True(last.Connected.SetEquals([SwitchingBus.A4, SwitchingBus.B4]));
+    Assert.True(state.IsSelected);
+
+    last.Points.Setup(x => x.GetConnectedPoints()).Returns(Array.Empty<PointConnectionInfo>());
+    await state.ApplyAsync(Command(BusStructureEnum.Type.Bus6), runtime, console);
+    Assert.All(modules.Take(3), m => Assert.Empty(m.Writes));
+    Assert.Equal(4, last.Writes.Count);
+    Assert.All(last.Writes.Take(2), write => Assert.False(write.Connect));
+    Assert.All(last.Writes.Skip(2), write => Assert.True(write.Connect));
+    Assert.True(last.Connected.SetEquals([SwitchingBus.A1, SwitchingBus.B1]));
+  }
+
+  [Fact]
+  public async Task RestoresOnlySelectedLinesAfterResetAndRejectsUnexpectedState()
+  {
+    var module = new FakeModule(1, 9, SwitchingBusNew.AB4);
+    var first = new FakeModule(1, 6, SwitchingBusNew.AB1);
+    var configuration = new[] { first.Dto(), module.Dto() };
+    var state = new RelayBusSelection();
+    var console = ConsoleMock().Object;
+    await state.ApplyAsync(Command(BusStructureEnum.Type.Bus4), [first.Device.Object, module.Device.Object], console, configuration);
     module.Writes.Clear();
     module.Connected.Clear(); // fake general reset event
     await state.EnsureAsync([module.Device.Object], console);
-    Assert.Equal(4, module.Writes.Count);
-    Assert.DoesNotContain(module.Writes, w => w.Bus is SwitchingBus.A3 or SwitchingBus.A4 or SwitchingBus.B3 or SwitchingBus.B4);
+    Assert.Equal(2, module.Writes.Count);
+    Assert.True(module.Connected.SetEquals([SwitchingBus.A2, SwitchingBus.B2]));
     module.Connected.Add(SwitchingBus.A4);
     module.Writes.Clear();
     await Assert.ThrowsAsync<InvalidOperationException>(() => state.EnsureAsync([module.Device.Object], console));
@@ -166,20 +252,20 @@ public sealed class VshCommandExecutorTests
       var editor = new Mock<ITextEditorAdapter>().Object;
       var vsh = Command(BusStructureEnum.Type.Bus4);
       var pt = new PtCommandModel { CommandNumber = "50", SourceLines = ["50 ПТ"], Time = .01,
-        BusPointsDictionary = new() { [SwitchingBus.A2] = [new PointModel { DeviceNumber=1, ModuleNumber=6, PointNumber=1 }] } };
+        BusPointsDictionary = new() { [SwitchingBus.A1] = [new PointModel { DeviceNumber=1, ModuleNumber=6, PointNumber=1 }] } };
       var ot = new OtCommandModel { CommandNumber = "60", SourceLines = ["60 ОТ"], Time = .01,
-        BusPointsDictionary = new() { [SwitchingBus.A2] = [new PointModel { DeviceNumber=1, ModuleNumber=6, PointNumber=1 }] } };
+        BusPointsDictionary = new() { [SwitchingBus.A1] = [new PointModel { DeviceNumber=1, ModuleNumber=6, PointNumber=1 }] } };
       var manager = new CommandExecutionManager(mock.Object, editor, [vsh, pt, ot], null);
       var protocol = new ProtocolModel();
-      await new VshCommandExecutor(() => [module.Dto()]).ExecuteAsync(
+      await new VshCommandExecutor(() => [new FakeModule(1, 3, SwitchingBusNew.AB1).Dto(), module.Dto()]).ExecuteAsync(
         new CommandExecutionContext(manager, vsh, mock.Object, editor, ""), protocol);
-      Assert.Equal(4, module.Writes.Count);
+      Assert.Equal(2, module.Writes.Count);
       module.Writes.Clear();
 
       await new PtCommandExecutor().ExecuteAsync(new CommandExecutionContext(manager, pt, mock.Object, editor, ""), protocol);
       await new OtCommandExecutor().ExecuteAsync(new CommandExecutionContext(manager, ot, mock.Object, editor, ""), protocol);
       Assert.Empty(module.Writes);
-      Assert.Equal(4, module.Connected.Count);
+      Assert.Equal(2, module.Connected.Count);
       module.Points.Verify(p => p.ConnectRelayAsync(BusPoint.A, 1, It.IsAny<IUserInteractionService>()), Times.Exactly(2));
       module.Points.Verify(p => p.DisconnectRelayAsync(BusPoint.A, 1, It.IsAny<IUserInteractionService>()), Times.Exactly(2));
 

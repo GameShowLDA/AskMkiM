@@ -18,6 +18,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
   public class RmCommandParser : ICommandParser
   {
     private readonly Func<IReadOnlyCollection<LegacyRelaySwitchModuleInfo>> relaySwitchModuleInfoProvider;
+    private readonly bool? legacyOverride;
 
     public RmCommandParser()
       : this(LoadRelaySwitchModuleInfoFromDatabase)
@@ -25,8 +26,15 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
     }
 
     public RmCommandParser(Func<IReadOnlyCollection<LegacyRelaySwitchModuleInfo>> relaySwitchModuleInfoProvider)
+      : this(relaySwitchModuleInfoProvider, null)
+    {
+    }
+
+    /// <summary>Позволяет автотестам выбрать режим адресации без изменения пользовательской конфигурации.</summary>
+    internal RmCommandParser(Func<IReadOnlyCollection<LegacyRelaySwitchModuleInfo>> relaySwitchModuleInfoProvider, bool? legacyOverride)
     {
       this.relaySwitchModuleInfoProvider = relaySwitchModuleInfoProvider ?? throw new ArgumentNullException(nameof(relaySwitchModuleInfoProvider));
+      this.legacyOverride = legacyOverride;
     }
 
     public bool CanParse(MnemonicIdentifier mnemonic)
@@ -128,12 +136,20 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
         }
 
         var pairs = translation.Entries
-          .Select(entry => new RmPairModel
+          .Select(entry =>
           {
-            OkPoint = entry.ObjectAddress.Value,
-            Synonym = entry.Synonym?.Value,
-            AskInput = entry.MachineAddress.ToString(),
-            LegacyAskInput = entry.SourceMachineAddress.ToString()
+            var (line, selection, fragment) = LocateSource(model, entry.SourceMachineSpan, part.SourceText,
+              partOffset + partBodyOffset, bodyLines, sourceColumns);
+            return new RmPairModel
+            {
+              OkPoint = entry.ObjectAddress.Value,
+              Synonym = entry.Synonym?.Value,
+              AskInput = entry.MachineAddress.ToString(),
+              LegacyAskInput = entry.SourceMachineAddress.ToString(),
+              SourceLineNumber = line,
+              SourceSelection = selection,
+              SourceFragment = fragment
+            };
           })
           .ToList();
         foreach (var pair in pairs)
@@ -161,13 +177,14 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
     {
       var modules = relaySwitchModuleInfoProvider().ToArray();
 
-      if (ExecutionConfig.GetIsLegacyCompatibilityModeEnabled() && !CommandsModel.IsAnalysisScope)
+      bool legacy = legacyOverride ?? ExecutionConfig.GetIsLegacyCompatibilityModeEnabled();
+      if (legacy && !CommandsModel.IsAnalysisScope)
         InitializeCompatibilityPointsMap(modules);
 
       if (modules.Length == 0)
         return RmTranslationOptions.Default;
 
-      ILegacyAddressMapper addressMapper = ExecutionConfig.GetIsLegacyCompatibilityModeEnabled()
+      ILegacyAddressMapper addressMapper = legacy
         ? new RelaySwitchModuleLegacyAddressMapper(modules)
         : new RelaySwitchModuleAddressValidator(modules);
 
@@ -307,17 +324,34 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
       if (diagnostic.Severity != DiagnosticSeverity.Error)
         return;
 
-      string? sourceFragment = diagnostic.Span.Length > 0
-        && diagnostic.Span.Start >= 0
-        && diagnostic.Span.End <= sourceText.Length
-          ? sourceText[diagnostic.Span.Start..diagnostic.Span.End]
+      var (lineNumber, selection, sourceFragment) = LocateSource(model, diagnostic.Span, sourceText,
+        bodyOffset, bodyLines, sourceColumns);
+
+      var error = RmErrors.TranslationDiagnostic(
+        diagnostic.Message,
+        sourceFragment,
+        lineNumber,
+        $"{model.CommandNumber} {model.Mnemonic}");
+      error.SourceSelection = selection;
+      model.Errors.Add(error);
+    }
+
+    /// <summary>Сопоставляет диапазон выражения с исходной строкой РМ.</summary>
+    private static (int Line, IssueSelectionHint? Selection, string? Fragment) LocateSource(
+      RmCommandModel model, TextSpan span, string sourceText, int bodyOffset,
+      List<BodyLine> bodyLines, Dictionary<int, List<int>> sourceColumns)
+    {
+      string? sourceFragment = span.Length > 0
+        && span.Start >= 0
+        && span.End <= sourceText.Length
+          ? sourceText[span.Start..span.End]
           : null;
 
       int lineNumber = model.StartLineNumber;
       IssueSelectionHint? selection = null;
       if (sourceFragment != null)
       {
-        int start = bodyOffset + diagnostic.Span.Start;
+        int start = bodyOffset + span.Start;
         int rowIndex = bodyLines.BinarySearch(
           new BodyLine(start, 0, 0, 0), BodyLineStartComparer);
         if (rowIndex < 0) rowIndex = ~rowIndex - 1;
@@ -325,7 +359,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
         {
           var row = bodyLines[rowIndex];
           int offset = start - row.Start;
-          int length = Math.Min(diagnostic.Span.Length, row.Length - offset);
+          int length = Math.Min(span.Length, row.Length - offset);
           if (length > 0)
           {
             lineNumber += row.Index;
@@ -340,13 +374,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Rm
         }
       }
 
-      var error = RmErrors.TranslationDiagnostic(
-        diagnostic.Message,
-        sourceFragment,
-        lineNumber,
-        $"{model.CommandNumber} {model.Mnemonic}");
-      error.SourceSelection = selection;
-      model.Errors.Add(error);
+      return (lineNumber, selection, sourceFragment);
     }
 
   }

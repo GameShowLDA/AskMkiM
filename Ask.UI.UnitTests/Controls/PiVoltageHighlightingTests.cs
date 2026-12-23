@@ -632,6 +632,26 @@ public sealed class PiVoltageHighlightingTests
     }
   }
 
+  [Theory]
+  [InlineData("Dark")]
+  [InlineData("Light")]
+  public void VshOutputHighlightsHeaderAndAssignedPairInBothThemes(string theme)
+  {
+    var definition = Load(theme, "OPKW");
+    var header = Colors(definition, "40 ВШ");
+    Assert.Equal("CommandNumber", header[0]);
+    Assert.Equal("CommandNumber", header[1]);
+    Assert.Equal("Mnemonic", header[3]);
+    Assert.Equal("Mnemonic", header[4]);
+    const string line = "      Модуль 1.1 (1.6): А2В2";
+    var colors = Colors(definition, line);
+    Assert.All(colors.Take(line.IndexOf("А2В2", StringComparison.Ordinal)), color => Assert.Null(color));
+    Assert.All(colors.TakeLast(4), color => Assert.Equal("VshParameter", color));
+    Assert.Equal("Voltage", Colors(definition, "   Напряжение: 40 В")[15]);
+    const string invalidModule = "      Модуль 1.6: А2В2 ! VSH006: Указан в РМ; разрешён только модуль 1.5.";
+    Assert.All(Colors(definition, invalidModule), color => Assert.Equal("ErrorLine", color));
+  }
+
   private static IHighlightingDefinition Load(string theme, string type)
   {
     var assembly = typeof(TextEditorUI).Assembly;
