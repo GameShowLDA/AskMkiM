@@ -1,4 +1,4 @@
-﻿using Ask.Core.Services.App;
+using Ask.Core.Services.App;
 using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.EventCore.Events;
@@ -150,6 +150,9 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
       AddError?.Invoke(errorItem);
     }
 
+    /// <summary>Структура шин, выбранная в текущем исполнении ПК.</summary>
+    internal RelayBusSelection RelayBuses { get; } = new();
+
     public List<BaseCommandModel> CommandsToExecute { get; set; } = new();
 
     public IReadOnlyList<BaseCommandModel> GetCommandsSnapshot() => _commands.Snapshot();
@@ -239,6 +242,7 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
 
     private async Task ExecuteAllCoreAsync()
     {
+      RelayBuses.Clear();
       await ValidateInputsAsync();
       int index = 0;
       CommandExecutionState.LastCuResult = null;

@@ -7,6 +7,7 @@ using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Engine.Base.GroupMethod;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandExecutor.Execution;
+using Ask.Engine.ControlCommandExecutor.BaseStrategies;
 
 namespace Ask.Engine.ControlCommandExecutor.Executors
 {
@@ -24,9 +25,11 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
 
       await CommandMessages.PublishCommandExecutionAsync(context.Console, nameCommand, message);
 
+      await DeviceManager.RelayModule.BusManager.ValidatePointBusOperationsAsync(
+        command.BusPointsDictionary, context, prepareForConnect: true);
       foreach (var item in command.BusPointsDictionary.Keys)
       {
-        await ConnectPointsAsync(item, command.BusPointsDictionary[item], context.Console);
+        await ConnectPointsAsync(item, command.BusPointsDictionary[item], context.Console, context.CommandExecutionManager.RelayBuses.IsSelected);
       }
 
       if (command.Time is > 0)
@@ -35,12 +38,12 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
 
         foreach (var item in command.BusPointsDictionary.Keys)
         {
-          await DisconnectPointsAsync(item, command.BusPointsDictionary[item], context.Console);
+          await DisconnectPointsAsync(item, command.BusPointsDictionary[item], context.Console, context.CommandExecutionManager.RelayBuses.IsSelected);
         }
       }
     }
 
-    private async Task ConnectPointsAsync(SwitchingBus bus, List<PointModel> pointModels, IUserInteractionService interactionService)
+    private async Task ConnectPointsAsync(SwitchingBus bus, List<PointModel> pointModels, IUserInteractionService interactionService, bool preserveStructure)
     {
       var uniqueModules = pointModels.Select(p => (p.DeviceNumber, p.ModuleNumber)).Distinct().ToList();
 
@@ -52,14 +55,15 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           ModuleNumber = item.ModuleNumber,
           PointNumber = 0
         });
-        await module.BusManager.ConnectBusAsync(bus);
+        if (!preserveStructure)
+          await module.BusManager.ConnectBusAsync(bus);
       }
 
       var pointBus = bus.ToString().StartsWith("A") ? BusPoint.A : BusPoint.B;
       await RelayPointBatchCommutator.ConnectPointsAsync(pointModels, pointBus, interactionService);
     }
 
-    private async Task DisconnectPointsAsync(SwitchingBus bus, List<PointModel> pointModels, IUserInteractionService interactionService)
+    private async Task DisconnectPointsAsync(SwitchingBus bus, List<PointModel> pointModels, IUserInteractionService interactionService, bool preserveStructure)
     {
       var uniqueModules = pointModels.Select(p => (p.DeviceNumber, p.ModuleNumber)).Distinct().ToList();
 
@@ -74,7 +78,8 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           ModuleNumber = item.ModuleNumber,
           PointNumber = 0
         });
-        await module.BusManager.DisconnectBusAsync(bus);
+        if (!preserveStructure)
+          await module.BusManager.DisconnectBusAsync(bus);
       }
     }
 

@@ -75,6 +75,15 @@ public sealed class EhtCommandExecutorTests
       errorLine);
   }
 
+  [Fact]
+  public async Task Vsh4BeforeEht_DoesNotSelectMorePairsOrRepeatBusWrites()
+  {
+    using var harness = new EhtExecutionHarness(CreateExecutionMeasurements(), SwitchingBusNew.AB4);
+    var protocol = await harness.ExecuteAsync(CreateCommand(), configureVsh: true);
+    Assert.Equal(58, harness.MeasurementCallCount);
+    Assert.Equal(new[] { SwitchingBus.A1, SwitchingBus.B1, SwitchingBus.A2, SwitchingBus.B2 }, harness.BusWrites);
+  }
+
   public static IEnumerable<object[]> FortyExecutionScenarios()
   {
     double[] connectedValues = [0.01, 0.011, 0.5, 1, 5, 20, 39.999, 40];
@@ -386,7 +395,7 @@ public sealed class EhtCommandExecutorTests
     private readonly bool _originalExecutionParametersVisibility = DeviceDisplayConfig.GetExecutionParametersVisibility();
     private readonly bool _originalMeasurementResultsVisibility = DeviceDisplayConfig.GetMeasurementResultsVisibility();
 
-    public EhtExecutionHarness(IReadOnlyCollection<double> measurements)
+    public EhtExecutionHarness(IReadOnlyCollection<double> measurements, SwitchingBusNew busType = SwitchingBusNew.AB1)
     {
       _measurementCount = measurements.Count;
       _measurements = new Queue<double>(measurements);
@@ -423,9 +432,13 @@ public sealed class EhtCommandExecutorTests
       switchingDeviceMock.SetupGet(x => x.ConnectorManager).Returns(connectorManagerMock.Object);
 
       var busManagerMock = new Mock<IBusManager>();
+      var connected = new HashSet<SwitchingBus>();
       busManagerMock
         .Setup(x => x.ConnectBusAsync(It.IsAny<SwitchingBus>(), It.IsAny<IUserInteractionService>()))
-        .ReturnsAsync(true);
+        .ReturnsAsync((SwitchingBus bus, IUserInteractionService? _) =>
+        { BusWrites.Add(bus); connected.Add(bus); return true; });
+      busManagerMock.Setup(x => x.GetConnectedBuses()).Returns(() =>
+        connected.Select(bus => new BusConnectionInfo(bus, true)).ToArray());
 
       var pointManagerMock = new Mock<IPointManager>();
       pointManagerMock
@@ -441,7 +454,9 @@ public sealed class EhtCommandExecutorTests
       var relayModuleMock = new Mock<IRelaySwitchModule>();
       relayModuleMock.SetupGet(x => x.NumberChassis).Returns(1);
       relayModuleMock.SetupGet(x => x.Number).Returns(4);
-      relayModuleMock.SetupGet(x => x.BusType).Returns(SwitchingBusNew.AB1);
+      relayModuleMock.SetupGet(x => x.BusType).Returns(busType);
+      relayModuleMock.Setup(x => x.Convert()).Returns(new RelaySwitchModuleDto
+        { NumberChassis = 1, Number = 4, BusType = busType });
       relayModuleMock.SetupGet(x => x.SwitchResistance).Returns(0);
       relayModuleMock.SetupGet(x => x.PointManager).Returns(pointManagerMock.Object);
       relayModuleMock.SetupGet(x => x.BusManager).Returns(busManagerMock.Object);
@@ -461,15 +476,21 @@ public sealed class EhtCommandExecutorTests
     public Mock<ITextEditorAdapter> EditorMock { get; }
     public Mock<IContinuityMeasurement> ContinuityManagerMock { get; }
     public List<ErrorItem> PublishedErrors { get; } = [];
+    public List<SwitchingBus> BusWrites { get; } = [];
     public int MeasurementCallCount => _measurementCount - _measurements.Count;
 
-    public Task<ProtocolModel> ExecuteAsync(EhtCommandModel command)
+    public Task<ProtocolModel> ExecuteAsync(EhtCommandModel command, bool configureVsh = false)
       => WpfTestHost.RunAsync(async () =>
       {
+        var vsh = new VshCommandModel
+        {
+          CommandNumber = "40", SourceLines = ["40 ВШ 4Ш"],
+          BusStructure = new() { [BusStructureEnum.Type.Bus4] = [1] }
+        };
         var manager = new CommandExecutionManager(
           ConsoleMock.Object,
           EditorMock.Object,
-          [command],
+          configureVsh ? [vsh, command] : [command],
           "test.opk");
         manager.AddError += PublishedErrors.Add;
 
@@ -492,6 +513,12 @@ public sealed class EhtCommandExecutorTests
           Mode = string.Empty,
         };
 
+        if (configureVsh)
+        {
+          var vshContext = new CommandExecutionContext(manager, vsh, ConsoleMock.Object, EditorMock.Object, "test.opk");
+          await new VshCommandExecutor(() => EquipmentService.ValidRelayModules!.Select(m => m.Convert()).ToArray())
+            .ExecuteAsync(vshContext, protocol);
+        }
         await new EhtCommandExecutor().ExecuteAsync(context, protocol);
         return protocol;
       });
