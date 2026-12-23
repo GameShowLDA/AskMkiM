@@ -4,8 +4,11 @@ namespace AskMkiM.Updater.Core.Models;
 /// Содержит результат успешной установки обновления.
 /// </summary>
 public sealed record UpdateInstallationResult(
-  ApplicationVersionInfo PreviousVersion,
+  ApplicationVersionInfo? PreviousVersion,
   UpdateManifest InstalledManifest,
-  string BackupDirectory,
+  string? BackupDirectory,
   int ReplacedFiles,
-  int RemovedFiles);
+  int RemovedFiles)
+{
+  public InstallationMode Mode => PreviousVersion is null ? InstallationMode.FreshInstall : InstallationMode.Update;
+}

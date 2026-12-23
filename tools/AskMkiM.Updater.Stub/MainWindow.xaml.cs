@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,7 +17,7 @@ public partial class MainWindow : Window
   private readonly UpdateInstallationService _installer = new();
   private bool _installing;
   private OpenedUpdatePackage? _package;
-  private ApplicationVersionInfo? _currentVersion;
+  private InstallationTarget? _target;
 
   /// <summary>Создаёт окно установки обновления.</summary>
   public MainWindow() => InitializeComponent();
@@ -95,19 +96,19 @@ public partial class MainWindow : Window
   private void BrowseTarget_Click(object sender, RoutedEventArgs e)
   {
     if (_installing) return;
-    var dialog = new OpenFileDialog
-    {
-      Title = "Выберите AskMkiM.exe",
-      Filter = "AskMkiM (AskMkiM.exe)|AskMkiM.exe|Исполняемый файл (*.exe)|*.exe",
-      FileName = TargetPathTextBox.Text,
-    };
-    if (dialog.ShowDialog(this) == true) TargetPathTextBox.Text = dialog.FileName;
+    var dialog = new OpenFolderDialog { Title = "Выберите папку установки AskMkiM" };
+    string? initial = _target?.DirectoryPath;
+    while (!string.IsNullOrEmpty(initial) && !Directory.Exists(initial))
+      initial = Path.GetDirectoryName(initial);
+    if (!string.IsNullOrEmpty(initial)) dialog.InitialDirectory = initial;
+    if (dialog.ShowDialog(this) == true) TargetPathTextBox.Text = dialog.FolderName;
   }
 
   private async void Update_Click(object sender, RoutedEventArgs e)
   {
-    if (_installing || _package is null || _currentVersion is null) return;
-    if (UpdateInstallationService.IsApplicationRunning(_currentVersion.ExecutablePath))
+    if (_installing || _package is null || _target is null) return;
+    InstallationTarget target = _target;
+    if (target.Mode == InstallationMode.Update && UpdateInstallationService.IsApplicationRunning(target.ExecutablePath))
     {
       MessageBox.Show(
         this,
@@ -119,24 +120,43 @@ public partial class MainWindow : Window
     }
 
     OpenedUpdatePackage package = _package;
-    string targetExecutable = _currentVersion.ExecutablePath;
+    string targetExecutable = target.ExecutablePath;
+    bool freshInstall = target.Mode == InstallationMode.FreshInstall;
     _installing = true;
     SetBusy(true);
     StatusTextBlock.Text = string.Empty;
     try
     {
       var progress = new Progress<string>(AppendStatus);
-      UpdateInstallationResult result = await Task.Run(() => _installer.InstallAsync(package, targetExecutable, progress));
-      InstallationPathStore.Save(targetExecutable);
+      UpdateInstallationResult result = await Task.Run(() => _installer.InstallAsync(package, targetExecutable,
+        progress, expectedMode: target.Mode));
+      try { InstallationPathStore.Save(targetExecutable); }
+      catch (Exception ex) { AppendStatus($"Не удалось запомнить путь: {ex.Message}"); }
+
+      string success = result.Mode == InstallationMode.FreshInstall
+        ? $"AskMkiM версии {result.InstalledManifest.Version} установлен."
+        : $"AskMkiM обновлён с версии {result.PreviousVersion!.Version} до {result.InstalledManifest.Version}.";
       MessageBoxResult start = MessageBox.Show(
         this,
-        $"AskMkiM обновлён с версии {result.PreviousVersion.Version} до {result.InstalledManifest.Version}.\n\nЗапустить приложение?",
-        "Обновление установлено",
+        $"{success}\n\nЗапустить приложение?",
+        result.Mode == InstallationMode.FreshInstall ? "Установка завершена" : "Обновление установлено",
         MessageBoxButton.YesNo,
         MessageBoxImage.Information);
       if (start == MessageBoxResult.Yes)
       {
-        Process.Start(new ProcessStartInfo(targetExecutable) { UseShellExecute = true });
+        try
+        {
+          Process.Start(new ProcessStartInfo(targetExecutable)
+          {
+            UseShellExecute = true,
+            WorkingDirectory = target.DirectoryPath,
+          });
+        }
+        catch (Exception ex)
+        {
+          MessageBox.Show(this, $"Программа установлена, но не удалось её запустить.\n\n{ex.Message}",
+            "Ошибка запуска", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
       }
 
       _installing = false;
@@ -148,8 +168,8 @@ public partial class MainWindow : Window
       AppendStatus($"Ошибка: {ex.Message}");
       MessageBox.Show(
         this,
-        $"Обновление не установлено.\n\n{ex.Message}",
-        "Ошибка обновления",
+        freshInstall ? $"Программа не установлена.\n\n{ex.Message}" : $"Обновление не установлено.\n\n{ex.Message}",
+        freshInstall ? "Ошибка установки" : "Ошибка обновления",
         MessageBoxButton.OK,
         MessageBoxImage.Error);
     }
@@ -170,19 +190,30 @@ public partial class MainWindow : Window
   {
     try
     {
-      _currentVersion = ApplicationVersionReader.Read(TargetPathTextBox.Text);
-      CurrentVersionTextBlock.Text = _currentVersion.Version;
+      _target = InstallationTarget.Resolve(TargetPathTextBox.Text);
+      bool fresh = _target.Mode == InstallationMode.FreshInstall;
+      CurrentVersionTextBlock.Text = _target.CurrentVersion?.Version ?? "Не установлена";
+      ActionTextBlock.Text = fresh ? "Установить" : "Обновить";
+      ModeTitleTextBlock.Text = fresh ? "Установка AskMkiM" : "Обновление AskMkiM";
+      ModeInfoTextBlock.Text = fresh
+        ? "Чистая установка: программа будет размещена в новой или пустой папке. База данных и настройки создадутся при первом запуске."
+        : "Перед заменой файлов будет создана резервная копия программы, базы данных и настроек. Архивы, история и пользовательские данные не изменяются.";
       string blockingReason = _package is null
-        ? "Пакет обновления ещё не загружен."
-        : ApplicationVersionComparer.GetBlockingReason(_currentVersion, _package.Manifest);
+        ? "Пакет ещё не загружен."
+        : _target.CurrentVersion is null ? string.Empty
+          : ApplicationVersionComparer.GetBlockingReason(_target.CurrentVersion, _package.Manifest);
       StatusTextBlock.Text = string.IsNullOrEmpty(blockingReason)
-        ? "Установка найдена. Можно выполнить обновление."
+        ? fresh ? $"Можно установить новую копию AskMkiM в:\n{_target.DirectoryPath}"
+          : "Установка найдена. Можно выполнить обновление."
         : blockingReason;
     }
     catch (Exception ex)
     {
-      _currentVersion = null;
-      CurrentVersionTextBlock.Text = "не найдена";
+      _target = null;
+      CurrentVersionTextBlock.Text = "—";
+      ActionTextBlock.Text = "Установить / обновить";
+      ModeTitleTextBlock.Text = "Установка и обновление AskMkiM";
+      ModeInfoTextBlock.Text = "Выберите каталог существующей системы или новую пустую папку.";
       StatusTextBlock.Text = ex.Message;
     }
 
@@ -198,7 +229,9 @@ public partial class MainWindow : Window
   {
     ProgressBar.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
     TargetPathTextBox.IsEnabled = !isBusy;
-    UpdateButton.IsEnabled = !isBusy && _package is not null && _currentVersion is not null;
+    BrowseTargetButton.IsEnabled = !isBusy;
+    if (isBusy) UpdateButton.IsEnabled = false;
+    else UpdateButtonState();
   }
 
   private void UpdateButtonState()
@@ -206,7 +239,8 @@ public partial class MainWindow : Window
     if (!IsLoaded) return;
     UpdateButton.IsEnabled = ProgressBar.Visibility != Visibility.Visible
       && _package is not null
-      && _currentVersion is not null
-      && string.IsNullOrEmpty(ApplicationVersionComparer.GetBlockingReason(_currentVersion, _package.Manifest));
+      && _target is not null
+      && (_target.CurrentVersion is null
+        || string.IsNullOrEmpty(ApplicationVersionComparer.GetBlockingReason(_target.CurrentVersion, _package.Manifest)));
   }
 }
