@@ -1,5 +1,7 @@
 using Ask.Core.Shared.DTO.Protocol;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
+using Ask.Core.Shared.Interfaces.ExecutionInterfaces;
+using Ask.Core.Shared.Exceptions;
 using Ask.Core.Shared.Metadata.Enums.UiEnums;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandExecutor.Executors;
@@ -42,72 +44,90 @@ public sealed class CuCommandExecutorTests
     Assert.Empty(protocol.Info);
   }
 
-  [Fact]
-  public async Task ProcessQuestionResultAsync_NoWithConditionalJump_RequestsJumpWithoutStop()
+  [Theory]
+  [InlineData(MessageBoxResult.Yes, false)]
+  [InlineData(MessageBoxResult.Yes, true)]
+  [InlineData(MessageBoxResult.No, true)]
+  public async Task AcceptedAnswerOrConditionalNo_DoesNotWait(MessageBoxResult answer, bool conditional)
   {
-    var interactionService = new Mock<IUserInteractionService>();
+    var interaction = new Mock<IUserInteractionService>();
+    var result = await CuCommandExecutor.ResolveQuestionAsync(interaction.Object, "Question?", conditional, _ => answer);
+    Assert.Equal(answer, result);
+    interaction.Verify(service => service.WaitForCuResumeAsync(), Times.Never);
+  }
 
-    var shouldJump = await CuCommandExecutor.ProcessQuestionResultAsync(
-      interactionService.Object,
-      MessageBoxResult.No,
-      hasConditionalJump: true);
+  [Theory]
+  [InlineData(MessageBoxResult.No)]
+  [InlineData(MessageBoxResult.None)]
+  [InlineData(MessageBoxResult.Cancel)]
+  public async Task ContinueAfterUnconfirmedAnswer_ShowsTheSameQuestionAgain(MessageBoxResult firstAnswer)
+  {
+    var interaction = new Mock<IUserInteractionService>();
+    var firstResume = new TaskCompletionSource<UserAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var secondResume = new TaskCompletionSource<UserAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var secondWait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var calls = new List<string>();
+    interaction.SetupSequence(service => service.WaitForCuResumeAsync())
+      .Returns(firstResume.Task)
+      .Returns(async () => { secondWait.SetResult(); return await secondResume.Task; });
+    var answers = new Queue<MessageBoxResult>(new[] { firstAnswer, MessageBoxResult.No, MessageBoxResult.Yes });
+    var completion = CuCommandExecutor.ResolveQuestionAsync(interaction.Object, "Same question?", false,
+      question => { calls.Add(question); return answers.Dequeue(); });
+    Assert.Single(calls);
+    Assert.False(completion.IsCompleted);
 
-    Assert.True(shouldJump);
-    interactionService.Verify(
-      service => service.WaitUserActionAsync(It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>()),
-      Times.Never);
+    firstResume.SetResult(UserAction.Continue);
+    await secondWait.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Assert.Equal(2, calls.Count);
+    Assert.False(completion.IsCompleted);
+
+    secondResume.SetResult(UserAction.Continue);
+    Assert.Equal(MessageBoxResult.Yes, await completion.WaitAsync(TimeSpan.FromSeconds(5)));
+    Assert.Equal(new[] { "Same question?", "Same question?", "Same question?" }, calls);
+    interaction.Verify(service => service.WaitForCuResumeAsync(), Times.Exactly(2));
+  }
+
+  [Theory]
+  [InlineData(UserAction.Abort)]
+  [InlineData(UserAction.None)]
+  [InlineData(UserAction.Retry)]
+  public async Task NonContinueAction_DoesNotConfirmOrReopen(UserAction action)
+  {
+    var interaction = new Mock<IUserInteractionService>();
+    interaction.Setup(service => service.WaitForCuResumeAsync()).ReturnsAsync(action);
+    int questions = 0;
+    await Assert.ThrowsAsync<OperationCanceledException>(() => CuCommandExecutor.ResolveQuestionAsync(
+      interaction.Object, "Question?", false, _ => { questions++; return MessageBoxResult.No; }));
+    Assert.Equal(1, questions);
   }
 
   [Fact]
-  public async Task ProcessQuestionResultAsync_NoWithoutConditionalJump_WaitsForResume()
+  public async Task ExplicitCommandJump_UsesExistingCheckpointWithoutReopeningQuestion()
   {
-    var interactionService = CreateInteractionService(UserAction.Continue);
-
-    var shouldJump = await CuCommandExecutor.ProcessQuestionResultAsync(
-      interactionService.Object,
-      MessageBoxResult.No,
-      hasConditionalJump: false);
-
-    Assert.False(shouldJump);
-    interactionService.Verify(
-      service => service.WaitUserActionAsync(false, true, true),
-      Times.Once);
+    var interaction = new Mock<IUserInteractionService>();
+    interaction.As<IExecutionPauseGate>().Setup(gate => gate.WaitIfPausedAsync(It.IsAny<CancellationToken>()))
+      .ThrowsAsync(new CommandJumpRequestedException());
+    interaction.Setup(service => service.WaitForCuResumeAsync()).ReturnsAsync(UserAction.Continue);
+    int questions = 0;
+    await Assert.ThrowsAsync<CommandJumpRequestedException>(() => CuCommandExecutor.ResolveQuestionAsync(
+      interaction.Object, "Question?", false, _ => { questions++; return MessageBoxResult.No; }));
+    Assert.Equal(1, questions);
   }
 
   [Fact]
-  public async Task ProcessQuestionResultAsync_Cancel_WaitsForResume()
+  public async Task CancellationWhileWaiting_DoesNotReopenQuestion()
   {
-    var interactionService = CreateInteractionService(UserAction.Continue);
-
-    var shouldJump = await CuCommandExecutor.ProcessQuestionResultAsync(
-      interactionService.Object,
-      MessageBoxResult.Cancel,
-      hasConditionalJump: true);
-
-    Assert.False(shouldJump);
-    interactionService.Verify(
-      service => service.WaitUserActionAsync(false, true, true),
-      Times.Once);
-  }
-
-  [Fact]
-  public async Task ProcessQuestionResultAsync_StopAction_ThrowsOperationCanceledException()
-  {
-    var interactionService = CreateInteractionService(UserAction.Abort);
-
-    await Assert.ThrowsAsync<OperationCanceledException>(() =>
-      CuCommandExecutor.ProcessQuestionResultAsync(
-        interactionService.Object,
-        MessageBoxResult.No,
-        hasConditionalJump: false));
-  }
-
-  private static Mock<IUserInteractionService> CreateInteractionService(UserAction action)
-  {
-    var interactionService = new Mock<IUserInteractionService>();
-    interactionService
-      .Setup(service => service.WaitUserActionAsync(false, true, true))
-      .ReturnsAsync(action);
-    return interactionService;
+    using var cancellation = new CancellationTokenSource();
+    var interaction = new Mock<IUserInteractionService>();
+    interaction.Setup(service => service.GetCancellationToken()).Returns(cancellation.Token);
+    interaction.Setup(service => service.WaitForCuResumeAsync()).Returns(() =>
+    {
+      cancellation.Cancel();
+      return Task.FromResult(UserAction.Continue);
+    });
+    int questions = 0;
+    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CuCommandExecutor.ResolveQuestionAsync(
+      interaction.Object, "Question?", false, _ => { questions++; return MessageBoxResult.No; }));
+    Assert.Equal(1, questions);
   }
 }

@@ -583,6 +583,17 @@ namespace Ask.UI.Controls.ProtocolNew
     }
 
     /// <inheritdoc />
+    public async Task<UserAction> WaitForCuResumeAsync()
+    {
+      var cancellationToken = GetCancellationToken();
+      cancellationToken.ThrowIfCancellationRequested();
+      var response = new TaskCompletionSource<UserAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+      _userActionTcs = response;
+      _buttonController.Apply(ProtocolButtonState.CuConfirmationPending);
+      return await response.Task.WaitAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<UserAction> ConfirmControlProgramCommandRetryAsync(int errorCount, string commandNumber, string mnemonic)
     {
       bool stopOnError = ExecutionConfig.GetStopOnErrorEnabled();

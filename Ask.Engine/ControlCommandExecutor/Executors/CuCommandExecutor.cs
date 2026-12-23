@@ -37,14 +37,12 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       }
 
       var nextCommand = context.CommandExecutionManager.GetNextCommand(command);
-      var questionResult = ShowQuestionDialog(command.MessageText);
       var hasConditionalJump = nextCommand is UpCommandModel;
+      var questionResult = await ResolveQuestionAsync(
+        context.Console, command.MessageText, hasConditionalJump);
 
       CommandExecutionState.LastCuResult = questionResult;
-      CommandExecutionState.LastRejectFlag = await ProcessQuestionResultAsync(
-        context.Console,
-        questionResult,
-        hasConditionalJump);
+      CommandExecutionState.LastRejectFlag = questionResult == MessageBoxResult.No && hasConditionalJump;
     }
 
     internal static void AddDocumentedMessage(CuCommandModel command, ProtocolModel protocolModel)
@@ -72,33 +70,45 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       return MessageBoxCustom.Show(
         $"{message}",
         "ПОДТВЕРДИТЬ?",
-        MessageBoxButton.YesNoCancel,
+        MessageBoxButton.YesNo,
         MessageBoxImage.Question);
     }
 
-    internal static async Task<bool> ProcessQuestionResultAsync(
+    /// <summary>
+    /// Повторно показывает текущий вопрос только после явного продолжения.
+    /// Отрицательный ответ перед УП сохраняет штатный условный переход.
+    /// </summary>
+    internal static async Task<MessageBoxResult> ResolveQuestionAsync(
       IUserInteractionService userInteractionService,
-      MessageBoxResult result,
-      bool hasConditionalJump)
+      string message,
+      bool hasConditionalJump,
+      Func<string, MessageBoxResult>? showQuestion = null)
     {
-      if (result == MessageBoxResult.No && hasConditionalJump)
+      var token = userInteractionService.GetCancellationToken();
+      showQuestion ??= ShowQuestionDialog;
+
+      while (true)
       {
-        return true;
+        token.ThrowIfCancellationRequested();
+        var result = showQuestion(message);
+        token.ThrowIfCancellationRequested();
+
+        if (result == MessageBoxResult.Yes ||
+            (result == MessageBoxResult.No && hasConditionalJump))
+        {
+          return result;
+        }
+
+        var action = await userInteractionService.WaitForCuResumeAsync();
+        token.ThrowIfCancellationRequested();
+        if (action != UserAction.Continue)
+        {
+          throw new OperationCanceledException("Выполнение остановлено оператором на команде ЦУ.", token);
+        }
+
+        // Явный пропуск/переход к другой команде обрабатывает существующая контрольная точка.
+        await userInteractionService.WaitIfPausedAsync();
       }
-
-      if ((result is MessageBoxResult.No or MessageBoxResult.Cancel) &&
-          !await WaitForTemporaryResumeAsync(userInteractionService))
-      {
-        throw new OperationCanceledException("Выполнение остановлено оператором на команде ЦУ.");
-      }
-
-      return false;
-    }
-
-    private static async Task<bool> WaitForTemporaryResumeAsync(IUserInteractionService userInteractionService)
-    {
-      var action = await userInteractionService.WaitUserActionAsync(deviceTask: true);
-      return action is UserAction.Continue or UserAction.Retry or UserAction.None;
     }
   }
 }

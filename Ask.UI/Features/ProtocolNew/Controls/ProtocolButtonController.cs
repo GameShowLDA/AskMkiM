@@ -76,6 +76,11 @@ internal sealed class ProtocolButtonController
           _view.ExitVisibility = Visibility.Visible;
           break;
 
+        case ProtocolButtonState.CuConfirmationPending:
+          _view.ContinueVisibility = Visibility.Visible;
+          _view.ExitVisibility = Visibility.Visible;
+          break;
+
         case ProtocolButtonState.ExitOnly:
           _view.ExitVisibility = Visibility.Visible;
           SetStepButtons(stepMode);
@@ -104,6 +109,11 @@ internal sealed class ProtocolButtonController
   {
     Application.Current.Dispatcher.Invoke(() =>
     {
+      if (_currentState == ProtocolButtonState.CuConfirmationPending)
+      {
+        return;
+      }
+
       if (breakpointPauseActive)
       {
         Apply(ProtocolButtonState.Paused, stepModeEnabled, repeatVisible: false);
