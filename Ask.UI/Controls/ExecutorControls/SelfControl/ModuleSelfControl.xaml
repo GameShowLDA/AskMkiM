@@ -17,6 +17,7 @@
 
     <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}"
                          Header="{Binding Source={StaticResource LS_Menu_Test_SelfControl_Module}, Path=Value}" Tag="selfTestHelp"
+                         DockedProtocolWorkspaceKey="self-control-module"
                          CanStartWithCurrentInputs="{Binding ContentView.HasSelectedDevice, RelativeSource={RelativeSource Self}, FallbackValue=False}">
         <Protocol:ProtocolUI.ContentView>
             <Custom:DeviceSelectorPanel Width="472"/>

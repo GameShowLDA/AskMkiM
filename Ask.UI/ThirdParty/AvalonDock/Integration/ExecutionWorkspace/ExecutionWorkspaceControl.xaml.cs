@@ -27,9 +27,18 @@ public partial class ExecutionWorkspaceControl : UserControl
     private readonly Dictionary<ExecutionWorkspacePane, object?> _contents = [];
     private readonly Dictionary<ExecutionWorkspacePane, LayoutAnchorable> _panes = [];
     private bool _themeSubscribed;
+    private readonly bool _protocolsOnly;
 
-    public ExecutionWorkspaceControl()
+    public ExecutionWorkspaceControl() : this(false)
     {
+    }
+
+    /// <summary>
+    /// Creates either the full executor workspace or the two-protocol self-control workspace.
+    /// </summary>
+    public ExecutionWorkspaceControl(bool protocolsOnly)
+    {
+        _protocolsOnly = protocolsOnly;
         InitializeComponent();
         IsDarkTheme = ThemeSettings.CurrentTheme == ThemeMode.Dark;
         ApplyTheme(IsDarkTheme);
@@ -173,6 +182,12 @@ public partial class ExecutionWorkspaceControl : UserControl
         DetachContentsFromCurrentLayout();
         _panes.Clear();
 
+        if (_protocolsOnly)
+        {
+            ResetProtocolLayout();
+            return;
+        }
+
         var protocol = CreatePane(ExecutionWorkspacePane.Protocol, ProtocolId, "Протокол исполнения");
         var errors = CreatePane(ExecutionWorkspacePane.Errors, ErrorsId, "Ошибки и точки остановки");
         var equipment = CreatePane(ExecutionWorkspacePane.Equipment, EquipmentId, "Состояние оборудования");
@@ -314,6 +329,23 @@ public partial class ExecutionWorkspaceControl : UserControl
         }
     }
 
+    /// <summary>
+    /// Places the two self-control protocols in the same tab group, with execution selected.
+    /// </summary>
+    private void ResetProtocolLayout()
+    {
+        var protocol = CreatePane(ExecutionWorkspacePane.Protocol, ProtocolId, "Протокол выполнения");
+        var result = CreatePane(ExecutionWorkspacePane.Result, ResultId, "Итоговый протокол");
+        var pane = new LayoutAnchorablePane();
+        pane.Children.Add(protocol);
+        pane.Children.Add(result);
+        var rootPanel = new LayoutPanel { Orientation = Orientation.Horizontal };
+        rootPanel.Children.Add(pane);
+        WorkspaceDockManager.Layout = new LayoutRoot { RootPanel = rootPanel };
+        protocol.IsActive = true;
+        protocol.IsSelected = true;
+    }
+
     private static void OnIsDarkThemeChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs args)
     {
         var control = (ExecutionWorkspaceControl)dependencyObject;
@@ -397,7 +429,9 @@ public partial class ExecutionWorkspaceControl : UserControl
 
     private bool HasAllRequiredPanes()
     {
-        if (_panes.Count == Enum.GetValues<ExecutionWorkspacePane>().Length)
+        if (_protocolsOnly
+            ? _panes.Count == 2 && _panes.ContainsKey(ExecutionWorkspacePane.Protocol) && _panes.ContainsKey(ExecutionWorkspacePane.Result)
+            : _panes.Count == Enum.GetValues<ExecutionWorkspacePane>().Length)
         {
             return true;
         }

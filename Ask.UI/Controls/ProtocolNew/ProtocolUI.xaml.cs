@@ -323,6 +323,7 @@ namespace Ask.UI.Controls.ProtocolNew
       ExecutionConfig.IdleModeChange += UpdateExecutionMode;
       UpdateExecutionMode(null, ExecutionConfig.GetIsIdleModeEnabled());
       AttachEventSubscriptions();
+      InitializeDockedProtocolWorkspace();
       UpdateProtocolManagerLayout();
     }
 
@@ -338,6 +339,12 @@ namespace Ask.UI.Controls.ProtocolNew
 
     private void UpdateProtocolManagerLayout()
     {
+      if (_dockedProtocolWorkspace != null)
+      {
+        UpdateDockedProtocolManagerLayout();
+        return;
+      }
+
       if (ProtocolManager.Visibility != Visibility.Visible
           || InspectionProtocolManager.Visibility != Visibility.Visible
           || InspectionProtocolSplitter.Visibility != Visibility.Visible)
@@ -629,6 +636,7 @@ namespace Ask.UI.Controls.ProtocolNew
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+      UnloadDockedProtocolWorkspace();
       ExecutionConfig.IdleModeChange -= UpdateExecutionMode;
       if (!_eventSubscriptionsAttached)
       {

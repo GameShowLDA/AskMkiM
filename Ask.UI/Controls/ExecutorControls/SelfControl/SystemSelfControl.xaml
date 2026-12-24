@@ -14,7 +14,8 @@
 
     <Protocol:ProtocolUI x:Name="ProtocolUI" Style="{StaticResource MetrologyProtocolPanelStyle}"
                          Header="{Binding Source={StaticResource LS_Menu_Test_SelfControl_System}, Path=Value}"
-                         Tag="selfTestHelp" CanStartWithCurrentInputs="True">
+                         Tag="selfTestHelp" CanStartWithCurrentInputs="True"
+                         DockedProtocolWorkspaceKey="self-control-system">
         <Protocol:ProtocolUI.ContentView>
             <Border Width="472" Margin="0,5" CornerRadius="10" BorderThickness="1"
                     Background="{DynamicResource TestsMainPanelBackgroundBrush}"

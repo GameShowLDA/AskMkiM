@@ -491,6 +491,13 @@ namespace Ask.UI.Controls.ProtocolNew
     /// <inheritdoc />
     void IInspectionProtocolAreaView.SetAreaVisible(bool isVisible)
     {
+      _inspectionProtocolVisible = isVisible;
+      if (_dockedProtocolWorkspace != null)
+      {
+        UpdateDockedInspectionProtocol(isVisible);
+        return;
+      }
+
       var visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
       InspectionProtocolColumn.Width = isVisible
         ? new GridLength(1, GridUnitType.Star)
