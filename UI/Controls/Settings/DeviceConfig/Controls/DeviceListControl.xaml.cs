@@ -110,7 +110,13 @@ namespace UI.Controls.Settings.DeviceConfig.Controls
     /// <param name="device">Экземпляр устройства.</param>
     public void AddDevice(DeviceDto device)
     {
-      Devices.Add(new DeviceWrapper(device));
+      int index = 0;
+      while (index < Devices.Count && Devices[index].Device.Number <= device.Number)
+      {
+        index++;
+      }
+
+      Devices.Insert(index, new DeviceWrapper(device));
       UpdateAddButtonVisibility();
     }
 
