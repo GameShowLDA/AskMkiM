@@ -249,6 +249,12 @@ namespace UI.Components.MultiEditorMethods
     /// <param name="control">Элемент управления для удаления.</param>
     private void RemoveTabAndControl(OpenFileButton tabButton, UserControl control)
     {
+      if (control is Ask.UI.Controls.ExecutorControls.SelfControl.ModuleSelfControl or Ask.UI.Controls.ExecutorControls.SelfControl.SystemSelfControl
+        && control.FindName("ProtocolUI") is Ask.UI.Controls.ProtocolNew.ProtocolUI protocol)
+      {
+        protocol.CloseDockedProtocolWorkspace();
+      }
+
       fileManager.EditorWorkspaceModel.OpenPages.Remove(tabButton);
       fileManager.EditorWorkspaceModel.UserControls.Remove(control);
 

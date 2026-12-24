@@ -644,6 +644,12 @@ namespace UI.Components
           index--;
         }
 
+        if (control is Ask.UI.Controls.ExecutorControls.SelfControl.ModuleSelfControl or Ask.UI.Controls.ExecutorControls.SelfControl.SystemSelfControl
+          && control.FindName("ProtocolUI") is Ask.UI.Controls.ProtocolNew.ProtocolUI protocol)
+        {
+          protocol.CloseDockedProtocolWorkspace();
+        }
+
         openPages.Remove(tabButton);
         userControls.Remove(control);
 

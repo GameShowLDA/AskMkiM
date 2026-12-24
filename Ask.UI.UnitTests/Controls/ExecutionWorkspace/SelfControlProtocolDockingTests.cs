@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace Ask.UI.UnitTests.Controls.ExecutionWorkspace;
 
@@ -142,6 +143,94 @@ public sealed class SelfControlProtocolDockingTests(WpfApplicationFixture wpf)
       }
       return Task.CompletedTask;
     }, TimeSpan.FromSeconds(20));
+
+  [Theory]
+  [InlineData("self-control-module", false)]
+  [InlineData("self-control-system", true)]
+  public Task FloatingResult_SuspendsResumesAndClosesWithoutLeavingAnOrphan(string key, bool closeHidden)
+    => wpf.RunAsync(async () =>
+    {
+      var dictionaries = Application.Current.Resources.MergedDictionaries;
+      var resources = new ResourceDictionary { Source = new Uri("/UI;component/Style.xaml", UriKind.Relative) };
+      dictionaries.Add(resources);
+      var previousRole = RoleAuthorizationConfig.CurrentRole;
+      var previousName = RoleAuthorizationConfig.CurrentRoleDisplayName;
+      var container = new Grid();
+      var host = new Window
+      {
+        Content = container,
+        Width = 1050,
+        Height = 650,
+        ShowActivated = false,
+        ShowInTaskbar = false,
+        WindowStyle = WindowStyle.ToolWindow
+      };
+      ProtocolUI? protocol = null;
+      try
+      {
+        RoleAuthorizationConfig.Clear();
+        protocol = new ProtocolUI { DockedProtocolWorkspaceKey = key };
+        container.Children.Add(protocol);
+        host.Show();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        protocol.ShowInspectionProtocol("Synthetic final protocol");
+        var dock = GetDock(Assert.Single(((Grid)protocol.FindName("ProtocolArea")).Children.OfType<ExecutionWorkspaceControl>()));
+        FindPane(dock, "runner.result").Float();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var floating = Assert.Single(dock.FloatingWindows);
+        bool closed = false;
+        floating.Closed += (_, _) => closed = true;
+        Assert.True(floating.IsVisible);
+
+        protocol.Visibility = Visibility.Collapsed;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.False(floating.IsVisible);
+        protocol.Visibility = Visibility.Visible;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.True(floating.IsVisible);
+
+        if (closeHidden)
+        {
+          protocol.Visibility = Visibility.Collapsed;
+          await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
+
+        protocol.CloseDockedProtocolWorkspace();
+        container.Children.Remove(protocol);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.True(closed);
+        Assert.Empty(dock.FloatingWindows);
+        Assert.DoesNotContain(floating, Application.Current.Windows.Cast<Window>());
+        // A delayed completion notification must not re-create a window for the removed tab.
+        protocol.ShowInspectionProtocol("Late synthetic result");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Empty(dock.FloatingWindows);
+
+        protocol = new ProtocolUI { DockedProtocolWorkspaceKey = key };
+        container.Children.Add(protocol);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        protocol.ShowInspectionProtocol("New tab");
+        var reopenedDock = GetDock(Assert.Single(((Grid)protocol.FindName("ProtocolArea")).Children.OfType<ExecutionWorkspaceControl>()));
+        FindPane(reopenedDock, "runner.result").Float();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.True(Assert.Single(reopenedDock.FloatingWindows).IsVisible);
+        protocol.CloseDockedProtocolWorkspace();
+        container.Children.Remove(protocol);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Empty(reopenedDock.FloatingWindows);
+      }
+      finally
+      {
+        protocol?.CloseDockedProtocolWorkspace();
+        host.Close();
+        if (previousRole.HasValue)
+          RoleAuthorizationConfig.SetCurrentRole(previousRole.Value, previousName);
+        else
+          RoleAuthorizationConfig.Clear();
+        dictionaries.Remove(resources);
+      }
+    }, TimeSpan.FromSeconds(30));
+
 
   private static DockingManager GetDock(ExecutionWorkspaceControl workspace) =>
     Assert.IsType<DockingManager>(Assert.Single(Assert.IsType<Grid>(workspace.Content).Children));

@@ -15,6 +15,7 @@ public partial class ProtocolUI
   private Window? _dockedProtocolLayoutHost;
   private bool _dockedProtocolLayoutReady;
   private bool _dockedProtocolSuspended;
+  private bool _dockedProtocolClosed;
   private bool _inspectionProtocolVisible;
 
   /// <summary>
@@ -25,7 +26,7 @@ public partial class ProtocolUI
 
   private void InitializeDockedProtocolWorkspace()
   {
-    if (string.IsNullOrWhiteSpace(DockedProtocolWorkspaceKey))
+    if (_dockedProtocolClosed || string.IsNullOrWhiteSpace(DockedProtocolWorkspaceKey))
       return;
 
     if (_dockedProtocolWorkspace == null)
@@ -58,7 +59,7 @@ public partial class ProtocolUI
 
     Dispatcher.BeginInvoke(new Action(() =>
     {
-      if (IsLoaded && IsVisible)
+      if (!_dockedProtocolClosed && IsLoaded && IsVisible)
         _dockedProtocolWorkspace?.SetFloatingWindowsVisible(true);
     }), DispatcherPriority.Loaded);
   }
@@ -101,7 +102,7 @@ public partial class ProtocolUI
 
   private void UpdateDockedInspectionProtocol(bool isVisible)
   {
-    if (_dockedProtocolWorkspace == null)
+    if (_dockedProtocolClosed || _dockedProtocolWorkspace == null)
       return;
 
     _dockedProtocolWorkspace.ShowPane(ExecutionWorkspacePane.Protocol, activate: false);
@@ -128,7 +129,7 @@ public partial class ProtocolUI
 
   private void DockedProtocol_VisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
   {
-    if (_dockedProtocolWorkspace == null || !IsLoaded)
+    if (_dockedProtocolClosed || _dockedProtocolWorkspace == null || !IsLoaded)
       return;
 
     if ((bool)args.NewValue)
@@ -187,6 +188,32 @@ public partial class ProtocolUI
       _dockedProtocolLayoutHost.Closing -= DockedProtocolHost_Closing;
 
     _dockedProtocolLayoutHost = null;
+  }
+
+  /// <summary>
+  /// Permanently releases the docking layout when its outer tab is closed, not just switched away.
+  /// Late results must not recreate any floating window for the closed view.
+  /// </summary>
+  internal void CloseDockedProtocolWorkspace()
+  {
+    if (_dockedProtocolClosed)
+      return;
+
+    if (!_dockedProtocolSuspended)
+      SaveDockedProtocolLayout();
+
+    _dockedProtocolClosed = true;
+    _dockedProtocolSuspended = true;
+    IsVisibleChanged -= DockedProtocol_VisibilityChanged;
+    DetachDockedProtocolLayoutHost();
+
+    if (_dockedProtocolWorkspace == null)
+      return;
+
+    // Replacing the AvalonDock layout releases both live and hidden floating window controls.
+    _dockedProtocolWorkspace.SetContent(ExecutionWorkspacePane.Protocol, null);
+    _dockedProtocolWorkspace.SetContent(ExecutionWorkspacePane.Result, null);
+    _dockedProtocolWorkspace.ResetLayout();
   }
 
   private void UnloadDockedProtocolWorkspace()
