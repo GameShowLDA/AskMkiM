@@ -22,6 +22,7 @@ public sealed class SystemSelfPanelTests(WpfApplicationFixture wpf)
         var protocol = Assert.IsType<ProtocolUI>(view.FindName("ProtocolUI"));
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
 
+        Assert.Equal("self-control-system", protocol.DockedProtocolWorkspaceKey);
         Assert.True(protocol.UseMetrologyExecutionButtonStyle);
         Assert.True(protocol.CanStartWithCurrentInputs);
         var card = Assert.IsType<Border>(protocol.ContentView);

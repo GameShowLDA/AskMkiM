@@ -800,14 +800,14 @@
                     </Grid>
                 </Border>
 
-                <Grid Grid.Column="1" Margin="6,2,8,8">
+                <Grid x:Name="ProtocolArea" Grid.Column="1" Margin="6,2,8,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition x:Name="ExecutionProtocolColumn" Width="*" MinWidth="100"/>
                         <ColumnDefinition x:Name="InspectionProtocolSplitterColumn" Width="Auto"/>
                         <ColumnDefinition x:Name="InspectionProtocolColumn" Width="0" MinWidth="0"/>
                     </Grid.ColumnDefinitions>
 
-                    <Grid Grid.Column="0">
+                    <Grid x:Name="ExecutionProtocolPanel" Grid.Column="0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
