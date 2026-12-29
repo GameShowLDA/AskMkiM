@@ -1,4 +1,5 @@
-﻿using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
+using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
@@ -197,7 +198,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
         }
 
         {
-          var m = Regex.Match(s.Substring(i), @"^\d+\s*С", RegexOptions.IgnoreCase);
+          var m = Regex.Match(s.Substring(i), "^" + TimeParser.TokenPattern, RegexOptions.IgnoreCase);
           if (m.Success)
           {
             toks.Add(new Tok(TokType.Time, m.Value.Trim(), i, m.Length));
@@ -346,6 +347,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
       for (int i = 0; i < arr.Length; i++)
         if (map.TryGetValue(arr[i], out var ru)) arr[i] = ru;
 
+      // Единицы времени должны сохранять исходные алиасы (ms, мc, с/c).
+      int star = s.IndexOf('*');
+      foreach (Match time in Regex.Matches(star < 0 ? s : s[..star], TimeParser.TokenPattern, RegexOptions.IgnoreCase))
+        s.CopyTo(time.Index, arr, time.Index, time.Length);
       return new string(arr);
     }
   }
@@ -362,7 +367,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
     /// <param name="input">Исходная строка.</param>
     /// <returns>Кортеж: часть СИ, часть ПИ и список ошибок.</returns>
     public static (string SiPart, string PiPart, List<string> Errors) SplitSiFromPiStrict(string input)
+      => SplitSiFromPiStrict(input, out _);
+
+    /// <summary>Возвращает также позицию начала второй стадии в ненормализованной по пробелам строке.</summary>
+    internal static (string SiPart, string PiPart, List<string> Errors) SplitSiFromPiStrict(string input, out int piOffset)
     {
+      piOffset = -1;
       var errors = new List<string>();
 
       if (string.IsNullOrWhiteSpace(input))
@@ -375,6 +385,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
         return ("", "", errors);
       }
 
+      piOffset = command.Length;
       string tail = input[command.Length..];
       int pointsStart = tail.IndexOf('*');
       string parameters = pointsStart < 0 ? tail : tail[..pointsStart];
@@ -398,6 +409,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
           splitIndex = voltage.Index;
       }
 
+      piOffset += splitIndex;
       return (NormalizeSi(tail[..splitIndex]), tail[splitIndex..].Trim(), errors);
     }
 
@@ -411,7 +423,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
       if (string.IsNullOrWhiteSpace(s)) return s?.Trim() ?? string.Empty;
       s = Regex.Replace(s, @"\s+", " ");  // все пробелы/табы -> один пробел
       s = Regex.Replace(s, @"\s+,", ","); // убрать пробел перед запятой
-      s = Regex.Replace(s, @",\s*", ", "); // после запятой — один пробел
+      s = Regex.Replace(s, @"(?<!\d),\s*|,(?!\d)\s*", ", "); // не разделяем десятичную запятую
       return s.Trim();
     }
   }

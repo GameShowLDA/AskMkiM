@@ -7,10 +7,13 @@ using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.Metadata.View.EditorHost.TextEditor;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandAnalyser.Parser.Vsh;
 using Ask.Engine.ControlCommandAnalyser.ComandBody;
 using Ask.Engine.ControlCommandAnalyser.Formatter.Base;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.Model.Pr;
+using Ask.Engine.ControlCommandAnalyser.Model.Ks;
 using Ask.Engine.ControlCommandAnalyser.Parser;
 using Ask.Engine.ControlCommandAnalyser.Validation;
 using System.Reflection;
@@ -112,6 +115,7 @@ namespace Ask.Engine.ControlCommandAnalyser
         var lines = model switch
         {
           UnknownCommandModel => NormalizeUnknownSourceLines(originalSourceLines[model]),
+          _ when PreserveInvalidTimeCommandSource(model) => NormalizeUnknownSourceLines(originalSourceLines[model]),
           CpCommandModel or CuCommandModel => NormalizeVerbatimBodySourceLines(
             originalSourceLines[model],
             model.CommandNumber,
@@ -123,6 +127,24 @@ namespace Ask.Engine.ControlCommandAnalyser
       }
 
       return string.Join(Environment.NewLine, formattedLines);
+    }
+
+    /// <summary>Сохраняет ошибочный параметр команды времени, чтобы форматирование не делало её допустимой.</summary>
+    private static bool PreserveInvalidTimeCommandSource(BaseCommandModel model)
+    {
+      if (model is not (SiCommandModel or PiCommandModel or PtCommandModel or OtCommandModel or
+        PrCommandModel or KsCommandModel or EhtCommandModel or PeCommandModel))
+        return false;
+
+      // Для преобразованной ПЭ не изменяем прежнее форматирование иных параметров ПР.
+      if (model.Warnings.Any(warning => warning.Code == WarningCode.Gen_PeToPrCommandAddedAutomatically))
+        return model.Errors.Any(error => error.Code == ErrorCode.Gen_UnrecognizedParameters &&
+          TimeParser.IsPotentialTimeOperand(error.SourceFragment));
+
+      static bool InvalidParameter(ErrorItem error) => error.Code is ErrorCode.Gen_UnrecognizedParameters
+        or ErrorCode.Pt_TimeOutOfRange or ErrorCode.Ot_TimeOutOfRange;
+      return model.Errors.Any(InvalidParameter) ||
+        model is PiCommandModel { SiCommand: { } si } && si.Errors.Any(InvalidParameter);
     }
 
     /// <summary>
@@ -580,6 +602,8 @@ namespace Ask.Engine.ControlCommandAnalyser
           }
         }
       }
+
+      TimeDiagnosticLocator.Attach(model, lines, startLine);
 
       // Parsers number their compacted input consecutively. Restore physical lines
       // after blank lines/comments have been removed by the preprocessor.

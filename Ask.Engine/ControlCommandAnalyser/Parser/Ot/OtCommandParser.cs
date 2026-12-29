@@ -56,14 +56,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Ot
     protected override string ParseParameters(OtCommandModel model, string remainder, ParameterContext ctx, List<string> lines)
       => OtParameterPipeline.Execute(model, remainder, ctx);
 
-    /// <summary>Проверяет диапазон времени ОТ без изменения исходной единицы в модели.</summary>
+    /// <summary>Проверяет диапазон времени ОТ в нормализованных секундах.</summary>
     protected override bool AfterParametersParsed(OtCommandModel model, string commandNumber,
       string mnemonic, int numberLine, List<string> lines, ref string remainder)
     {
       if (!string.IsNullOrWhiteSpace(model.TimeSource) && model.Time is double time)
       {
-        double milliseconds = TimeManager.IsMilliseconds(model.TimeSource) ? time : time * 1000;
-        if (!TimeManager.IsValidPointCommandTime(milliseconds))
+        if (!TimeManager.IsValidPointCommandTime(time))
           model.Errors.Add(OtErrors.TimeOutOfRange(numberLine, $"{commandNumber} {mnemonic}", model.TimeSource));
       }
       return true;

@@ -1,4 +1,5 @@
 using Ask.Core.Services.Errors.Translation;
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
 using Ask.Core.Shared.DTO.Executor;
@@ -10,6 +11,7 @@ using Ask.Engine.ControlCommandAnalyser.Attributes;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline;
 using static Ask.LogLib.LoggerUtility;
 using static System.Net.Mime.MediaTypeNames;
@@ -79,6 +81,24 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pe
       prModel.Scheme = SchemeManager.GetScheme(prModel, rmCommandModel, numberLine, ref prRemainder);
       UnparsedParametersManager.HandleUnparsedParameters(prModel, numberLine, prRemainder);
       AllowedKeysAttribute.ValidateKeysAndAttachErrors(prModel);
+
+      // Время не поддерживается ни в ПЭ, ни в ПР: сохраняем этот остаток, но не переносим
+      // остальные исходные ошибки ПЭ (конвертация ПР обрабатывает их по прежним правилам).
+      if (model.Errors.Any(error => error.Code == ErrorCode.Gen_UnrecognizedParameters &&
+        TimeParser.IsPotentialTimeOperand(error.SourceFragment)))
+      {
+        var timeErrors = prModel.Errors.Where(error => error.Code == ErrorCode.Gen_UnrecognizedParameters &&
+          TimeParser.IsPotentialTimeOperand(error.SourceFragment)).ToList();
+        if (timeErrors.Count > 0)
+        {
+          prModel.SourceLines = model.SourceLines.ToList();
+          foreach (var error in timeErrors)
+          {
+            error.Command = $"{commandNumber} {mnemonic}";
+            error.Description = error.Description.Replace("команде ПР", "команде ПЭ");
+          }
+        }
+      }
 
       LogInformation($"Завершён парсинг команды: {commandNumber} {mnemonic}");
       prModel.Warnings.Add(GeneralWarnings.PeToPrCommandAddedAutomatically(prModel.StartLineNumber, $"{prModel.CommandNumber} {prModel.Mnemonic}"));

@@ -48,10 +48,10 @@ public sealed class TranslationTestCatalogTests : IDisposable
   public void EhtArchiveDetectsCableChangesWithoutDiagnosticChanges()
   {
     var item = new TranslationTestCase(Guid.NewGuid(), "Сопротивление кабеля",
-      "10 ОК TEST\n30 РМ Х1/1-2=1.1.1-2\n40 ВШ *4Ш:1*\n50 ЭТ 0.15Ом, 1<Ом<2, 50мА, 100мс *Х1/1,Х1/2*\n90 КЦ\n", [],
+      "10 ОК TEST\n30 РМ Х1/1-2=1.1.1-2\n40 ВШ *4Ш:1*\n50 ЭТ 0.15Ом, 1<Ом<2, 50мА *Х1/1,Х1/2*\n90 КЦ\n", [],
       ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), new(1, "Нижняя граница, Ом", "1"),
         new(1, "Верхняя граница, Ом", "2"), new(1, "Кабель, Ом", "0.15"), new(1, "Ток, А", "0.05"),
-        new(1, "Выдержка, мс", "100"), new(1, "Схема", "Х1/1,Х1/2")]);
+        new(1, "Схема", "Х1/1,Х1/2")]);
     TranslationTestCatalog.Save(_root, "ЭТ", [item]);
     var saved = Assert.Single(TranslationTestCatalog.Read(_root, "ЭТ"));
     Assert.Equal(TranslationTestStatus.Passed, TranslationTestCatalog.Run(saved, command: "ЭТ").Status);
@@ -62,7 +62,7 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
   [Theory]
   [InlineData("ПТ", "Выдержка, с", "0.2")]
-  [InlineData("ОТ", "Выдержка, мс", "200")]
+  [InlineData("ОТ", "Выдержка, с", "0.2")]
   public void BusPointsArchiveKeepsTimingUnitAndPointOrder(string mnemonic, string timerField, string timerValue)
   {
     var item = new TranslationTestCase(Guid.NewGuid(), mnemonic,
@@ -149,13 +149,13 @@ public sealed class TranslationTestCatalogTests : IDisposable
 
   [Theory]
   [InlineData("КС", "0.2<кОм<0.22", "0.2<кОм<0.23")]
-  [InlineData("ПР", "R=3.3 кОм+-7%, 150мс", "R=3.3 кОм+-7%, 151мс")]
+  [InlineData("ПР", "R=3.3 кОм+-7%", "R=3.3 кОм+-8%")]
   public void ResistanceArchiveDetectsValueChangesWithoutDiagnostics(string command, string body, string changed)
   {
     TranslationTextField[] bounds = command == "КС"
       ? [new(1, "Нижняя граница, Ом", "200"), new(1, "Верхняя граница, Ом", "220")]
       : [new(1, "Номинал, Ом", "3300"), new(1, "Сообщение от, Ом", "3069"), new(1, "Сообщение до, Ом", "3531"),
-        new(1, "Разобщение от, Ом", "3531"), new(1, "Разобщение до, Ом", "∞"), new(1, "Выдержка, с", "0.15")];
+        new(1, "Разобщение от, Ом", "3531"), new(1, "Разобщение до, Ом", "∞")];
     var item = new TranslationTestCase(Guid.NewGuid(), "Сопротивление",
       $"10 ОК TEST\n30 РМ Ш3/35-53=1.2.35-53\n40 ВШ *2Ш:1*\n50 {command} {body} *Ш3/35,Ш3/53*Ш3/36,Ш3/37*\n90 КЦ\n", [],
       ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""), .. bounds, new(1, "Схема", "Ш3/35,Ш3/53 | Ш3/36,Ш3/37")],

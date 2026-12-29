@@ -23,9 +23,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
     internal static ParameterPipeline<PiCommandModel> Create(VoltageRange? acw = null, VoltageRange? dcw = null) =>
         new(new IParameterProcessor<PiCommandModel>[]
         {
+            Time<PiCommandModel>(),
             Keys<PiCommandModel>(),
             new PiVoltageProcessor(acw, dcw),
-            Time<PiCommandModel>(),
         });
 
     /// <summary>

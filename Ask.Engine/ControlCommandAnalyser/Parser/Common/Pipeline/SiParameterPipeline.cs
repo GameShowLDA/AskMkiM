@@ -22,10 +22,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
     internal static ParameterPipeline<SiCommandModel> Create(VoltageRange? referenceRange = null) =>
         new(new IParameterProcessor<SiCommandModel>[]
         {
+            Time<SiCommandModel>(),
             Keys<SiCommandModel>(),
             new SiVoltageProcessor(referenceRange),
             new SiResistanceProcessor(),
-            Time<SiCommandModel>(),
         });
 
     /// <summary>

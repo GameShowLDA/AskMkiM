@@ -10,6 +10,7 @@ using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.Metadata.Enums.UnitEnums;
 using Ask.Core.Shared.Metadata.Static.Delays;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandExecutor.BaseStrategies;
 using Ask.Engine.ControlCommandExecutor.BaseStrategies.Data;
 using Ask.Engine.ControlCommandExecutor.Execution;
@@ -192,7 +193,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       var commandName = $"{command.CommandNumber} {command.Mnemonic}";
       protocolModel.AddInformation(commandName, MeasurementMessages.BuildInsulationStrengthCommandSummary(
         selectedVoltage is double voltage ? $"{voltage}В" : command.VoltageSource,
-        command.TimeSource));
+        TimeManager.DisplayTime(command)!));
     }
 
     private async Task SettingBreakdown(IBreakdownTester breakDown, IUserInteractionService userMessageService, double time, double voltage, VoltageEnum.Type voltageType)

@@ -1,10 +1,11 @@
-﻿namespace Ask.Core.Shared.Interfaces.ParserInterfaces
+namespace Ask.Core.Shared.Interfaces.ParserInterfaces
 {
   /// <summary>
   /// Содержит информацию о времени.
   /// </summary>
   public interface IHasTime
   {
+    /// <summary>Числовое значение времени в секундах для команд с поддержкой времени.</summary>
     double? Time { get; set; }
 
     /// <summary>

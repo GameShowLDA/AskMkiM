@@ -280,13 +280,6 @@ public static class TranslationTestCatalog
       if (model.HigherLimitResistance is double high) yield return new(index, "Верхняя граница, Ом", Number(high));
       if (model.CabelResistance is double cable) yield return new(index, "Кабель, Ом", Number(cable));
       if (model.Amperage is double amps) yield return new(index, "Ток, А", Number(amps));
-      if (model.Time is double time)
-      {
-        string source = model.TimeSource ?? string.Empty;
-        bool milliseconds = source.EndsWith("мс", StringComparison.OrdinalIgnoreCase)
-          || source.EndsWith("мc", StringComparison.OrdinalIgnoreCase) || source.EndsWith("ms", StringComparison.OrdinalIgnoreCase);
-        yield return new(index, milliseconds ? "Выдержка, мс" : "Выдержка, с", Number(time));
-      }
       if (model.Scheme != null) yield return new(index, "Схема", CaptureScheme(model.Scheme));
     }
   }
@@ -324,11 +317,7 @@ public static class TranslationTestCatalog
         }
         if (pr.Time is double time)
         {
-          // TimeProcessor keeps the magnitude and the source unit separately.
-          bool milliseconds = pr.TimeSource?.EndsWith("мс", StringComparison.OrdinalIgnoreCase) == true
-            || pr.TimeSource?.EndsWith("мc", StringComparison.OrdinalIgnoreCase) == true
-            || pr.TimeSource?.EndsWith("ms", StringComparison.OrdinalIgnoreCase) == true;
-          yield return new(index, "Выдержка, с", Number(milliseconds ? time / 1000 : time));
+          yield return new(index, "Выдержка, с", Number(time));
         }
         if (pr.Amperage is double current) yield return new(index, "Ток, А", Number(current));
         if (pr.Scheme != null) yield return new(index, "Схема", CaptureScheme(pr.Scheme));
@@ -350,10 +339,7 @@ public static class TranslationTestCatalog
       yield return new(index, "Ключи", CaptureKeys(model.AlgorithmKey));
       if (timer.Time is double time)
       {
-        var source = timer.TimeSource ?? string.Empty;
-        bool milliseconds = source.EndsWith("ms", StringComparison.OrdinalIgnoreCase)
-          || source.EndsWith("мс", StringComparison.OrdinalIgnoreCase) || source.EndsWith("мc", StringComparison.OrdinalIgnoreCase);
-        yield return new(index, !connect && milliseconds ? "Выдержка, мс" : "Выдержка, с",
+        yield return new(index, "Выдержка, с",
           time.ToString("G15", CultureInfo.InvariantCulture));
       }
       foreach (var (bus, points) in buses)

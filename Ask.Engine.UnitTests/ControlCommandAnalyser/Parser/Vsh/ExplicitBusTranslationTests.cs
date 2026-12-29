@@ -381,20 +381,20 @@ public sealed class ExplicitBusTranslationTests
   }
 
   [Theory]
-  [InlineData("5мс", 5)]
-  [InlineData("99990мс", 99990)]
+  [InlineData("5мс", 0.005)]
+  [InlineData("99990мс", 99.99)]
   [InlineData("0,005с", 0.005)]
   [InlineData("99,99с", 99.99)]
-  [InlineData("5ms", 5)]
-  [InlineData("5мc", 5)]
-  public void OtAcceptsTimeAtAllowedBoundariesAndKeepsRawUnits(string time, double expectedRawTime)
+  [InlineData("5ms", 0.005)]
+  [InlineData("5мc", 0.005)]
+  public void OtAcceptsTimeAtAllowedBoundariesAndKeepsRawUnits(string time, double expectedSeconds)
   {
     var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
       new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
     var result = analyzer.BuildTranslation($"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ОТ {time} *А2:1*\n90 КЦ");
     var model = Assert.Single(result.Models.OfType<OtCommandModel>());
     Assert.Empty(model.Errors);
-    Assert.Equal(expectedRawTime, model.Time);
+    Assert.Equal(expectedSeconds, model.Time);
     Assert.Equal(time, model.TimeSource);
     Assert.Equal("1.3.1", Assert.Single(model.BusPointsDictionary[SwitchingBus.A2]).ToString());
   }
