@@ -134,6 +134,93 @@ public sealed class CommandTimeUnitsTests
     Assert.Contains(reparsed.Errors, e => e.Code == ErrorCode.Gen_UnrecognizedParameters && e.SourceFragment?.Contains(time) == true);
   }
 
+  public static IEnumerable<object[]> MalformedDurations()
+  {
+    foreach (string command in new[] { "ПТ", "ОТ", "СИ", "ПИ-СИ", "ПИ", "ПР", "КС", "ЭТ", "ПЭ" })
+      foreach (string time in new[] { "-5с", "1..5с", "+5с", "1,,5с", "1000ч", "1", "мс", "с" })
+        yield return new object[] { command, time };
+  }
+
+  [Theory]
+  [MemberData(nameof(MalformedDurations))]
+  public void MalformedTimeCannotBecomeValidByFormatting(string command, string time)
+  {
+    var analyzer = command switch
+    {
+      "ПТ" or "ОТ" => CommandTranslationManager.CreateBusPointsRegressionAnalyzer(),
+      "СИ" or "ПИ-СИ" or "ПИ" => CommandTranslationManager.CreatePiRegressionAnalyzer(),
+      _ => CommandTranslationManager.CreateResistanceRegressionAnalyzer()
+    };
+    string source = command switch
+    {
+      "ПТ" or "ОТ" => $"10 ОК TEST\n30 РМ 1-2=1.1.1-2\n50 {command} {time}\n90 КЦ",
+      "СИ" => Program($"СИ R>20МОм,100В,{time}"),
+      "ПИ-СИ" => Program($"ПИ R>20МОм,100В,{time} 438В,1с"),
+      "ПИ" => Program($"ПИ R>20МОм,100В,5с 438В,{time}"),
+      "ПР" => Program($"ПР Ом<20, {time}"),
+      "КС" => Program($"КС Ом<20, {time}"),
+      "ЭТ" => Program($"ЭТ 0.15Ом,1<Ом<2,50мА,{time}"),
+      _ => Program($"ПЭ {time}")
+    };
+    var first = Assert.Single(analyzer.BuildTranslation(source).Models, model => model.CommandNumber == "50");
+    Assert.NotEmpty(first.Errors);
+    var originalLine = source.Split('\n').Single(line => line.StartsWith("50 "));
+    string formatted = analyzer.BuildFormattedSourceText(source);
+    Assert.Contains(originalLine, formatted);
+    Assert.NotEmpty(Assert.Single(analyzer.BuildTranslation(formatted).Models, model => model.CommandNumber == "50").Errors);
+  }
+
+  [Theory]
+  [InlineData("ПТ", "-5с")]
+  [InlineData("ОТ", "1..5с")]
+  [InlineData("ПТ", "+5с")]
+  [InlineData("ОТ", "1,,5с")]
+  public void MalformedTimeWithValidPointBlockCannotBecomeUntimedOperation(string command, string time)
+  {
+    var analyzer = CommandTranslationManager.CreateBusPointsRegressionAnalyzer();
+    string line = $"50 {command} {time} *A1:1*";
+    string source = $"10 ОК TEST\n30 РМ 1-2=1.1.1-2\n{line}\n90 КЦ";
+    var first = Assert.Single(analyzer.BuildTranslation(source).Models, model => model.CommandNumber == "50");
+    Assert.NotEmpty(first.Errors);
+    string formatted = analyzer.BuildFormattedSourceText(source);
+    Assert.Contains(line, formatted);
+    Assert.NotEmpty(Assert.Single(analyzer.BuildTranslation(formatted).Models, model => model.CommandNumber == "50").Errors);
+  }
+
+  [Theory]
+  [InlineData("Ом<20", ErrorCode.Gen_UnrecognizedParameters, null)]
+  [InlineData("10<Ом<20", ErrorCode.Gen_UnrecognizedParameters, null)]
+  [InlineData("40мА", null, WarningCode.Gen_IgnoreAmperage)]
+  [InlineData("5В", null, WarningCode.Gen_IgnoreVoltage)]
+  [InlineData("Т", null, null)]
+  public void PeRetainsExistingNonTimeConversionDiagnostics(string parameters, ErrorCode? error, WarningCode? warning)
+  {
+    var source = $"10 ОК TEST\n30 РМ Х1/1-4=1.1.1-4\n210 ПЭ {parameters} *Х1/1,Х1/2*Х1/3,Х1/4*\n900 КЦ";
+    var model = Assert.Single(CommandTranslationManager.CreateResistanceRegressionAnalyzer().BuildTranslation(source).Models, m => m.CommandNumber == "210");
+    if (error.HasValue)
+    {
+      Assert.Equal(error.Value, Assert.Single(model.Errors).Code);
+      Assert.Equal("Ом<80", Assert.Single(model.Errors).SourceFragment);
+    }
+    else Assert.Empty(model.Errors);
+    Assert.Contains(model.Warnings, w => w.Code == WarningCode.Gen_PeToPrCommandAddedAutomatically);
+    if (warning.HasValue) Assert.Contains(model.Warnings, w => w.Code == warning);
+    Assert.Equal(warning.HasValue ? 2 : 1, model.Warnings.Count);
+  }
+
+  [Theory]
+  [InlineData("ИЕ 18<мкФ<22,1с", "1с", true)]
+  [InlineData("НЭ 0.5<В<0.7,1000мс", "1000мс", false)]
+  public void UnrelatedCommandsKeepPreexistingFormatting(string command, string time, bool capacity)
+  {
+    var analyzer = capacity ? CommandTranslationManager.CreateIeRegressionAnalyzer()
+      : CommandTranslationManager.CreateVshRegressionAnalyzer();
+    var source = $"10 ОК TEST\n30 РМ Х1/1-2=1.2.1-2\n40 ВШ *2Ш:1*\n50 {command} *Х1/1,Х1/2*\n90 КЦ";
+    var initial = Assert.Single(analyzer.BuildTranslation(source).Models, model => model.CommandNumber == "50");
+    Assert.Contains(initial.Errors, error => error.Code == ErrorCode.Gen_UnrecognizedParameters);
+    Assert.DoesNotContain(time, analyzer.BuildFormattedSourceText(source));
+  }
+
   [Theory]
   [InlineData("ПР Ом<20, 100мс")]
   [InlineData("КС Ом<20, 1с")]

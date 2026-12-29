@@ -8,6 +8,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
   public class TimeParser
   {
     internal const string TokenPattern = @"(?<![^\s,;])(?<val>\d+(?:[.,]\d+)?)\s*(?<unit>(?:м[сc]|ms|с|c))\b";
+
+    /// <summary>Проверяет остаток ПЭ перед преобразованием: возможная неверная выдержка, не её разбор.</summary>
+    internal static bool IsPotentialTimeOperand(string? source) => Regex.IsMatch(source ?? string.Empty,
+      @"(?:^|[\s,;])(?:[+-]*\d+(?:[.,+-]\d*)*(?:\s*\p{L}+)?|[+-]+|м[сc]|ms|с|c)(?=$|[\s,;])",
+      RegexOptions.IgnoreCase);
     /// <summary>
     /// Парсит выражение времени вида "10мс", "200 ms", "5 с".
     /// </summary>

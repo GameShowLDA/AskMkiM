@@ -82,17 +82,23 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pe
       UnparsedParametersManager.HandleUnparsedParameters(prModel, numberLine, prRemainder);
       AllowedKeysAttribute.ValidateKeysAndAttachErrors(prModel);
 
-      // Не теряем ошибки исходной ПЭ при преобразовании в ПР.
-      foreach (var error in model.Errors)
-      {
-        var duplicate = prModel.Errors.FindIndex(other => other.Code == error.Code && other.SourceFragment == error.SourceFragment);
-        if (duplicate >= 0) prModel.Errors[duplicate] = error;
-        else prModel.Errors.Add(error);
-      }
-
+      // Время не поддерживается ни в ПЭ, ни в ПР: сохраняем этот остаток, но не переносим
+      // остальные исходные ошибки ПЭ (конвертация ПР обрабатывает их по прежним правилам).
       if (model.Errors.Any(error => error.Code == ErrorCode.Gen_UnrecognizedParameters &&
-        CommonParameterParser.TimeParser.ParseTime(error.SourceFragment ?? string.Empty).Value != null))
-        prModel.SourceLines = model.SourceLines.ToList();
+        TimeParser.IsPotentialTimeOperand(error.SourceFragment)))
+      {
+        var timeErrors = prModel.Errors.Where(error => error.Code == ErrorCode.Gen_UnrecognizedParameters &&
+          TimeParser.IsPotentialTimeOperand(error.SourceFragment)).ToList();
+        if (timeErrors.Count > 0)
+        {
+          prModel.SourceLines = model.SourceLines.ToList();
+          foreach (var error in timeErrors)
+          {
+            error.Command = $"{commandNumber} {mnemonic}";
+            error.Description = error.Description.Replace("команде ПР", "команде ПЭ");
+          }
+        }
+      }
 
       LogInformation($"Завершён парсинг команды: {commandNumber} {mnemonic}");
       prModel.Warnings.Add(GeneralWarnings.PeToPrCommandAddedAutomatically(prModel.StartLineNumber, $"{prModel.CommandNumber} {prModel.Mnemonic}"));
