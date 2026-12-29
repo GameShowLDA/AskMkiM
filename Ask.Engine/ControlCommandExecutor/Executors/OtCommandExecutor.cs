@@ -6,6 +6,7 @@ using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Engine.Base.GroupMethod;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandExecutor.Execution;
 using Ask.Engine.ControlCommandExecutor.BaseStrategies;
 
@@ -97,10 +98,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
     /// <summary>ОТ хранит числовую часть времени в исходных единицах, поэтому учитываем суффикс.</summary>
     private async Task DelayAsync(double? time, string? timeSource, IUserInteractionService interactionService)
     {
-      bool milliseconds = timeSource?.EndsWith("мс", StringComparison.OrdinalIgnoreCase) == true ||
-        timeSource?.EndsWith("мc", StringComparison.OrdinalIgnoreCase) == true ||
-        timeSource?.EndsWith("ms", StringComparison.OrdinalIgnoreCase) == true;
-      double seconds = (time ?? 0) / (milliseconds ? 1000 : 1);
+      double seconds = (time ?? 0) / (TimeManager.IsMilliseconds(timeSource) ? 1000 : 1);
       await ExecutionMessages.PublishDelayBeforeEnablingAsync(seconds, interactionService);
       await interactionService.DelayWithPauseAsync(TimeSpan.FromSeconds(seconds));
     }

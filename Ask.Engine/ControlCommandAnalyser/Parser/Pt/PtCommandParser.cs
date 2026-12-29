@@ -84,14 +84,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pt
         return true;
       }
 
-      bool isMilliseconds = model.TimeSource.EndsWith("ms", StringComparison.OrdinalIgnoreCase)
-        || model.TimeSource.EndsWith("мс", StringComparison.OrdinalIgnoreCase)
-        || model.TimeSource.EndsWith("мc", StringComparison.OrdinalIgnoreCase);
-
-      double milliseconds = isMilliseconds ? model.Time.Value : model.Time.Value * 1000;
+      double milliseconds = TimeManager.IsMilliseconds(model.TimeSource) ? model.Time.Value : model.Time.Value * 1000;
       model.Time = milliseconds / 1000;
 
-      if (milliseconds is < 5 or > 99990)
+      if (!TimeManager.IsValidPointCommandTime(milliseconds))
       {
         model.Errors.Add(PtErrors.TimeOutOfRange(
           numberLine,

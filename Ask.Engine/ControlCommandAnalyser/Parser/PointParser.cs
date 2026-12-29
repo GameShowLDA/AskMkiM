@@ -511,7 +511,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
 
       var sourceToken = token;
       token = NormalizeRangeToken(token);
-      // A step belongs to the scheme's range, not to a bus or an exclusion list.
+      // Шаг разрешён для ССИРТ и списков точек шинных команд, но не для исключений.
       if (model != null && (token.Contains('(') || token.Contains(')')))
         return ExpandSteppedRange(token, sourceToken, errors, model);
 
@@ -890,7 +890,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     public static (Dictionary<SwitchingBus, List<PointModel>>, List<ErrorItem>)
     ParseBusPoints(string expr, RmCommandModel rmCommandModel,
                    int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus = null,
-                   bool deferBusValidation = false)
+                   bool deferBusValidation = false, BaseCommandModel model = null)
     {
       if (!HasPointsMap(rmCommandModel))
         return (null, null);
@@ -913,7 +913,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         if (!TryParseBusSegment(seg, out var bus, out var pointsPart, errors))
           continue;
 
-        var tokens = ExpandBusTokens(pointsPart, errors);
+        var tokens = ExpandBusTokens(pointsPart, errors, model);
         ProcessBusTokens(tokens, bus, rmCommandModel, buses, errors, lineNumber, command, referenceBus, deferBusValidation);
       }
 
@@ -965,7 +965,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// <summary>
     /// Разбивает точки и раскрывает диапазоны.
     /// </summary>
-    private static List<string> ExpandBusTokens(string pointsPart, List<ErrorItem> errors)
+    private static List<string> ExpandBusTokens(string pointsPart, List<ErrorItem> errors, BaseCommandModel model)
     {
       var rawTokens = pointsPart.Split(',').Select(CleanToken).ToList();
       if (rawTokens.Any(string.IsNullOrEmpty))
@@ -979,7 +979,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       foreach (var tok in rawTokens)
       {
         if (tok.Contains('-'))
-          expanded.AddRange(ExpandRangeToken(tok, errors));
+          expanded.AddRange(ExpandRangeToken(tok, errors, model));
         else
           expanded.Add(tok);
       }
