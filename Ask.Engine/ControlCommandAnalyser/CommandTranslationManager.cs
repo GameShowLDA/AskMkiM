@@ -7,6 +7,7 @@ using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.Metadata.View.EditorHost.TextEditor;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandAnalyser.Parser.Vsh;
 using Ask.Engine.ControlCommandAnalyser.ComandBody;
 using Ask.Engine.ControlCommandAnalyser.Formatter.Base;
@@ -601,6 +602,8 @@ namespace Ask.Engine.ControlCommandAnalyser
           }
         }
       }
+
+      TimeDiagnosticLocator.Attach(model, lines, startLine);
 
       // Parsers number their compacted input consecutively. Restore physical lines
       // after blank lines/comments have been removed by the preprocessor.

@@ -367,7 +367,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
     /// <param name="input">Исходная строка.</param>
     /// <returns>Кортеж: часть СИ, часть ПИ и список ошибок.</returns>
     public static (string SiPart, string PiPart, List<string> Errors) SplitSiFromPiStrict(string input)
+      => SplitSiFromPiStrict(input, out _);
+
+    /// <summary>Возвращает также позицию начала второй стадии в ненормализованной по пробелам строке.</summary>
+    internal static (string SiPart, string PiPart, List<string> Errors) SplitSiFromPiStrict(string input, out int piOffset)
     {
+      piOffset = -1;
       var errors = new List<string>();
 
       if (string.IsNullOrWhiteSpace(input))
@@ -380,6 +385,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
         return ("", "", errors);
       }
 
+      piOffset = command.Length;
       string tail = input[command.Length..];
       int pointsStart = tail.IndexOf('*');
       string parameters = pointsStart < 0 ? tail : tail[..pointsStart];
@@ -403,6 +409,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
           splitIndex = voltage.Index;
       }
 
+      piOffset += splitIndex;
       return (NormalizeSi(tail[..splitIndex]), tail[splitIndex..].Trim(), errors);
     }
 

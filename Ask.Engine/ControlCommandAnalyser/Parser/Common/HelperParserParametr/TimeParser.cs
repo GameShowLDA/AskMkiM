@@ -29,19 +29,27 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
     /// <summary>Извлекает время и сохраняет исходную запись, не затрагивая параметры в скобках.</summary>
     internal (string? Value, string? Unit, string Remainder) ParseTime(string input, out string? source)
     {
-      foreach (Match match in Regex.Matches(input, TokenPattern, RegexOptions.IgnoreCase))
+      var match = FindTimeToken(input);
+      if (match != null)
       {
-        var prefix = input[..match.Index];
-        if (prefix.Count(c => c == '(') > prefix.Count(c => c == ')'))
-          continue;
-
         source = match.Value;
         return (match.Groups["val"].Value, match.Groups["unit"].Value.ToLowerInvariant(),
           input.Remove(match.Index, match.Length).Trim());
       }
-
       source = null;
       return (null, null, input);
+    }
+
+    /// <summary>Находит фактически извлекаемый токен времени без удаления исходных символов.</summary>
+    internal static Match? FindTimeToken(string input)
+    {
+      foreach (Match match in Regex.Matches(input, TokenPattern, RegexOptions.IgnoreCase))
+      {
+        var prefix = input[..match.Index];
+        if (prefix.Count(c => c == '(') <= prefix.Count(c => c == ')'))
+          return match;
+      }
+      return null;
     }
   }
 }
