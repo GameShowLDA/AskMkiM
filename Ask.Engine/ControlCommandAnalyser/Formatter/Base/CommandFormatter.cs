@@ -1,3 +1,4 @@
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
 using Ask.Core.Shared.DTO.Executor;
 using Ask.Core.Shared.Interfaces.ExecutionInterfaces;
@@ -143,10 +144,19 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
       return CommandsModel.GetRMModel() != null;
     }
 
+    /// <summary>Отображает диагностику заданных точек вместо неполного или отсутствующего физического плана.</summary>
     protected static IEnumerable<string> FormatBusPointGroups(
+      BaseCommandModel model,
       Dictionary<SwitchingBus, List<PointModel>> busPoints,
       string title)
     {
+      if (!string.IsNullOrWhiteSpace(model.PointsSourse?.Trim('*')) && model.Errors.Count > 0)
+      {
+        foreach (var error in model.Errors.DistinctBy(error => (error.Code, error.Description)))
+          yield return $"\t! {error.Code?.GetTag() ?? "Ошибка"}: {error.Description}";
+        yield break;
+      }
+
       if (busPoints.Count == 0)
       {
         yield return $"{title} не заданы!";
@@ -159,11 +169,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
 
         foreach (var point in bus.Value)
         {
-          string rmAddress = point.LegacyRmAddress ?? point.RmAddress;
-          if (rmAddress is not null && rmAddress != point.ToString())
-            yield return $"\t\t{point.Mnemonic} = {point} (РМ: {rmAddress})";
-          else
-            yield return $"\t\t{point.Mnemonic} = {point}";
+          yield return $"\t\t{SchemeFormatter.FormatPoint(point)}";
         }
       }
     }

@@ -23,7 +23,9 @@ public sealed class ExplicitBusTranslationTests
     Assert.Equal(new[] { "1.2.1", "1.2.3", "1.2.4" }, groups[SwitchingBus.A2].Select(p => p.ToString()));
     Assert.Equal(new[] { "1", "3", "4" }, groups[SwitchingBus.A2].Select(p => p.Mnemonic));
     Assert.Equal("1.1.1", Assert.Single(groups[SwitchingBus.B1]).ToString());
-    Assert.Contains("1.2.3", result.FormattedText);
+    Assert.Contains("3[1.2.3]", result.FormattedText);
+    Assert.Contains("1[1.1.1]", result.FormattedText);
+    Assert.DoesNotContain("3 = 1.2.3", result.FormattedText);
   }
 
   [Theory]
@@ -70,20 +72,24 @@ public sealed class ExplicitBusTranslationTests
     Assert.Equal("1.6.1", pt.BusPointsDictionary[SwitchingBus.A2][0].RmAddress);
   }
 
-  [Fact]
-  public void CompatibilityModeKeepsOriginalAndActualRmAddresses()
+  [Theory]
+  [InlineData("ПТ")]
+  [InlineData("ОТ")]
+  public void CompatibilityModeKeepsOriginalAndActualRmAddresses(string mnemonic)
   {
     var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
       new BusInventory([1], [], [Module(1, 6, 1), Module(1, 9, 2)]), legacy: true);
-    string source = "10 ОК TEST\n30 РМ 1=1.1.1\n40 ВШ 4Ш\n50 ПТ *А2:1*\n90 КЦ";
+    string source = $"10 ОК TEST\n30 РМ 1=1.1.1\n40 ВШ 4Ш\n50 {mnemonic} *А2:1*\n90 КЦ";
     var result = analyzer.BuildTranslation(source);
-    var pt = Assert.Single(result.Models.OfType<PtCommandModel>());
-    Assert.Empty(pt.Errors);
-    var point = Assert.Single(pt.BusPointsDictionary[SwitchingBus.A2]);
+    var command = result.Models.Single(m => m.Mnemonic == mnemonic);
+    Assert.Empty(command.Errors);
+    var groups = command is PtCommandModel pt ? pt.BusPointsDictionary : Assert.IsType<OtCommandModel>(command).BusPointsDictionary;
+    var point = Assert.Single(groups[SwitchingBus.A2]);
     Assert.Equal("1.9.1", point.ToString());
     Assert.Equal("1.6.1", point.RmAddress);
     Assert.Equal("1.1.1", point.LegacyRmAddress);
-    Assert.Contains("1.9.1 (РМ: 1.1.1)", result.FormattedText);
+    Assert.Contains("1[1.9.1]", result.FormattedText);
+    Assert.DoesNotContain("(РМ: 1.1.1)", result.FormattedText);
   }
 
   [Fact]
@@ -223,16 +229,63 @@ public sealed class ExplicitBusTranslationTests
   }
 
   [Theory]
-  [InlineData("ПТ", "Точки, подключаемые к шине не заданы!")]
-  [InlineData("ОТ", "Точки, отключаемые от шины не заданы!")]
-  public void InvalidExplicitBusFormatsMissingPointsInRussian(string mnemonic, string expected)
+  [InlineData("ПТ", "*А3:2*", ErrorCode.Gen_BusPointConfiguration)]
+  [InlineData("ОТ", "*А3:2*", ErrorCode.Gen_BusPointConfiguration)]
+  [InlineData("ПТ", "*А2:1,99*", ErrorCode.Gen_UnknownPoint)]
+  [InlineData("ОТ", "*А2:1,99*", ErrorCode.Gen_UnknownPoint)]
+  public void InvalidExplicitBusFormatsConcreteDiagnostic(string mnemonic, string expression, ErrorCode code)
   {
     var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
-      new BusInventory([1], [], [Module(1, 1, 1), Module(1, 2, 2)]));
-    string source = $"10 ОК TEST\n30 РМ 1-6=1.1.1-6\n40 ВШ 4Ш\n50 {mnemonic} *А3:2*\n90 КЦ";
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 {mnemonic} {expression}\n90 КЦ";
     var result = analyzer.BuildTranslation(source);
-    Assert.NotEmpty(result.Models.Single(m => m.Mnemonic == mnemonic).Errors);
-    Assert.Contains(expected, result.FormattedText);
+    var command = result.Models.Single(m => m.Mnemonic == mnemonic);
+    var error = Assert.Single(command.Errors.Where(e => e.Code == code));
+    Assert.Contains($"! {code.GetTag()}: {error.Description}", result.FormattedText);
+    Assert.DoesNotContain("не заданы!", result.FormattedText);
+    Assert.DoesNotContain("1[1.3.1]", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("ПТ", "Точки, подключаемые к шине не заданы!")]
+  [InlineData("ОТ", "Точки, отключаемые от шины не заданы!")]
+  public void GenuinelyEmptyBusPointsKeepMissingPointsMessage(string mnemonic, string expected)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 {mnemonic} **\n90 КЦ";
+    Assert.Contains(expected, analyzer.BuildTranslation(source).FormattedText);
+  }
+
+  [Theory]
+  [InlineData("ПТ")]
+  [InlineData("ОТ")]
+  public void FormatsCompoundPointNamesAndMultipleBuses(string mnemonic)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ Х1:1-3=1.2.1-3\n40 ВШ 4Ш:1\n50 {mnemonic} *A2:Х1:2*B1:Х1:2*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.Empty(result.Models.Single(m => m.Mnemonic == mnemonic).Errors);
+    Assert.Contains("Х1:2[1.3.2]", result.FormattedText);
+    Assert.Contains("Х1:2[1.2.2]", result.FormattedText);
+    Assert.DoesNotContain("\t\tХ1:2 = ", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("ПТ")]
+  [InlineData("ОТ")]
+  public void CriticalRmVshErrorDoesNotPresentAnUnresolvedPlan(string mnemonic)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1=1.2.1 2=1.3.1\n40 ВШ 4Ш:1\n50 {mnemonic} *А2:1*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.Contains(result.Models.SelectMany(model => model.Errors), error => error.Code == ErrorCode.Vsh_AuxiliaryModuleInRm);
+    var command = result.Models.Single(m => m.Mnemonic == mnemonic);
+    Assert.Contains(command.Errors, error => error.Code == ErrorCode.Gen_BusPointConfiguration);
+    Assert.Empty(command is PtCommandModel pt ? pt.BusPointsDictionary : Assert.IsType<OtCommandModel>(command).BusPointsDictionary);
+    Assert.DoesNotContain("1[1.2.1]", result.FormattedText);
   }
 
   private static RelaySwitchModuleDto Module(int chassis, int number, int pairs) =>

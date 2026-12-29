@@ -41,7 +41,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
     {
       var points = string.Join(
         ",",
-        chain.PointModels.Select(point => $"{point.Mnemonic}[{point}]"));
+        chain.PointModels.Select(FormatPoint));
 
       return $"{indent}{index}. *{points}";
     }
@@ -112,13 +112,16 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
       }
     }
 
+    /// <summary>Формат точки ССИРТ: логическое имя и реальный адрес в квадратных скобках.</summary>
+    public static string FormatPoint(PointModel point) => $"{point.Mnemonic}[{point}]";
+
     public static string FormatPointList(
       IEnumerable<PointModel> points,
       string separator)
     {
       return string.Join(
         separator,
-        points.Select(point => $"{point.Mnemonic}[{point}]"));
+        points.Select(FormatPoint));
     }
 
     public static IEnumerable<string> FormatCommutationRackStructure(IHasRackStructure model)

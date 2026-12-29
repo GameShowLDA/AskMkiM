@@ -15,7 +15,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter
 
       yield return TimeFormatter.FormatTime(pt, "Время подключения точек");
 
-      foreach (var line in FormatBusPointGroups(pt.BusPointsDictionary, "\tТочки, подключаемые к шине"))
+      foreach (var line in FormatBusPointGroups(pt, pt.BusPointsDictionary, "\tТочки, подключаемые к шине"))
       {
         yield return line;
       }

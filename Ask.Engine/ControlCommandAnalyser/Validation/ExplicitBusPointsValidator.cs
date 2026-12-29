@@ -1,3 +1,4 @@
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
@@ -21,6 +22,31 @@ internal static class ExplicitBusPointsValidator
       ViCommandModel vi => vi.PositiveBus.HasValue,
       _ => false,
     });
+
+  /// <summary>Не публикует логические адреса как физические, если критическая ошибка РМ/ВШ остановила разрешение.</summary>
+  internal static void DiscardUnresolvedPoints(IReadOnlyList<BaseCommandModel> models)
+  {
+    var invalid = models.FirstOrDefault(model => model is RmCommandModel or VshCommandModel &&
+      model.Errors.Any(CriticalTranslationErrorClassifier.IsCriticalStructural));
+    if (invalid is null)
+      return;
+
+    foreach (var model in models)
+    {
+      var points = model switch
+      {
+        PtCommandModel pt => pt.BusPointsDictionary,
+        OtCommandModel ot => ot.BusPointsDictionary,
+        _ => null,
+      };
+      if (points is null || points.Count == 0)
+        continue;
+      points.Clear();
+      model.Errors.Add(GeneralErrors.BusPointConfiguration(
+        $"Не удалось разрешить физические адреса шин: команда {invalid.CommandNumber} {invalid.Mnemonic} содержит критическую ошибку.",
+        model.PointsSourse, model.StartLineNumber, $"{model.CommandNumber} {model.Mnemonic}"));
+    }
+  }
 
   /// <summary>Проверяет и разрешает адреса после формирования явной или автоматической ВШ.</summary>
   internal static void Resolve(IReadOnlyList<BaseCommandModel> models)

@@ -121,6 +121,8 @@ public partial class CommandTranslationManager
       ExplicitBusPointsValidator.Resolve(models);
       CkCommandValidator.ValidateVshCompatibility(models, unresolvedGeneratedVsh);
     }
+    else
+      ExplicitBusPointsValidator.DiscardUnresolvedPoints(models);
     CommandPostAnalyzer.Analyze(models);
     cancellationToken.ThrowIfCancellationRequested();
 
