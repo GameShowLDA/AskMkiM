@@ -38,13 +38,14 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
       ChainModel chain,
       int index,
       string indent = "\t\t")
-    {
-      var points = string.Join(
-        ",",
-        chain.PointModels.Select(point => $"{point.Mnemonic}[{point}]"));
+      => FormatChain(chain.PointModels, index, indent);
 
-      return $"{indent}{index}. *{points}";
-    }
+    /// <summary>Формирует одну нумерованную цепочку ССИРТ из списка точек.</summary>
+    public static string FormatChain(
+      IEnumerable<PointModel> points,
+      int index,
+      string indent = "\t\t")
+      => $"{indent}{index}. *{FormatPointList(points, ",")}";
 
     public static IEnumerable<string> FormatBusPoints(
       List<SwitchingBus>? buses,
@@ -112,13 +113,16 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
       }
     }
 
+    /// <summary>Формат точки ССИРТ: логическое имя и реальный адрес в квадратных скобках.</summary>
+    public static string FormatPoint(PointModel point) => $"{point.Mnemonic}[{point}]";
+
     public static string FormatPointList(
       IEnumerable<PointModel> points,
       string separator)
     {
       return string.Join(
         separator,
-        points.Select(point => $"{point.Mnemonic}[{point}]"));
+        points.Select(FormatPoint));
     }
 
     public static IEnumerable<string> FormatCommutationRackStructure(IHasRackStructure model)

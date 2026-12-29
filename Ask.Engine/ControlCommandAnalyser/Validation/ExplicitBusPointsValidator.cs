@@ -1,9 +1,11 @@
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
 using Ask.Core.Shared.DTO.Executor;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.Parser;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 
 namespace Ask.Engine.ControlCommandAnalyser.Validation;
@@ -22,6 +24,31 @@ internal static class ExplicitBusPointsValidator
       _ => false,
     });
 
+  /// <summary>Не публикует логические адреса как физические, если критическая ошибка РМ/ВШ остановила разрешение.</summary>
+  internal static void DiscardUnresolvedPoints(IReadOnlyList<BaseCommandModel> models)
+  {
+    var invalid = models.FirstOrDefault(model => model is RmCommandModel or VshCommandModel &&
+      model.Errors.Any(CriticalTranslationErrorClassifier.IsCriticalStructural));
+    if (invalid is null)
+      return;
+
+    foreach (var model in models)
+    {
+      var points = model switch
+      {
+        PtCommandModel pt => pt.BusPointsDictionary,
+        OtCommandModel ot => ot.BusPointsDictionary,
+        _ => null,
+      };
+      if (points is null || points.Count == 0)
+        continue;
+      points.Clear();
+      model.Errors.Add(GeneralErrors.BusPointConfiguration(
+        $"Не удалось разрешить физические адреса шин: команда {invalid.CommandNumber} {invalid.Mnemonic} содержит критическую ошибку.",
+        model.PointsSourse, model.StartLineNumber, $"{model.CommandNumber} {model.Mnemonic}"));
+    }
+  }
+
   /// <summary>Проверяет и разрешает адреса после формирования явной или автоматической ВШ.</summary>
   internal static void Resolve(IReadOnlyList<BaseCommandModel> models)
   {
@@ -32,6 +59,7 @@ internal static class ExplicitBusPointsValidator
     var legacy = new Dictionary<string, string>();
     foreach (var model in models)
     {
+      ValidateCurrentControlKeys(model);
       if (model is RmCommandModel rmModel)
       {
         rm = rmModel;
@@ -70,6 +98,22 @@ internal static class ExplicitBusPointsValidator
       else if (model is ViCommandModel vi)
         ValidateSupplyBuses(vi, vsh);
     }
+  }
+
+  /// <summary>Запрещает выполнение ПТ/ОТ с ключами не реализованного режима КИ как обычных команд.</summary>
+  private static void ValidateCurrentControlKeys(BaseCommandModel model)
+  {
+    if (model is not (PtCommandModel or OtCommandModel))
+      return;
+    var keys = model.AlgorithmKey.Where(key => key is "П" or "С").Distinct().ToArray();
+    if (keys.Length == 0)
+      return;
+    foreach (var key in keys)
+      model.Errors.Add(KeyErrors.RequiresCurrentControl(key, model.StartLineNumber, $"{model.CommandNumber} {model.Mnemonic}"));
+    if (model is PtCommandModel pt)
+      pt.BusPointsDictionary.Clear();
+    else if (model is OtCommandModel ot)
+      ot.BusPointsDictionary.Clear();
   }
 
   /// <summary>Индексирует уже назначенные группы по физическому адресу ведущего модуля.</summary>
@@ -113,14 +157,14 @@ internal static class ExplicitBusPointsValidator
         if (!groups.TryGetValue((point.DeviceNumber, point.ModuleNumber), out var group) ||
             !TryPair(bus, out var pair) || !group.TryGetValue(pair, out var target))
         {
-          AddPointError(model, point, $"Шина {bus} недоступна в группе ВШ для точки {point.Mnemonic} (РМ: {address}).");
+          AddPointError(model, bus, point, $"Шина {bus} недоступна в группе ВШ для точки {point.Mnemonic} (РМ: {address}).");
           continue;
         }
 
         if (vsh.ModuleIssues.Any(issue => issue.Module == target) ||
             point.PointNumber <= 0 || point.PointNumber > target.PointCount)
         {
-          AddPointError(model, point, $"Точка {point.Mnemonic} (РМ: {address}) недоступна на шине {bus}: " +
+          AddPointError(model, bus, point, $"Точка {point.Mnemonic} (РМ: {address}) недоступна на шине {bus}: " +
             $"модуль {target.Chassis}.{target.Number}, точка {point.PointNumber}, доступно точек {target.PointCount}.");
           continue;
         }
@@ -183,8 +227,29 @@ internal static class ExplicitBusPointsValidator
         $"Пара шин A{(int)pair}/B{(int)pair} недоступна в активной структуре ВШ для шасси {chassis}.", model.BusPairSource));
   }
 
-  /// <summary>Добавляет диагностику с логическим именем и контекстом машинного адреса.</summary>
-  private static void AddPointError(BaseCommandModel model, PointModel point, string message) =>
-    model.Errors.Add(GeneralErrors.BusPointConfiguration(message, point.Mnemonic,
+  /// <summary>Привязывает ошибку точки к объявлению её шины, а не к совпадающей точке другой шины.</summary>
+  private static void AddPointError(BaseCommandModel model, SwitchingBus bus, PointModel point, string message)
+  {
+    var groups = (model.PointsSourse ?? string.Empty).Split('*', StringSplitOptions.RemoveEmptyEntries)
+      .Select(segment => segment.Split(':', 2))
+      .Where(parts => parts.Length == 2 && PointParser.TryParseExplicitBus(parts[0], out var parsed) && parsed == bus)
+      .ToArray();
+    string fragment = groups.Length == 1 ? $"*{groups[0][0]}" : point.Mnemonic;
+    if (groups.Length > 1)
+    {
+      var matches = groups.Where(parts => parts[1].Split(',').Contains(point.Mnemonic, StringComparer.OrdinalIgnoreCase)).ToArray();
+      // Повторные шины могут содержать диапазоны; если точный блок не известен, отмечаем команду, а не верную группу.
+      fragment = $"{model.CommandNumber} {model.Mnemonic}";
+      if (matches.Length == 1)
+      {
+        string group = $"*{matches[0][0]}:{matches[0][1]}";
+        // На продолжении строки resolver может выбрать более ранний совпадающий префикс.
+        if (model.SourceLines.FirstOrDefault() is string headerLine &&
+            string.Concat(headerLine.Where(ch => !char.IsWhiteSpace(ch))).Contains(group, StringComparison.OrdinalIgnoreCase))
+          fragment = group;
+      }
+    }
+    model.Errors.Add(GeneralErrors.BusPointConfiguration(message, fragment,
       model.StartLineNumber, $"{model.CommandNumber} {model.Mnemonic}"));
+  }
 }

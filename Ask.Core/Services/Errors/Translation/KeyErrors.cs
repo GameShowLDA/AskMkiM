@@ -53,6 +53,16 @@ namespace Ask.Core.Services.Errors.Translation
       Description = $"Ключи '{key1}' и '{key2}' не могут использоваться одновременно."
     };
 
+    /// <summary>Ключ П/С зависит от режима КИ, который не реализован в текущем ПО.</summary>
+    public static ErrorItem RequiresCurrentControl(string key, int startLineNumber, string command) => new()
+    {
+      SourceLineNumber = startLineNumber,
+      Command = command,
+      Code = ErrorCode.Key_RequiresCurrentControl,
+      SourceFragment = key,
+      Description = $"Ключ '{key}' команды {command} требует режима КИ, который пока не реализован."
+    };
+
     /// <summary>
     /// Ошибка: команда не поддерживает ключи.
     /// </summary>

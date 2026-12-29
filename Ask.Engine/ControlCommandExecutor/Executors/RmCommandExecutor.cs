@@ -7,12 +7,25 @@ using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Core.Shared.Metadata.Static.Messages;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using Ask.Engine.ControlCommandExecutor.Execution;
 
 namespace Ask.Engine.ControlCommandExecutor.Executors
 {
   internal class RmCommandExecutor : CommandExecutorBase, ICommandExecutor
   {
+    private readonly Func<IReadOnlyList<RelaySwitchModuleDto>> loadConfiguration;
+    private readonly EquipmentService.EquipmentLookup lookup;
+
+    public RmCommandExecutor() : this(() => BusInventory.ReadFromConfiguration().Modules ?? [],
+      EquipmentService.EquipmentLookup.Default) { }
+
+    /// <summary>Позволяет выполнить РМ и подготовку ВШ с изолированными источниками конфигурации.</summary>
+    internal RmCommandExecutor(Func<IReadOnlyList<RelaySwitchModuleDto>> loadConfiguration, EquipmentService.EquipmentLookup lookup)
+    {
+      this.loadConfiguration = loadConfiguration;
+      this.lookup = lookup;
+    }
     public string Mnemonic => EnumExtensions.GetCommandOrganizationalInfo(OrganizationalComands.RM).DisplayName;
 
     public async Task ExecuteAsync(CommandExecutionContext context, ProtocolModel protocolModel)
@@ -29,7 +42,27 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       var points = command.GetAllDestinationPoints();
 
       List<PointModel> pointsModel = PointModel.ConvertToPointModels(points);
-      await EquipmentService.AnalyzePoints(pointsModel, command.PointsMap, context.Console);
+      var currentProgram = context.CommandExecutionManager.CommandsToExecute;
+      var followingCommands = currentProgram.SkipWhile(model => !ReferenceEquals(model, command))
+        .Skip(1).TakeWhile(model => model is not RmCommandModel).ToArray();
+      var vshModels = followingCommands.OfType<VshCommandModel>().Where(vsh => vsh.HasModuleInventory).ToArray();
+      if (vshModels.Length > 0)
+      {
+        var configuration = loadConfiguration();
+        foreach (var vsh in vshModels)
+          RelayBusSelection.ValidateTranslatedPlan(vsh, configuration);
+      }
+      var requiredModules = vshModels.SelectMany(vsh => vsh.ModuleAssignments)
+        .Distinct().ToArray();
+      var explicitPoints = followingCommands.SelectMany(model => model switch
+      {
+        PtCommandModel pt => pt.BusPointsDictionary.Values.SelectMany(list => list),
+        OtCommandModel ot => ot.BusPointsDictionary.Values.SelectMany(list => list),
+        _ => Enumerable.Empty<PointModel>(),
+      }).Distinct().ToArray();
+
+      await EquipmentService.AnalyzePoints(pointsModel, command.PointsMap, context.Console,
+        requiredModules, explicitPoints, lookup);
 
       var unique = context.GetUniqueMeasurementDevices();
 

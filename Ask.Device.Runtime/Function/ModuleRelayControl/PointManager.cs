@@ -100,7 +100,7 @@ namespace Ask.Device.Runtime.Function.ModuleRelayControl
       }
 
       LogError($"Не удалось отключить точку {number} от шины {bus}.", isDeviceLog: true);
-      SetPointConnection(number, bus, false);
+      // Без подтверждения сохраняем предыдущее состояние, чтобы СК повторил отключение.
       return false;
     }
 
@@ -158,7 +158,7 @@ namespace Ask.Device.Runtime.Function.ModuleRelayControl
       }
 
       LogError($"Не удалось отключить точку {number} от шины {bus}.", isDeviceLog: true);
-      SetPointConnection(number, bus, false);
+      // Без подтверждения сохраняем предыдущее состояние, чтобы СК повторил отключение.
       return false;
     }
 
@@ -234,7 +234,7 @@ namespace Ask.Device.Runtime.Function.ModuleRelayControl
       }
 
       LogError($"Не удалось отключить диапазон точек {firstPoint}-{lastPoint} от шины {bus}.", isDeviceLog: true);
-      connectionState.SetRange(firstPoint, lastPoint, bus, false);
+      // Без подтверждения сохраняем предыдущее состояние, чтобы СК повторил отключение.
       return false;
     }
 

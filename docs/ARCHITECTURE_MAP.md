@@ -46,6 +46,7 @@ Size/Foreground и анимации общей кнопки; лицензия с
 | Автономное офлайн-обновление | `tools/AskMkiM.Updater.Builder/`, `tools/AskMkiM.Updater.Stub/` | `tools/AskMkiM.Updater.Core/`, `tools/AskMkiM.Updater.Core.Tests/`, `tools/AskMkiM.Updater/README.md`; [поток обновления](#offline-update-flow) |
 | DI и composition root | `MainWindow/Init/PreStartupInitializer.cs` | `Ask.Diagnostics/Extensions/ServiceCollectionExtensions.cs`, `Ask.Core/Services/App/ServiceLocator.cs`, `MainWindow/Engine/AppServices.cs` |
 | Трансляция программы контроля | `MainWindow/Services/TranslationServices.cs` | `Ask.Engine/ControlCommandAnalyser/CommandTranslationManager.cs`, `Ask.Engine/ControlCommandAnalyser/Parser/`, `Ask.Engine/ControlCommandAnalyser/Formatter/`, `Ask.Engine/ControlCommandAnalyser/Validation/` |
+| ВШ, явные адреса ПТ/ОТ, СК, ВИ | `Ask.Engine/ControlCommandAnalyser/Validation/ExplicitBusPointsValidator.cs`, `Ask.Engine/ControlCommandAnalyser/Parser/Common/HelperParserParametr/VshBusAssignment.cs` | `Ask.Engine/ControlCommandExecutor/Execution/RelayBusSelection.cs`, `Ask.Engine/ControlCommandExecutor/Execution/EquipmentService.cs`, `Ask.Engine/ControlCommandExecutor/Executors/RmCommandExecutor.cs`; [трансляция](#explicit-bus-translation), [исполнение](#explicit-bus-execution) |
 | Диагностика текста при вводе | `Ask.UI/Controls/TextEditorControl/Diagnostics/LiveDiagnosticsController.cs` | `Ask.Engine/ControlCommandAnalyser/CommandTranslationManager.Diagnostics.cs`, `SourceDiagnostic.cs`, `Ask.UI/Controls/TextEditorControl/Diagnostics/DiagnosticUnderlineRenderer.cs`, оба `TextEditorUI.xaml.cs` |
 | Контекстное исправление предупреждений | `Ask.UI/Controls/TextEditorControl/Suggestions/InlineCommandSuggestionController.cs` | `WarningSourceSuggestionFactory`, `LiveDiagnosticsController`, `SourceDiagnostic`, оба `TextEditorUI.xaml.cs` |
 | Исполнение программы контроля | `UI/Controls/Runner/RunControl.xaml.cs` | `Ask.UI/Features/ProtocolNew/Execution/ActionExecutor.cs`, `Ask.Engine/ControlCommandExecutor/Execution/CommandExecutionManager.cs` |
@@ -760,6 +761,7 @@ TranslationViewModel command
 → command block splitting
 → matching ICommandParser.Parse
 → CheckVshModel
+→ ExplicitBusPointsValidator.Resolve → CkCommandValidator.ValidateVshCompatibility
 → CommandPostAnalyzer.Analyze
 → matching ICommandFormatter
 → source/formatted line mapping
@@ -782,7 +784,7 @@ TranslationViewModel command
 `MKI_PROTOCOL`; в `MKI_OPKW` она также завершает многострочный блок текста сообщения.
 
 Диагностика исходника при вводе использует те же `ICommandParser`,
-`CkCommandValidator` и `CommandPostAnalyzer` через `CommandTranslationManager.AnalyzeSource`:
+`ExplicitBusPointsValidator`, `CkCommandValidator` и `CommandPostAnalyzer` через `CommandTranslationManager.AnalyzeSource`:
 
 ```text
 TextEditorUI (UI / Ask.UI), новый документ или PK/PKW
@@ -805,13 +807,74 @@ TextEditorUI (UI / Ask.UI), новый документ или PK/PKW
 только внутри analysis scope; вне scope сохраняется общая коллекция трансляции.
 `RmCommandParser` в этом scope читает конфигурацию, но не публикует
 `LegacyCompatibilityMapper`; кэш `KeysHelper` допускает конкурентные обращения.
-Неявная ВШ для проверки содержит тип шин без материализации устройств;
-её предупреждение привязывается к исходной РМ. Явные команды проверяются штатными
-парсерами с чтением конфигурации оборудования. При ошибке отдельного парсера
+Неявная ВШ при фоновом анализе без явных шинных операндов содержит тип шин без
+материализации устройств; для ПТ/ОТ, СК со списком и ВИ с парой шин
+`HasExplicitBusOperands` требует снимок конфигурации и для автоматически добавленной ВШ.
+Предупреждение о неявной ВШ привязывается к исходной РМ. Явные команды проверяются
+штатными парсерами с чтением конфигурации оборудования. При ошибке отдельного парсера
 анализ помечает проверку команды как незавершённую и продолжает последующие команды.
-Обычная трансляция сохраняет остановку при критической структурной ошибке.
+Обычная трансляция сохраняет остановку при критической структурной ошибке РМ/ВШ;
+`DiscardUnresolvedPoints` удаляет неразрешённые адреса ПТ/ОТ и добавляет диагностику,
+чтобы не отображать логический адрес как физический.
 
 Обычные операнды ВШ разбираются целиком (Д3, § 3.3.1, с. 28–29): явные номера проверяются по спискам шасси и стоек, без номера используются первое шасси и настроенные стойки. Некорректный синтаксис не разворачивается в выбор всех стоек; явный КШ не поддерживается. Исторический ведущий ключ Д принимается перед операндами без изменения модели.
+
+#### Explicit bus translation
+
+`BusStructureParser` и общий для транслятора/исполнителя `VshBusAssignment` используют
+снимок `BusInventory`: в каждой стойке (для самостоятельного шасси — номер шасси)
+начало рабочего места — минимальный реальный номер МКР из последней РМ. Модули
+от этой границы упорядочиваются по номеру, затем шасси и группируются по 1/2/3/4
+для 2Ш/4Ш/6Ш/8Ш; каждому назначается одна пара AB1…AB4 соответственно позиции.
+Сохраняются только группы со ссылками РМ, включая их вспомогательные модули;
+невостребованные группы не влияют на проверки. РМ адресует ведущий модуль группы:
+VSH005 — неподдерживаемая назначенная пара (`BusType`), VSH006 — вспомогательный
+модуль в РМ, VSH007 — неполная используемая группа. `VshCommandModel.ModuleAssignments`
+хранит стойку, реальное шасси/номер модуля, пару, legacy-адрес и число точек;
+`WorkplaceStarts` — границы групп, `ChassisStands` — соответствие шасси стойкам
+по полной конфигурации. `HasModuleInventory` отличает пустой рабочий снимок от
+старого изолированного тестового профиля, в котором конфигурация не читается.
+
+```text
+PtCommandParser / OtCommandParser → SchemeManager.GetBusPointsDictionary
+→ PointParser.ParseBusPoints (логические адреса РМ, проверка шин отложена)
+→ CommandTranslationManager.BuildTranslation / AnalyzeSourceCore
+→ CheckVshModel → ExplicitBusPointsValidator.Resolve
+→ VshCommandModel.ModuleAssignments → физический BusPointsDictionary
+→ PtCommandFormatter / OtCommandFormatter → SchemeFormatter.FormatChain
+```
+
+ПТ/ОТ принимают отдельные А1…А4/В1…В4 (латиница/кириллица), префикс до первого
+двоеточия относится ко всему списку до следующей `*`; составные логические имена
+сохраняются. Общий механизм `PointParser` раскрывает диапазоны со знаком и шагом,
+например `*А2:Х1/1-5(2)*` или `*А2:Х1/5-1(-2)*`. Пустой блок `**`, неизвестная
+точка/шина, пропущенная точка в списке или недоступная пара/точка — ошибки, а не
+пустой/частичный план. Ключи П/С распознаются, но блокируются `KEY005`, поскольку
+КИ не реализована. Выдержка обеих команд — 5–99990 мс (`TimeManager`);
+ПТ хранит секунды, ОТ — исходное число и единицу, за пределами диапазона ОТ — OT002.
+Без блока точек команда только со временем — пауза.
+
+`ExplicitBusPointsValidator` индексирует группу по ведущему шасси/модулю, выбирает
+физический МКР назначенной пары и проверяет `PointCount` и ошибки ВШ. `PointModel`
+сохраняет `Mnemonic`, реальный `DeviceNumber.ModuleNumber.PointNumber`, `RmAddress`
+(реальный исходный адрес РМ) и `LegacyRmAddress` (если отличается); РМ не подменяется.
+Одна логическая точка может присутствовать на нескольких отдельных шинах. Например,
+при РМ `1-6=1.2.1-6`, ВШ 4Ш с соседним МКР 1.3, `*А2:1,3,4*В1:1*`
+отображается для А2 как `1. *1[1.3.1],3[1.3.3],4[1.3.4]`, для В1 как
+`2. *1[1.2.1]`; нумерация с единицы в каждой команде.
+GEN027 привязан к исходной группе шины (при неоднозначности — к команде); GEN006 —
+неизвестная логическая точка. ПТ/ОТ, СК и ВИ с ошибками не показывают ложный план;
+`FormatErrors` выводит конкретную диагностику, для явно пустого блока сохраняется
+сообщение об отсутствии точек. Специализированные body builders сериализуют
+список единожды, не дублируя его при формировании `SourceLines`.
+
+СК `*А1,В2*` проверяет отдельно каждую шину по активной структуре ВШ; без списка —
+общий сброс точек. Ошибочный список не превращается в общий сброс;
+`CkCommandValidator` сохраняет запрет СК при 2Ш. ВИ с явной парой дополнительно
+проверяется по активной стойке источника. ГИ, КН, КИ, ЦГ и историческая внутренняя
+адресация БК в рамках этой доработки не реализованы. Детали и ограничения:
+[#1251](investigations/vsh-explicit-buses-1251.md),
+[#1252](investigations/vsh-explicit-buses-1252.md).
 
 Оба редактора исходной программы подключают `InlineCommandSuggestionController`.
 Фоновая диагностика прикладывает к предупреждению точное изменение исходника, если
@@ -868,10 +931,14 @@ error-list controls.
 сохраняется в модели для последующего разрешения устройства внутри тестера.
 Диапазоны и шаги берутся из `IVoltageManager`/
 `ICurrentManager`; доступные пары берутся из `IAttachableDevice.SupportedBusPairs`,
-а структура `ВШ` не ограничивает выбор пары `ВИ`.
+после парсинга `ExplicitBusPointsValidator.ValidateSupplyBuses` проверяет наличие
+пары в активной стойке ВШ по `ChassisStands` источника.
 `CommandExecutorRegistry` обнаруживает `ViCommandExecutor` по reflection. Исполнитель
 разрешает `IPowerSupply` и `ISwitchingDevice` по сохранённому парсером номеру тестера,
-регистрирует оба устройства в `EquipmentService` и инициализирует их. Перекоммутация
+при явной паре проверяет действующую `RelayBusSelection.ValidateSupplyPair` и
+фактическое подключение линий до инициализации/выдачи напряжения, сохраняя
+прежние аппаратные проверки пары по ПИНТ, УКШ и МКР шасси источника.
+Только затем регистрирует оба устройства в `EquipmentService` и инициализирует их. Перекоммутация
 выполняется при выключенном выходе источника: для включения задаются ток и напряжение,
 затем ПИНТ подключается к паре шин либо отключается от ранее занятой пары, после чего
 выход включается. Для варианта с шинами исполнитель читает операционный регистр источника
@@ -972,11 +1039,59 @@ CommandExecutionManager.ExecuteAllCoreAsync loop
 `ICommandExecutor`. Текущие executors: `ОК`, `РМ`, `СП`, `СК`, `ВШ`, `ПТ`, `ОТ`,
 `ЦУ`, `УП`, `КЦ`, `КС`, `ИЕ`, `ЭТ`, `ПР`, `СИ`, `ПИ`, `НЕ`, `ОС`.
 
-`PtCommandParser` различает коммутацию с `BusPointsDictionary` и временную задержку
-без точек. Во втором варианте время нормализуется в секунды, проверяется по диапазону
-5–99990 мс и передаётся в `PtCommandExecutor`, который выполняет ожидание через
-`IExecutionPauseGate.DelayAsync`; ветка подключения и последующего отключения точек
-остаётся только для команды с ССИРТ.
+#### Explicit bus execution
+
+`RmCommandExecutor` до инициализации сверяет `RelayBusSelection.ValidateTranslatedPlan`
+для следующих моделей ВШ (до следующей РМ) с актуальным `BusInventory`. Проверяются
+граница рабочего места, состав всех использованных групп, назначения, `PointCount` и
+поддержка пары. `EquipmentService.AnalyzePoints` получает исходные РМ-точки,
+назначения всех членов этих групп и физические точки ПТ/ОТ; `ValidateRuntimeModules`
+проверяет наличие и характеристики реальных экземпляров до инициализации.
+Вспомогательные блоки используются для коммутации, но `PointsMap`/`AnalyzedPoints`
+сохраняют исходную РМ; выбор УКШ и обычных измерителей остаётся по её шасси
+(`GetMeasurementChassisNumbers`). Инициализация МКР и УКШ требует успеха, затем
+`DeviceResetService.ResetDevicesAsync(requireSuccessfulReset: true)`; сбой подготовки
+прерывает РМ и очищает список валидного оборудования, а зарегистрированные попытки
+остаются доступны общей финализации.
+
+```text
+RmCommandExecutor → RelayBusSelection.ValidateTranslatedPlan → EquipmentService.AnalyzePoints
+→ ValidateRuntimeModules → InitializeModulesAsync → DeviceResetService.ResetDevicesAsync
+VshCommandExecutor → RelayBusSelection.ApplyAsync → проверка runtime-плана → BusManager
+PtCommandExecutor / OtCommandExecutor
+→ DeviceManager.RelayModule.BusManager.ValidatePointBusOperationsAsync
+→ RelayBusSelection.ValidateCurrentStructure / EnsureAsync
+→ RelayPointBatchCommutator → PointManager (Ask.Device.Runtime)
+CkCommandExecutor → RelayBusSelection.SelectedLines / ValidateResetTargets
+→ ValidateCurrentStructure → PointManager.DisconnectingAllPointFromBusA / DisconnectingAllPointFromBusB
+```
+
+`RelayBusSelection` принадлежит контексту запуска в `CommandExecutionManager`: до
+первой коммутации ВШ проверяет снимок/состояние всех нужных экземпляров, сохраняет
+выбранную структуру только после успешного подключения линий. При подключённых
+точках запрещены несовместимые изменения. ПТ/ОТ выполняют уже разрешённые реальные
+адреса и конкретную сторону A/B; `ValidatePointBusOperationsAsync` проверяет все
+адреса/ёмкость/линию до коммутации каждой фазы. При подключении `EnsureAsync`
+восстанавливает лишь выбранную ВШ структуру, если линии сброшены и точки не
+подключены; при нормальном ходе команды не переключают ВШ повторно. `FormatExplicitPointPlan`
+добавляет в протокол «План адресации ВШ» с логическими и физическими адресами.
+`RelayPointBatchCommutator` группирует только непрерывные диапазоны по модулю/шине,
+вызовы ПТ/ОТ с `requireSuccess: true` прерываются при неподтверждённой операции.
+
+ПТ с выдержкой подключает точки, ждёт и отключает те же точки; ОТ отключает,
+ждёт и подключает обратно. Без блока точек и при заданном времени выполняется
+только пауза. Допустимый диапазон 5–99990 мс; ПТ использует секунды модели,
+ОТ учитывает суффикс через `TimeManager.IsMilliseconds`; задержка через
+`DelayWithPauseAsync`. При отмене обратная фаза не выполняется отменённым токеном:
+штатная финализация пытается сбросить зарегистрированные устройства.
+СК сбрасывает только точки на явно выбранных линиях либо на всех активных линиях
+без списка, предварительно проверяя наличие всех целевых МКР; назначение пар ВШ
+сохраняется. `PointManager` в `Ask.Device.Runtime/Function/ModuleRelayControl/PointManager.cs`
+при отказе одиночного, верифицированного или группового отключения оставляет
+последнее подтверждённое состояние в кэше, чтобы повтор СК не пропустил точки.
+Ошибки конфигурации обнаруживаются до записи, но отказ аппаратуры во время
+коммутации может оставить частичное состояние: успешный физический сброс не
+гарантируется. Интеграция проверяется с фейками, а не на реальном оборудовании.
 
 Связка операторского вопроса `ЦУ` и условного перехода `УП`:
 
@@ -1112,7 +1227,10 @@ EquipmentUsageSession.GetUsedDevices
 
 Вне mandatory finalization `DeviceResetService` сохраняет обычное интерактивное
 поведение `Repeat/Continue` для промежуточных алгоритмических сбросов (`ОС`,
-command jump и self-check stages).
+command jump и self-check stages). Исключение — подготовка РМ: `EquipmentService`
+передаёт `requireSuccessfulReset: true` и токен запуска, поэтому неподтверждённый
+сброс не позволяет продолжить подготовку без успешного повтора; mandatory
+finalization по-прежнему пытается сбросить все зарегистрированные устройства.
 
 В программе контроля команда `КЦ` оформляет завершающий блок, но не сбрасывает
 оборудование. Единственный Reset выполняет общий mandatory finalizer. Порядок
@@ -1840,6 +1958,7 @@ ROOT-вкладка «Администратор → Автотесты» нах
 - APKTT v14 (чтение v1–13 сохранено): ОС и СК сравниваются по метке и строке; для СК также ключи и список шин в порядке модели (с повторами). РМ/ВШ фиксированы; диагностируется совместимость СК с 2Ш без исполнения.
 - APKTT v15 (чтение v1–14 сохранено): ПТ/ОТ сравнивают метку, ключи, выдержку в единицах модели (ПТ нормализует в секунды, ОТ оставляет исходную величину) и логические точки внутри каждой шины. Профили РМ/ВШ; коммутация и задержки не выполняются.
 - APKTT v16 (чтение v1–15 сохранено): ПЭ выбирается по происхождению модели из её парсера (ссылка на модель), сравнивается модель ПР после перевода. ЭТ сравнивает границы, кабель, ток, выдержку в единицах модели и схему. Профили РМ/ВШ/ПЭ/ПР без FastMeters; без выполнения.
+- APKTT v17 (чтение v1–16 сохранено): `VshAutotestProfiles` поддерживает синтетические снимки ВШ; именованный профиль `explicit-points-v1` для ПТ/ОТ содержит МКР 1.1/1.2 с AB1/AB2 по 100 точек. `TranslationTestCatalog.CaptureBusPoints` для указанного профиля сравнивает прежние логические поля и `Шина A2: машинные адреса` и аналогичные поля. Без профиля прежний набор полей эталона не меняется. Изолированный `AnalyzeSource` разрешает оборудование из профиля, без рабочей БД и аппаратных команд.
 Bin/Archives/AutoTestsTranslation. TranslationTestCatalog хранит UTF-8 исходники
 в cases/<id>.pkw и версионированный манифест с ожидаемыми диагностическими
 кодами, строками и уровнями. Для СИ версия 2 дополнительно сравнивает снимки
@@ -1850,7 +1969,7 @@ Bin/Archives/AutoTestsTranslation. TranslationTestCatalog хранит UTF-8 и�
 Версия 4 добавляет снимки БП: номер, операнд, строку и мнемонику цели,
 направление перехода. Версия 5 добавляет для УП цель, найденную при трансляции,
 и возможную цель при поиске номера в исполнителе. Проверка не запускает
-исполнение переходов. Версии 1–4 поддерживаются.
+исполнение переходов. Версии APKTT 1–17 поддерживаются.
 Старые APKW не открываются как тестовые наборы.
 Прогон использует изолированный AnalyzeSource без запуска программы контроля;
 отсутствующий эталон не засчитывается как успех. Запись эталона отдельная,
@@ -2241,10 +2360,12 @@ Call chains:
   `IdleHardwareErrorSimulator` создаёт `DeviceException`; переключение режима не переносит
   Idle-уставки в физический источник.
 - `ViCommandExecutor` → `PowerSupplies.GetDeviceByNumberChassisAsync` /
-  `SwitchingDevices.GetDevicesByNumberChassisAsync` → инициализация обоих устройств
-  → безопасное `OUTP OFF` → установка/сброс U/I → `ConnectorManager.ConnectPINT` или
-  отключение зарегистрированной пары ПИНТ → проверка пересечения настроенных пар ПИНТ и УКШ
-  и пары по `BusType` модулей МКР выбранного тестера → при включении `OUTP ON` и контроль режима
+  `SwitchingDevices.GetDevicesByNumberChassisAsync` → при явной паре проверка активной
+  стойки и подключённых линий `RelayBusSelection.ValidateSupplyPair`, пересечения
+  настроенных пар ПИНТ/УКШ и пары по `BusType` модулей МКР шасси источника
+  → инициализация обоих устройств → безопасное `OUTP OFF` → установка/сброс U/I
+  → `ConnectorManager.ConnectPINT` или отключение зарегистрированной пары ПИНТ
+  → при включении `OUTP ON` и контроль режима
   через `STAT:OPER:COND?`. Устройства входят в `EquipmentService.GetAllDevices()` и
   поэтому сбрасываются общим завершением/`ОС`.
 - `Transport.DisconnectAsync` → `TcpTransport` → блокировка общего протокола
@@ -4866,10 +4987,12 @@ ErrorItem → translator/runner ErrorList
 | `ExecutionFinalizer` | coordinator | Ask.UI | mandatory cleanup, reset, output and protocol completion | [Execution Engine](#execution-engine) |
 | `ControlProgramCompletionMessageBuilder` | internal static builder | Ask.UI | обязательный финальный блок программы контроля с режимом и длительностью выполнения | [Protocols](#protocols-and-file-formats) |
 | `CommandTranslationManager` | parser orchestrator | Ask.Engine | reflection parser/formatter pipeline | [Translation](#translation-and-command-language) |
+| `ExplicitBusPointsValidator` | internal static validator | Ask.Engine | resolves logical РМ addresses to physical bus points from the VSH snapshot; validates СК/ВИ | [Explicit bus translation](#explicit-bus-translation) |
 | `CommandExecutionManager` | orchestrator | Ask.Engine | sequential command execution | [Execution Engine](#execution-engine) |
 | `ICommandExecutor` | interface | Ask.Engine | executable mnemonic contract | [Execution Engine](#execution-engine) |
 | `CommandExecutorRegistry` | reflection registry | Ask.Engine | mnemonic→executor | [Execution Engine](#execution-engine) |
-| `EquipmentService` | static coordinator | Ask.Engine | equipment validation/runtime selection | [Equipment](#equipment-architecture) |
+| `EquipmentService` | static coordinator | Ask.Engine | equipment validation/runtime selection, initializes used VSH groups while preserving the РМ measurement chassis | [Explicit bus execution](#explicit-bus-execution) |
+| `RelayBusSelection` | execution state | Ask.Engine | validates translated and runtime VSH plans; preserves selected lines across point operations | [Explicit bus execution](#explicit-bus-execution) |
 | `BaseMeasurement` | template base | Ask.Engine | metrology lifecycle | [Metrology](#metrology-and-hardware-tests) |
 | `IDevice` | interface | Ask.Core | root device contract | [Equipment](#equipment-architecture) |
 | `UdpProtocol` | transport | Ask.Device.Communication | persistent per-device UDP exchange, bounded `10055` send recovery and socket lifetime | [Equipment](#transport-details) |

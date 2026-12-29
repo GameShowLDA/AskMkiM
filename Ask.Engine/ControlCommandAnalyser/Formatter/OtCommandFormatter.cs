@@ -13,9 +13,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter
         yield return line;
       }
 
-      yield return TimeFormatter.FormatTime(ot, "Время отключения точек");
+      bool isPause = IsDelayWithoutPoints(ot, ot.BusPointsDictionary.Count);
+      yield return TimeFormatter.FormatTime(ot, isPause ? "Время паузы" : "Время отключения точек");
 
-      foreach (var line in FormatBusPointGroups(ot.BusPointsDictionary, "\tТочки, отключаемые от шины"))
+      foreach (var line in FormatBusPointGroups(ot, ot.BusPointsDictionary, "\tТочки, отключаемые от шины", isPause))
       {
         yield return line;
       }

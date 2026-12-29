@@ -30,6 +30,17 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
       /// </summary>
       internal static class BusManager
       {
+        /// <summary>Формирует пояснение к исходным строкам команды с физическим планом из трансляции.</summary>
+        internal static string FormatExplicitPointPlan(IDictionary<SwitchingBus, List<PointModel>> requests)
+        {
+          if (requests.Count == 0)
+            return string.Empty;
+          return Environment.NewLine + "  План адресации ВШ:" + Environment.NewLine +
+            string.Join(Environment.NewLine, requests.Select(group => $"   {group.Key}: " +
+              string.Join(", ", group.Value.Select(point =>
+                $"{point.Mnemonic ?? point.ToString()} → {point}"))));
+        }
+
         /// <summary>
         /// Проверяет все запросы ПТ/ОТ до изменения любой точки. При подключении
         /// восстанавливает только выбранную ВШ структуру, если её сбросили.
@@ -39,12 +50,9 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
         {
           if (requests.Count == 0) return;
           var selection = context.CommandExecutionManager.RelayBuses;
-          if (!selection.IsSelected)
-          {
-            if (context.CommandExecutionManager.CommandsToExecute.Any(command => command is VshCommandModel))
-              throw new InvalidOperationException("Структура шин не задана: необходимо выполнить ВШ.");
-            return;
-          }
+          if (!selection.IsSelected &&
+              context.CommandExecutionManager.CommandsToExecute.Any(command => command is VshCommandModel))
+            throw new InvalidOperationException("Структура шин не задана: необходимо выполнить ВШ.");
 
           var modules = new List<IRelaySwitchModule>();
           foreach (var (bus, points) in requests)
@@ -52,12 +60,26 @@ namespace Ask.Engine.ControlCommandExecutor.BaseStrategies
             {
               var module = EquipmentService.GetModuleByPoint(point)
                 ?? throw new InvalidOperationException($"Модуль {point.DeviceNumber}.{point.ModuleNumber} не найден.");
-              selection.ValidatePointBus(module, bus);
+              if (point.PointNumber < 1 || point.PointNumber > module.PointCount)
+                throw new InvalidOperationException($"Точка {point} ({point.Mnemonic}) не существует в модуле (максимум {module.PointCount}).");
+              if (bus is < SwitchingBus.A1 or > SwitchingBus.B4)
+                throw new InvalidOperationException($"Некорректная отдельная шина {bus}.");
+              if (selection.IsSelected)
+                selection.ValidatePointBus(module, bus);
+              else if (!Enum.GetValues<SwitchingBusNew>().Any(pair =>
+                SupportedBusPairsExtensions.ThroughBus(module.BusType).Supports(pair) &&
+                BusConverter.TrySplitAbBus(pair, out var a, out var b) && (bus == a || bus == b)))
+                throw new InvalidOperationException($"Модуль {point.DeviceNumber}.{point.ModuleNumber} не поддерживает шину {bus}.");
               modules.Add(module);
             }
 
-          if (prepareForConnect)
-            await selection.EnsureAsync(modules, context.Console);
+          if (selection.IsSelected)
+          {
+            if (prepareForConnect)
+              await selection.EnsureAsync(modules, context.Console);
+            else
+              selection.ValidateCurrentStructure(modules);
+          }
         }
 
         internal static async Task EnsureBusStructureAsync(IEnumerable<IRelaySwitchModule> relaySwitchModules, CommandExecutionContext context)

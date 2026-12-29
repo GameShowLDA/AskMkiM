@@ -233,7 +233,9 @@ namespace Ask.Core.Services.Errors.Models
       }
 
       var index = lineText.IndexOf(candidate, StringComparison.OrdinalIgnoreCase);
-      if (index >= 0 && (candidate.Length != 1 || IsStandaloneToken(lineText, index, candidate.Length)))
+      while (index >= 0 && candidate.Length == 1 && !IsStandaloneToken(lineText, index, candidate.Length))
+        index = lineText.IndexOf(candidate, index + 1, StringComparison.OrdinalIgnoreCase);
+      if (index >= 0)
       {
         hint = new IssueSelectionHint(index, candidate.Length);
         return true;

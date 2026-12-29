@@ -81,6 +81,9 @@ internal sealed class ViCommandExecutor : CommandExecutorBase, ICommandExecutor
     if (command.Operation == ViOperation.ConfigureAndConnect)
     {
       SwitchingBusNew busPair = GetBusPair(command);
+      var selection = context.CommandExecutionManager.RelayBuses;
+      if (selection.IsSelected || context.CommandExecutionManager.CommandsToExecute.Any(model => model is VshCommandModel))
+        selection.ValidateSupplyPair(chassisNumber, busPair, EquipmentService.ValidRelayModules ?? []);
       SupportedBusPairs modulePairs = await busPairProvider(chassisNumber, cancellationToken);
       if (!powerSupply.SupportedBusPairs.Supports(busPair) ||
           !switchingDevice.SupportedBusPairs.Supports(busPair) ||

@@ -13,7 +13,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter
         yield return line;
       }
 
-      foreach (var line in SchemeFormatter.FormatBusPoints(ck.BusList))
+      var busLines = ck.Errors.Count > 0 ? FormatErrors(ck) : SchemeFormatter.FormatBusPoints(ck.BusList);
+      foreach (var line in busLines)
       {
         yield return line;
       }

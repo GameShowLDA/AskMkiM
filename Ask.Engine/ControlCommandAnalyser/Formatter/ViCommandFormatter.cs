@@ -13,6 +13,27 @@ internal sealed class ViCommandFormatter : CommandFormatter<ViCommandModel>
     foreach (var line in FormatCommandStart(model))
       yield return line;
 
+    if (model.Errors.Count > 0)
+    {
+      foreach (var line in FormatErrors(model))
+        yield return line;
+    }
+    else
+    {
+      foreach (var line in FormatSupplyPlan(model))
+        yield return line;
+    }
+
+    foreach (var line in FormatComments(model))
+      yield return line;
+
+    foreach (var line in FormatEnd())
+      yield return line;
+  }
+
+  /// <summary>Отображает план только для корректно транслированной команды ВИ.</summary>
+  private static IEnumerable<string> FormatSupplyPlan(ViCommandModel model)
+  {
     if (model.PowerSupplyNumber.HasValue)
     {
       string chassis = model.PowerSupplyChassisNumber.HasValue
@@ -40,11 +61,5 @@ internal sealed class ViCommandFormatter : CommandFormatter<ViCommandModel>
 
     if (model.NegativeBus.HasValue)
       yield return $"\tОтрицательная шина: -{model.NegativeBus}";
-
-    foreach (var line in FormatComments(model))
-      yield return line;
-
-    foreach (var line in FormatEnd())
-      yield return line;
   }
 }

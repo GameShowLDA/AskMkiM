@@ -138,7 +138,10 @@ namespace Ask.Engine.ControlCommandAnalyser
       var models = ParseAll(text);
 
       if (HasCriticalStructuralErrors(models))
+      {
+        ExplicitBusPointsValidator.DiscardUnresolvedPoints(models);
         return CompleteCriticalTranslation(models, progress);
+      }
 
       CheckVshModel(models);
       ExplicitBusPointsValidator.Resolve(models);

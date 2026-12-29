@@ -245,7 +245,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       var (busDictionary, pointErrors) =
           PointParser.ParseBusPoints(pointsBlob, rmCommandModel, numberLine, $"{commandNumber} {mnemonic}", referenceBus,
-            deferBusValidation: referenceBus is null);
+            deferBusValidation: referenceBus is null, model: model);
 
       CheckPointsErrors(model, numberLine, pointErrors);
 

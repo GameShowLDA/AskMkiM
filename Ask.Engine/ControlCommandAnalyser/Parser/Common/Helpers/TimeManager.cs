@@ -12,6 +12,15 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
   /// </summary>
   public static class TimeManager
   {
+    /// <summary>Проверяет, задано ли время в миллисекундах.</summary>
+    internal static bool IsMilliseconds(string? source) =>
+      source?.EndsWith("мс", StringComparison.OrdinalIgnoreCase) == true ||
+      source?.EndsWith("мc", StringComparison.OrdinalIgnoreCase) == true ||
+      source?.EndsWith("ms", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Проверяет допустимый диапазон выдержки ПТ/ОТ в миллисекундах.</summary>
+    internal static bool IsValidPointCommandTime(double milliseconds) => milliseconds is >= 5 and <= 99990;
+
     /// <summary>
     /// Возвращает числовое значение времени для команды.
     /// </summary>

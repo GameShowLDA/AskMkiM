@@ -20,5 +20,19 @@ namespace Ask.Core.Services.Errors.Translation
         DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
         Description = "Команда ОТ должна содержать хотя бы один параметр. Тело команды не может быть пустым."
       };
+
+    /// <summary>Создаёт ошибку для времени команды ОТ вне допустимого диапазона.</summary>
+    public static ErrorItem TimeOutOfRange(int startLineNumber, string command, string timeSource,
+      [CallerMemberName] string callerName = "",
+      [CallerFilePath] string callerFile = "",
+      [CallerLineNumber] int callerLine = 0) => new()
+      {
+        SourceLineNumber = startLineNumber,
+        Command = command,
+        Code = ErrorCode.Ot_TimeOutOfRange,
+        SourceFragment = timeSource,
+        DebugInfo = $"{Path.GetFileName(callerFile)} → {callerName} (строка {callerLine})",
+        Description = $"Время {timeSource} в команде ОТ должно быть от 5 до 99990 мс."
+      };
   }
 }

@@ -1,6 +1,8 @@
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Shared.DTO.Devices.RelaySwitchModule;
 using Ask.Core.Shared.DTO.Executor;
 using Ask.Core.Shared.Interfaces.ExecutionInterfaces;
+using Ask.Core.Shared.Interfaces.ParserInterfaces;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Chains;
@@ -143,28 +145,44 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
       return CommandsModel.GetRMModel() != null;
     }
 
+    /// <summary>Форматирует реальные ошибки команды единообразно, без ложного плана.</summary>
+    protected static IEnumerable<string> FormatErrors(BaseCommandModel model) =>
+      model.Errors.DistinctBy(error => (error.Code, error.Description))
+        .Select(error => $"\t! {error.Code?.GetTag() ?? "Ошибка"}: {error.Description}");
+
+    /// <summary>Распознаёт паузу без блока точек, отличая её от явно заданного пустого блока.</summary>
+    protected static bool IsDelayWithoutPoints(BaseCommandModel model, int pointGroupCount) =>
+      pointGroupCount == 0 && model is IHasTime time && !string.IsNullOrWhiteSpace(time.TimeSource) &&
+      string.IsNullOrWhiteSpace(model.PointsSourse);
+
+    /// <summary>Отображает диагностику заданных точек вместо неполного или отсутствующего физического плана.</summary>
     protected static IEnumerable<string> FormatBusPointGroups(
+      BaseCommandModel model,
       Dictionary<SwitchingBus, List<PointModel>> busPoints,
-      string title)
+      string title,
+      bool isPause = false)
     {
-      if (busPoints.Count == 0)
+      bool explicitEmptyBlock = !string.IsNullOrWhiteSpace(model.PointsSourse) &&
+        string.IsNullOrWhiteSpace(model.PointsSourse.Trim('*'));
+      if (!explicitEmptyBlock && model.Errors.Count > 0)
       {
-        yield return $"{title} РЅРµ Р·Р°РґР°РЅС‹!";
+        foreach (var line in FormatErrors(model))
+          yield return line;
         yield break;
       }
 
+      if (busPoints.Count == 0)
+      {
+        if (!isPause)
+          yield return $"{title} не заданы!";
+        yield break;
+      }
+
+      int index = 1;
       foreach (var bus in busPoints)
       {
         yield return $"{title}: {bus.Key}";
-
-        foreach (var point in bus.Value)
-        {
-          string rmAddress = point.LegacyRmAddress ?? point.RmAddress;
-          if (rmAddress is not null && rmAddress != point.ToString())
-            yield return $"\t\t{point.Mnemonic} = {point} (РМ: {rmAddress})";
-          else
-            yield return $"\t\t{point.Mnemonic} = {point}";
-        }
+        yield return SchemeFormatter.FormatChain(bus.Value, index++);
       }
     }
 

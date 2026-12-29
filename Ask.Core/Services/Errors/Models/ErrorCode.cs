@@ -813,6 +813,14 @@ namespace Ask.Core.Services.Errors.Models
     /// <summary> Для используемой группы ВШ недостаточно модулей. </summary>
     [ErrorCodeTag("VSH007")]
     Vsh_IncompleteModuleGroup,
+
+    /// <summary> В команде ОТ время находится вне допустимого диапазона. </summary>
+    [ErrorCodeTag("OT002")]
+    Ot_TimeOutOfRange,
+
+    /// <summary> Ключ требует ещё не реализованного режима КИ. </summary>
+    [ErrorCodeTag("KEY005")]
+    Key_RequiresCurrentControl,
   }
 
   /// <summary>

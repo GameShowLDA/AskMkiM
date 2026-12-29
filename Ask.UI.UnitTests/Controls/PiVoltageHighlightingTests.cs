@@ -12,6 +12,23 @@ namespace Ask.UI.UnitTests.Controls;
 public sealed class PiVoltageHighlightingTests
 {
   [Theory]
+  [InlineData("Dark", "1. *1[1.3.1],3[1.3.3],4[1.3.4]", "1,3,4")]
+  [InlineData("Light", "1. *1[1.3.1],3[1.3.3],4[1.3.4]", "1,3,4")]
+  [InlineData("Dark", "2. *Х1:2[1.3.2]", "Х1:2")]
+  [InlineData("Light", "2. *Х1:2[1.3.2]", "Х1:2")]
+  public void BusPointLinesUseExistingNumberedChainHighlighting(string theme, string chain, string mnemonics)
+  {
+    var line = "\t\t" + chain;
+    var colors = Colors(Load(theme, "OPKW"), line);
+    Assert.Equal("ChainDelimiter", colors[line.IndexOf('*')]);
+    foreach (string mnemonic in mnemonics.Split(','))
+    {
+      int start = line.IndexOf(mnemonic + "[", StringComparison.Ordinal);
+      Assert.All(colors.Skip(start).Take(mnemonic.Length), color => Assert.Equal("ChainPoint", color));
+    }
+  }
+
+  [Theory]
   [InlineData("Dark", "PK", "70 ПИ R>20МОм,100В,С 438В(372В,250В,100В)  *^40*")]
   [InlineData("Light", "PK", "70 ПИ R>20МОм,100В,С 438В (372,0В, 0,25кВ)  *^40*")]
   [InlineData("Dark", "OPKW", "    Напряжение: 438В(372В, 250В, 100В)")]

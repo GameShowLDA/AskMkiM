@@ -23,7 +23,10 @@ public sealed class ExplicitBusTranslationTests
     Assert.Equal(new[] { "1.2.1", "1.2.3", "1.2.4" }, groups[SwitchingBus.A2].Select(p => p.ToString()));
     Assert.Equal(new[] { "1", "3", "4" }, groups[SwitchingBus.A2].Select(p => p.Mnemonic));
     Assert.Equal("1.1.1", Assert.Single(groups[SwitchingBus.B1]).ToString());
-    Assert.Contains("1.2.3", result.FormattedText);
+    Assert.Contains("\t\t1. *1[1.2.1],3[1.2.3],4[1.2.4]", result.FormattedText);
+    Assert.Contains("\t\t2. *1[1.1.1]", result.FormattedText);
+    Assert.DoesNotContain("\n\t\t3[1.2.3]", result.FormattedText);
+    Assert.DoesNotContain("3 = 1.2.3", result.FormattedText);
   }
 
   [Theory]
@@ -70,20 +73,24 @@ public sealed class ExplicitBusTranslationTests
     Assert.Equal("1.6.1", pt.BusPointsDictionary[SwitchingBus.A2][0].RmAddress);
   }
 
-  [Fact]
-  public void CompatibilityModeKeepsOriginalAndActualRmAddresses()
+  [Theory]
+  [InlineData("ПТ")]
+  [InlineData("ОТ")]
+  public void CompatibilityModeKeepsOriginalAndActualRmAddresses(string mnemonic)
   {
     var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
       new BusInventory([1], [], [Module(1, 6, 1), Module(1, 9, 2)]), legacy: true);
-    string source = "10 ОК TEST\n30 РМ 1=1.1.1\n40 ВШ 4Ш\n50 ПТ *А2:1*\n90 КЦ";
+    string source = $"10 ОК TEST\n30 РМ 1=1.1.1\n40 ВШ 4Ш\n50 {mnemonic} *А2:1*\n90 КЦ";
     var result = analyzer.BuildTranslation(source);
-    var pt = Assert.Single(result.Models.OfType<PtCommandModel>());
-    Assert.Empty(pt.Errors);
-    var point = Assert.Single(pt.BusPointsDictionary[SwitchingBus.A2]);
+    var command = result.Models.Single(m => m.Mnemonic == mnemonic);
+    Assert.Empty(command.Errors);
+    var groups = command is PtCommandModel pt ? pt.BusPointsDictionary : Assert.IsType<OtCommandModel>(command).BusPointsDictionary;
+    var point = Assert.Single(groups[SwitchingBus.A2]);
     Assert.Equal("1.9.1", point.ToString());
     Assert.Equal("1.6.1", point.RmAddress);
     Assert.Equal("1.1.1", point.LegacyRmAddress);
-    Assert.Contains("1.9.1 (РМ: 1.1.1)", result.FormattedText);
+    Assert.Contains("1[1.9.1]", result.FormattedText);
+    Assert.DoesNotContain("(РМ: 1.1.1)", result.FormattedText);
   }
 
   [Fact]
@@ -222,6 +229,310 @@ public sealed class ExplicitBusTranslationTests
     Assert.DoesNotContain(analyzer.AnalyzeSource(source), d => !d.IsWarning && d.Code == nameof(ErrorCode.Gen_BusPointConfiguration));
   }
 
+  [Theory]
+  [InlineData("ПТ", "*А3:2*", ErrorCode.Gen_BusPointConfiguration)]
+  [InlineData("ОТ", "*А3:2*", ErrorCode.Gen_BusPointConfiguration)]
+  [InlineData("ПТ", "*А2:1,99*", ErrorCode.Gen_UnknownPoint)]
+  [InlineData("ОТ", "*А2:1,99*", ErrorCode.Gen_UnknownPoint)]
+  public void InvalidExplicitBusFormatsConcreteDiagnostic(string mnemonic, string expression, ErrorCode code)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 {mnemonic} {expression}\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    var command = result.Models.Single(m => m.Mnemonic == mnemonic);
+    var error = Assert.Single(command.Errors.Where(e => e.Code == code));
+    Assert.Contains($"! {code.GetTag()}: {error.Description}", result.FormattedText);
+    Assert.DoesNotContain("не заданы!", result.FormattedText);
+    Assert.DoesNotContain("1[1.3.1]", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("ПТ", "Точки, подключаемые к шине не заданы!")]
+  [InlineData("ОТ", "Точки, отключаемые от шины не заданы!")]
+  public void GenuinelyEmptyBusPointsKeepMissingPointsMessage(string mnemonic, string expected)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 {mnemonic} **\n90 КЦ";
+    Assert.Contains(expected, analyzer.BuildTranslation(source).FormattedText);
+  }
+
+  [Theory]
+  [InlineData("ПТ")]
+  [InlineData("ОТ")]
+  public void FormatsCompoundPointNamesAndMultipleBuses(string mnemonic)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ Х1:1-3=1.2.1-3\n40 ВШ 4Ш:1\n50 {mnemonic} *A2:Х1:2*B1:Х1:2*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.Empty(result.Models.Single(m => m.Mnemonic == mnemonic).Errors);
+    Assert.Contains("\t\t1. *Х1:2[1.3.2]", result.FormattedText);
+    Assert.Contains("\t\t2. *Х1:2[1.2.2]", result.FormattedText);
+    Assert.DoesNotContain("\t\tХ1:2 = ", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("ПТ")]
+  [InlineData("ОТ")]
+  public void CriticalRmVshErrorDoesNotPresentAnUnresolvedPlan(string mnemonic)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1=1.2.1 2=1.3.1\n40 ВШ 4Ш:1\n50 {mnemonic} *А2:1*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.Contains(result.Models.SelectMany(model => model.Errors), error => error.Code == ErrorCode.Vsh_AuxiliaryModuleInRm);
+    var command = result.Models.Single(m => m.Mnemonic == mnemonic);
+    Assert.Contains(command.Errors, error => error.Code == ErrorCode.Gen_BusPointConfiguration);
+    Assert.Empty(command is PtCommandModel pt ? pt.BusPointsDictionary : Assert.IsType<OtCommandModel>(command).BusPointsDictionary);
+    Assert.DoesNotContain("1[1.2.1]", result.FormattedText);
+  }
+
+  [Fact]
+  public void BusPointChainNumberingRestartsForEveryCommand()
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = "10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ *A2:1,3,4*B1:1*\n60 ОТ *A2:1,3,4*B1:1*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.Empty(result.Models.OfType<PtCommandModel>().Single().Errors);
+    Assert.Empty(result.Models.OfType<OtCommandModel>().Single().Errors);
+    string first = "\t\t1. *1[1.3.1],3[1.3.3],4[1.3.4]";
+    string second = "\t\t2. *1[1.2.1]";
+    Assert.Equal(2, result.FormattedText.Split('\n').Count(line => line.TrimEnd('\r') == first));
+    Assert.Equal(2, result.FormattedText.Split('\n').Count(line => line.TrimEnd('\r') == second));
+    Assert.DoesNotContain("\t\t3. *", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("5с")]
+  [InlineData("10мс")]
+  public void PtDelayWithoutPointBlockFormatsAsPause(string time)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ {time}\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    var model = Assert.Single(result.Models.OfType<PtCommandModel>());
+    Assert.Empty(model.Errors);
+    Assert.Empty(model.BusPointsDictionary);
+    Assert.Contains($"Время паузы: {time}", result.FormattedText);
+    Assert.DoesNotContain("Точки, подключаемые к шине", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("1мс", ErrorCode.Pt_TimeOutOfRange)]
+  [InlineData("5с A2:1", ErrorCode.Gen_UnrecognizedParameters)]
+  public void PtInvalidPauseFormatsActualDiagnostic(string operands, ErrorCode code)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ {operands}\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    var model = Assert.Single(result.Models.OfType<PtCommandModel>());
+    var error = Assert.Single(model.Errors.Where(e => e.Code == code));
+    Assert.Contains($"! {code.GetTag()}: {error.Description}", result.FormattedText);
+    Assert.DoesNotContain("Точки, подключаемые к шине не заданы!", result.FormattedText);
+  }
+
+  [Fact]
+  public void PtTimedEmptyBlockStillFormatsMissingPointsError()
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = "10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ 5с **\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.NotEmpty(Assert.Single(result.Models.OfType<PtCommandModel>()).Errors);
+    Assert.Contains("Точки, подключаемые к шине не заданы!", result.FormattedText);
+  }
+  [Theory]
+  [InlineData("5с")]
+  [InlineData("10мс")]
+  public void OtDelayWithoutPointBlockFormatsAsPause(string time)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ОТ {time}\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    var model = Assert.Single(result.Models.OfType<OtCommandModel>());
+    Assert.Empty(model.Errors);
+    Assert.Empty(model.BusPointsDictionary);
+    Assert.Contains($"Время паузы: {time}", result.FormattedText);
+    Assert.DoesNotContain("Точки, отключаемые от шины", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("0мс")]
+  [InlineData("4мс")]
+  [InlineData("99991мс")]
+  [InlineData("0,004с")]
+  [InlineData("100с")]
+  public void OtRejectsOutOfRangeTimeWithPointsAndClearsPlan(string time)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    var result = analyzer.BuildTranslation($"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ОТ {time} *А2:1*\n90 КЦ");
+    var model = Assert.Single(result.Models.OfType<OtCommandModel>());
+    var error = Assert.Single(model.Errors.Where(e => e.Code == ErrorCode.Ot_TimeOutOfRange));
+    Assert.Equal(time, error.SourceFragment);
+    Assert.Empty(model.BusPointsDictionary);
+    Assert.Contains($"! OT002: {error.Description}", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("5мс", 5)]
+  [InlineData("99990мс", 99990)]
+  [InlineData("0,005с", 0.005)]
+  [InlineData("99,99с", 99.99)]
+  [InlineData("5ms", 5)]
+  [InlineData("5мc", 5)]
+  public void OtAcceptsTimeAtAllowedBoundariesAndKeepsRawUnits(string time, double expectedRawTime)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    var result = analyzer.BuildTranslation($"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ОТ {time} *А2:1*\n90 КЦ");
+    var model = Assert.Single(result.Models.OfType<OtCommandModel>());
+    Assert.Empty(model.Errors);
+    Assert.Equal(expectedRawTime, model.Time);
+    Assert.Equal(time, model.TimeSource);
+    Assert.Equal("1.3.1", Assert.Single(model.BusPointsDictionary[SwitchingBus.A2]).ToString());
+  }
+
+  [Fact]
+  public void OtInvalidPauseReportsActualTimeError()
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    var result = analyzer.BuildTranslation("10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ОТ 4мс\n90 КЦ");
+    var model = Assert.Single(result.Models.OfType<OtCommandModel>());
+    var error = Assert.Single(model.Errors.Where(e => e.Code == ErrorCode.Ot_TimeOutOfRange));
+    Assert.Contains($"! OT002: {error.Description}", result.FormattedText);
+    Assert.DoesNotContain("Точки, отключаемые от шины не заданы!", result.FormattedText);
+  }
+  [Theory]
+  [InlineData("*А1,AB2*")]
+  [InlineData("*А1,B3*")]
+  public void InvalidResetBusListFormatsOnlyDiagnostic(string expression)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    var result = analyzer.BuildTranslation($"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 СК {expression}\n90 КЦ");
+    var model = Assert.Single(result.Models.OfType<CkCommandModel>());
+    var error = Assert.Single(model.Errors.Where(e => e.Code == ErrorCode.Gen_BusPointConfiguration));
+    Assert.Contains($"! GEN027: {error.Description}", result.FormattedText);
+    Assert.DoesNotContain("Сбрасываемые точки с шин:", result.FormattedText);
+  }
+
+  [Fact]
+  public void InvalidSupplyPairFormatsDiagnosticInsteadOfExecutableAction()
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]), supplies:
+      [new(3, 17, 1, 0m, 150m, 0.1m, 0m, 5m, 0.001m)]);
+    var result = analyzer.BuildTranslation("10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 2Ш:1\n50 ВИ *3,24В,100мА,+A2,-B2*\n90 КЦ");
+    var model = Assert.Single(result.Models.OfType<ViCommandModel>());
+    var error = Assert.Single(model.Errors.Where(e => e.Code == ErrorCode.Vi_InvalidBus));
+    Assert.Contains($"! {error.Code?.GetTag()}: {error.Description}", result.FormattedText);
+    Assert.DoesNotContain("Действие: задать параметры и подключить к шинам", result.FormattedText);
+    Assert.DoesNotContain("Положительная шина: +A2", result.FormattedText);
+  }
+
+  [Theory]
+  [InlineData("ПТ", "Х1/1-5(2)", false)]
+  [InlineData("ПТ", "Х1/5-1(-2)", true)]
+  [InlineData("ОТ", "Х1/1-5(2)", false)]
+  [InlineData("ОТ", "Х1/5-1(-2)", true)]
+  public void ExplicitBusesUseSsirtSteppedRanges(string mnemonic, string range, bool reverse)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ Х1/1-5=1.2.1-5\n40 ВШ 4Ш:1\n50 {mnemonic} *А2:{range}*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    var model = result.Models.Single(m => m.Mnemonic == mnemonic);
+    Assert.Empty(model.Errors);
+    var groups = model is PtCommandModel pt ? pt.BusPointsDictionary : Assert.IsType<OtCommandModel>(model).BusPointsDictionary;
+    int[] expected = reverse ? [5, 3, 1] : [1, 3, 5];
+    Assert.Equal(expected.Select(n => $"1.3.{n}"), groups[SwitchingBus.A2].Select(point => point.ToString()));
+    Assert.Equal(expected.Select(n => $"Х1/{n}"), groups[SwitchingBus.A2].Select(point => point.Mnemonic));
+    Assert.DoesNotContain(analyzer.AnalyzeSource(source), d => !d.IsWarning);
+  }
+
+  [Theory]
+  [InlineData("ПТ", "П")]
+  [InlineData("ПТ", "С")]
+  [InlineData("ОТ", "П")]
+  [InlineData("ОТ", "С")]
+  public void KeysRequiringKiCannotSilentlyBecomeOrdinaryBusOperations(string mnemonic, string key)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 {mnemonic} {key} *А2:1*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    var model = result.Models.Single(m => m.Mnemonic == mnemonic);
+    Assert.Contains(key, model.AlgorithmKey);
+    var error = Assert.Single(model.Errors.Where(e => e.Code == ErrorCode.Key_RequiresCurrentControl));
+    Assert.Contains("КИ", error.Description);
+    Assert.Contains($"! KEY005: {error.Description}", result.FormattedText);
+    var groups = model is PtCommandModel pt ? pt.BusPointsDictionary : Assert.IsType<OtCommandModel>(model).BusPointsDictionary;
+    Assert.Empty(groups);
+    Assert.Contains(analyzer.AnalyzeSource(source), d => !d.IsWarning && d.Code == "Key_RequiresCurrentControl");
+  }
+  [Theory]
+  [InlineData("*А2:1*А3:1*")]
+  [InlineData("*А3:1,2,3*")]
+  [InlineData("*А2:1*\n * A3 : 1 *")]
+  public void UnavailableBusDiagnosticUnderlinesOffendingBusGroup(string expression)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ {expression}\n90 КЦ";
+    var errors = analyzer.AnalyzeSource(source).Where(d => d.Code == nameof(ErrorCode.Gen_BusPointConfiguration)).ToArray();
+    Assert.NotEmpty(errors);
+    int busOffset = Math.Max(source.IndexOf("А3", StringComparison.Ordinal), source.IndexOf("A3", StringComparison.Ordinal));
+    Assert.All(errors, error =>
+    {
+      Assert.True(error.Offset <= busOffset);
+      Assert.True(error.Offset + error.Length >= busOffset + 2);
+    });
+  }
+  [Fact]
+  public void RepeatedBusCapacityDiagnosticDoesNotUnderlineValidFirstGroup()
+  {
+    var secondary = Module(1, 3, 2);
+    secondary.PointCount = 2;
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), secondary]));
+    const string source = "10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ *A2:1*A2:6*\n90 КЦ";
+    var error = Assert.Single(analyzer.AnalyzeSource(source).Where(d => d.Code == nameof(ErrorCode.Gen_BusPointConfiguration)));
+    Assert.Equal(source.IndexOf("*A2:6", StringComparison.Ordinal), error.Offset);
+    Assert.Contains("A2:6", source.Substring(error.Offset, error.Length));
+  }
+
+  [Fact]
+  public void RepeatedBusOnAnotherLineFallsBackToCommandRatherThanEarlierValidGroup()
+  {
+    var secondary = Module(1, 3, 2);
+    secondary.PointCount = 2;
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), secondary]));
+    const string source = "10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ *A2:1*\n *A2:6*\n90 КЦ";
+    var error = Assert.Single(analyzer.AnalyzeSource(source).Where(d => d.Code == nameof(ErrorCode.Gen_BusPointConfiguration)));
+    Assert.Equal(source.IndexOf("50 ПТ", StringComparison.Ordinal), error.Offset);
+    Assert.Equal("50 ПТ", source.Substring(error.Offset, error.Length));
+  }
+  [Theory]
+  [InlineData("ПТ", "П")]
+  [InlineData("ОТ", "С")]
+  public void UnsupportedCurrentControlDiagnosticHighlightsKeyNotMnemonic(string mnemonic, string key)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 {mnemonic} {key} *А2:1*\n90 КЦ";
+    var error = Assert.Single(analyzer.AnalyzeSource(source).Where(d => d.Code == nameof(ErrorCode.Key_RequiresCurrentControl)));
+    Assert.Equal(source.IndexOf($" {key} *", StringComparison.Ordinal) + 1, error.Offset);
+    Assert.Equal(key, source.Substring(error.Offset, error.Length));
+  }
   private static RelaySwitchModuleDto Module(int chassis, int number, int pairs) =>
     new() { NumberChassis = chassis, Number = number, PointCount = 100, BusType = (SwitchingBusNew)pairs, Name = "Test" };
 }
