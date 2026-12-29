@@ -149,7 +149,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
     {
       if (busPoints.Count == 0)
       {
-        yield return $"{title} РЅРµ Р·Р°РґР°РЅС‹!";
+        yield return $"{title} не заданы!";
         yield break;
       }
 

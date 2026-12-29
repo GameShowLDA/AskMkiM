@@ -222,6 +222,19 @@ public sealed class ExplicitBusTranslationTests
     Assert.DoesNotContain(analyzer.AnalyzeSource(source), d => !d.IsWarning && d.Code == nameof(ErrorCode.Gen_BusPointConfiguration));
   }
 
+  [Theory]
+  [InlineData("ПТ", "Точки, подключаемые к шине не заданы!")]
+  [InlineData("ОТ", "Точки, отключаемые от шины не заданы!")]
+  public void InvalidExplicitBusFormatsMissingPointsInRussian(string mnemonic, string expected)
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 1, 1), Module(1, 2, 2)]));
+    string source = $"10 ОК TEST\n30 РМ 1-6=1.1.1-6\n40 ВШ 4Ш\n50 {mnemonic} *А3:2*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.NotEmpty(result.Models.Single(m => m.Mnemonic == mnemonic).Errors);
+    Assert.Contains(expected, result.FormattedText);
+  }
+
   private static RelaySwitchModuleDto Module(int chassis, int number, int pairs) =>
     new() { NumberChassis = chassis, Number = number, PointCount = 100, BusType = (SwitchingBusNew)pairs, Name = "Test" };
 }
