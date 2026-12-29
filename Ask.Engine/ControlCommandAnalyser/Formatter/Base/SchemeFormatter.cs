@@ -38,13 +38,14 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
       ChainModel chain,
       int index,
       string indent = "\t\t")
-    {
-      var points = string.Join(
-        ",",
-        chain.PointModels.Select(FormatPoint));
+      => FormatChain(chain.PointModels, index, indent);
 
-      return $"{indent}{index}. *{points}";
-    }
+    /// <summary>Формирует одну нумерованную цепочку ССИРТ из списка точек.</summary>
+    public static string FormatChain(
+      IEnumerable<PointModel> points,
+      int index,
+      string indent = "\t\t")
+      => $"{indent}{index}. *{FormatPointList(points, ",")}";
 
     public static IEnumerable<string> FormatBusPoints(
       List<SwitchingBus>? buses,

@@ -163,14 +163,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
         yield break;
       }
 
+      int index = 1;
       foreach (var bus in busPoints)
       {
         yield return $"{title}: {bus.Key}";
-
-        foreach (var point in bus.Value)
-        {
-          yield return $"\t\t{SchemeFormatter.FormatPoint(point)}";
-        }
+        yield return SchemeFormatter.FormatChain(bus.Value, index++);
       }
     }
 

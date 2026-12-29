@@ -88,7 +88,6 @@
 
 		<Rule color="ChainDelimiter">(?&lt;=^[ \t]*\d+\.[ \t]*)\*|(?&lt;=\])\#</Rule>
 		<Rule color="ChainPoint">(?&lt;=[*,#])[ \t]*[^\s\[\],#*]+(?=\[\d+\.\d+\.\d+\])</Rule>
-		<Rule color="ChainPoint">(?&lt;=^[ \t]+)[^\s\[\],#*]+(?=\[\d+\.\d+\.\d+\][ \t]*$)</Rule>
 		<Rule color="RmObjectAddress">(?&lt;=^[ \t]+)[\p{L}\p{N}_/:\[\].-]+(?=[ \t]*=)</Rule>
 		<Rule color="ChainDelimiter">(?&lt;=^[ \t]+[\p{L}\p{N}_/:\[\].-]+[ \t]*)==?|(?&lt;=^[ \t]+[\p{L}\p{N}_/:\[\].-]+[ \t]*==[ \t]*[\p{L}\p{N}_/:\[\].-]+[ \t]*)=</Rule>
 

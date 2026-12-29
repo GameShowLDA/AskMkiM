@@ -12,15 +12,20 @@ namespace Ask.UI.UnitTests.Controls;
 public sealed class PiVoltageHighlightingTests
 {
   [Theory]
-  [InlineData("Dark", "2[1.3.2]", "2")]
-  [InlineData("Light", "2[1.3.2]", "2")]
-  [InlineData("Dark", "Х1:2[1.3.2]", "Х1:2")]
-  [InlineData("Light", "Х1:2[1.3.2]", "Х1:2")]
-  public void BusPointLinesUseSameLogicalPointColorAsChains(string theme, string point, string mnemonic)
+  [InlineData("Dark", "1. *1[1.3.1],3[1.3.3],4[1.3.4]", "1,3,4")]
+  [InlineData("Light", "1. *1[1.3.1],3[1.3.3],4[1.3.4]", "1,3,4")]
+  [InlineData("Dark", "2. *Х1:2[1.3.2]", "Х1:2")]
+  [InlineData("Light", "2. *Х1:2[1.3.2]", "Х1:2")]
+  public void BusPointLinesUseExistingNumberedChainHighlighting(string theme, string chain, string mnemonics)
   {
-    var line = "\t\t" + point;
+    var line = "\t\t" + chain;
     var colors = Colors(Load(theme, "OPKW"), line);
-    Assert.All(colors.Skip(2).Take(mnemonic.Length), color => Assert.Equal("ChainPoint", color));
+    Assert.Equal("ChainDelimiter", colors[line.IndexOf('*')]);
+    foreach (string mnemonic in mnemonics.Split(','))
+    {
+      int start = line.IndexOf(mnemonic + "[", StringComparison.Ordinal);
+      Assert.All(colors.Skip(start).Take(mnemonic.Length), color => Assert.Equal("ChainPoint", color));
+    }
   }
 
   [Theory]

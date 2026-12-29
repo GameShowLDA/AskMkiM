@@ -23,8 +23,9 @@ public sealed class ExplicitBusTranslationTests
     Assert.Equal(new[] { "1.2.1", "1.2.3", "1.2.4" }, groups[SwitchingBus.A2].Select(p => p.ToString()));
     Assert.Equal(new[] { "1", "3", "4" }, groups[SwitchingBus.A2].Select(p => p.Mnemonic));
     Assert.Equal("1.1.1", Assert.Single(groups[SwitchingBus.B1]).ToString());
-    Assert.Contains("3[1.2.3]", result.FormattedText);
-    Assert.Contains("1[1.1.1]", result.FormattedText);
+    Assert.Contains("\t\t1. *1[1.2.1],3[1.2.3],4[1.2.4]", result.FormattedText);
+    Assert.Contains("\t\t2. *1[1.1.1]", result.FormattedText);
+    Assert.DoesNotContain("\n\t\t3[1.2.3]", result.FormattedText);
     Assert.DoesNotContain("3 = 1.2.3", result.FormattedText);
   }
 
@@ -267,8 +268,8 @@ public sealed class ExplicitBusTranslationTests
     string source = $"10 ОК TEST\n30 РМ Х1:1-3=1.2.1-3\n40 ВШ 4Ш:1\n50 {mnemonic} *A2:Х1:2*B1:Х1:2*\n90 КЦ";
     var result = analyzer.BuildTranslation(source);
     Assert.Empty(result.Models.Single(m => m.Mnemonic == mnemonic).Errors);
-    Assert.Contains("Х1:2[1.3.2]", result.FormattedText);
-    Assert.Contains("Х1:2[1.2.2]", result.FormattedText);
+    Assert.Contains("\t\t1. *Х1:2[1.3.2]", result.FormattedText);
+    Assert.Contains("\t\t2. *Х1:2[1.2.2]", result.FormattedText);
     Assert.DoesNotContain("\t\tХ1:2 = ", result.FormattedText);
   }
 
@@ -286,6 +287,22 @@ public sealed class ExplicitBusTranslationTests
     Assert.Contains(command.Errors, error => error.Code == ErrorCode.Gen_BusPointConfiguration);
     Assert.Empty(command is PtCommandModel pt ? pt.BusPointsDictionary : Assert.IsType<OtCommandModel>(command).BusPointsDictionary);
     Assert.DoesNotContain("1[1.2.1]", result.FormattedText);
+  }
+
+  [Fact]
+  public void BusPointChainNumberingRestartsForEveryCommand()
+  {
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([1], [], [Module(1, 2, 1), Module(1, 3, 2)]));
+    string source = "10 ОК TEST\n30 РМ 1-6=1.2.1-6\n40 ВШ 4Ш:1\n50 ПТ *A2:1,3,4*B1:1*\n60 ОТ *A2:1,3,4*B1:1*\n90 КЦ";
+    var result = analyzer.BuildTranslation(source);
+    Assert.Empty(result.Models.OfType<PtCommandModel>().Single().Errors);
+    Assert.Empty(result.Models.OfType<OtCommandModel>().Single().Errors);
+    string first = "\t\t1. *1[1.3.1],3[1.3.3],4[1.3.4]";
+    string second = "\t\t2. *1[1.2.1]";
+    Assert.Equal(2, result.FormattedText.Split('\n').Count(line => line.TrimEnd('\r') == first));
+    Assert.Equal(2, result.FormattedText.Split('\n').Count(line => line.TrimEnd('\r') == second));
+    Assert.DoesNotContain("\t\t3. *", result.FormattedText);
   }
 
   private static RelaySwitchModuleDto Module(int chassis, int number, int pairs) =>
