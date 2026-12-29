@@ -12,13 +12,14 @@ internal static class VshAutotestProfiles
   internal static void Validate(string? command, string? profile)
   {
     if (profile is null) return;
-    if (!string.Equals(command, "ВШ", StringComparison.OrdinalIgnoreCase))
-      throw new InvalidDataException("Тестовый профиль ВШ допускается только для ВШ.");
+    if (!new[] { "ВШ", "ПТ", "ОТ" }.Contains(command, StringComparer.OrdinalIgnoreCase))
+      throw new InvalidDataException("Тестовый профиль ВШ допускается для ВШ, ПТ и ОТ.");
     _ = Get(profile);
   }
 
   internal static Profile Get(string profile) => profile switch
   {
+    "explicit-points-v1" => new(new([1], [], [Module(1, 1, 1), Module(1, 2, 2)])),
     "groups-10-v1" => new(new([1], [], Enumerable.Range(5, 10).Reverse()
       .Select(number => Module(1, number, 4)).Append(Module(1, 4, 1)).ToArray())),
     "groups-4-v1" => new(new([1], [], [Module(1, 8, 4), Module(1, 6, 4), Module(1, 5, 4), Module(1, 7, 4)])),

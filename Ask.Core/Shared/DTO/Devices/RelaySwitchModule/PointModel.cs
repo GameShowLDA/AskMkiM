@@ -25,6 +25,12 @@ namespace Ask.Core.Shared.DTO.Devices.RelaySwitchModule
     public PointType PointType { get; set; }
     public string Mnemonic { get; set; }
 
+    /// <summary>Реальный адрес, заданный в РМ до разрешения явной шины по группе ВШ.</summary>
+    public string? RmAddress { get; set; }
+
+    /// <summary>Исходный адрес РМ в режиме совместимости, если он отличается от реального.</summary>
+    public string? LegacyRmAddress { get; set; }
+
     /// <summary>
     /// Метод для поиска строки формата "x.x.x" и возвращения объекта PointModel.
     /// </summary>

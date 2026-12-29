@@ -122,6 +122,9 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
         return Invalid(operands[^1].Text, "В команде ВШ не хватает закрывающей звёздочки (*).");
 
       inventory ??= BusInventory.ReadFromConfiguration();
+      model.HasModuleInventory = inventory.Modules is not null;
+      model.ChassisStands = (inventory.Modules ?? []).GroupBy(m => m.NumberChassis)
+        .ToDictionary(g => g.Key, g => g.Select(VshBusAssignment.Stand).ToHashSet());
       HashSet<(int Chassis, int Number)>? referencedModules = null;
       if (realAddresses is not null)
       {
@@ -184,7 +187,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
         foreach (var (module, pair) in assignments)
         {
           var assignment = new VshModuleAssignment(standNumber, module.NumberChassis, module.Number, pair,
-            legacyMapper.DescribeLegacyModuleAddress(module.NumberChassis, module.Number));
+            legacyMapper.DescribeLegacyModuleAddress(module.NumberChassis, module.Number), module.PointCount);
           model.ModuleAssignments.Add(assignment);
           if (SupportedBusPairsExtensions.ThroughBus(module.BusType).Supports(pair))
             continue;

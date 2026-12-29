@@ -141,6 +141,7 @@ namespace Ask.Engine.ControlCommandAnalyser
         return CompleteCriticalTranslation(models, progress);
 
       CheckVshModel(models);
+      ExplicitBusPointsValidator.Resolve(models);
       CkCommandValidator.ValidateVshCompatibility(models);
 
       if (HasCriticalStructuralErrors(models))
@@ -943,7 +944,10 @@ namespace Ask.Engine.ControlCommandAnalyser
         }
 
         model.SourceLines = new List<string> { newSourseLines.ToString() };
-        if (!string.IsNullOrEmpty(pointsLine.ToString()) && !string.IsNullOrWhiteSpace(pointsLine.ToString()))
+        // Шинные команды уже записывают свой блок в специализированном body builder.
+        // Повторная запись того же списка создаёт дубли точек или некорректный СК.
+        if (model is not (PtCommandModel or OtCommandModel or CkCommandModel) &&
+            !string.IsNullOrEmpty(pointsLine.ToString()) && !string.IsNullOrWhiteSpace(pointsLine.ToString()))
         {
           model.SourceLines.Add($"{pointsLine.ToString()}");
         }

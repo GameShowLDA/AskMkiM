@@ -21,23 +21,17 @@ namespace Ask.Engine.ControlCommandAnalyser.ComandBody
         {
           commandBody.Append($"{ot.TimeSource}  ");
         }
-        if (ot.BusPointsDictionary != null && ot.BusPointsDictionary.Count > 0)
+        if (ot.Errors.Count > 0 && !string.IsNullOrWhiteSpace(ot.PointsSourse))
+        {
+          commandBody.Append(ot.PointsSourse);
+        }
+        else if (ot.BusPointsDictionary != null && ot.BusPointsDictionary.Count > 0)
         {
           foreach (var busPoint in ot.BusPointsDictionary)
           {
             commandBody.Append($"*");
             commandBody.Append($"{busPoint.Key}:");
-            for (int i = 0; i < busPoint.Value.Count; i++)
-            {
-              if (busPoint.Value.Count == 1 || i == busPoint.Value.Count - 1)
-              {
-                commandBody.Append($"{busPoint.Value[i].Mnemonic}");
-              }
-              else
-              {
-                commandBody.Append($",{busPoint.Value[i].Mnemonic}");
-              }
-            }
+            commandBody.Append(string.Join(",", busPoint.Value.Select(point => point.Mnemonic)));
           }
           commandBody.Append($"*");
         }

@@ -7,6 +7,27 @@ public sealed class TranslationTestCatalogTests : IDisposable
   private readonly string _root = Directory.CreateTempSubdirectory("ask-apktt-").FullName;
 
 
+  [Theory]
+  [InlineData("ПТ")]
+  [InlineData("ОТ")]
+  public void BusPointsProfileChecksPhysicalAddressesWithoutChangingOldExpectations(string mnemonic)
+  {
+    var item = new TranslationTestCase(Guid.NewGuid(), "Явная шина группы ВШ",
+      $"10 ОК TEST\n30 РМ 1-6=1.1.1-6\n40 ВШ 4Ш\n50 {mnemonic} *А2:1,3,4*В1:1*\n90 КЦ", [],
+      ExpectedText: [new(1, "Метка", "50"), new(1, "Ключи", ""),
+        new(1, "Шина A2", "1,3,4"), new(1, "Шина A2: машинные адреса", "1.2.1,1.2.3,1.2.4"),
+        new(1, "Шина B1", "1"), new(1, "Шина B1: машинные адреса", "1.1.1")], VshProfile: "explicit-points-v1");
+    TranslationTestCatalog.Save(_root, mnemonic, [item]);
+    var loaded = Assert.Single(TranslationTestCatalog.Read(_root, mnemonic));
+    Assert.Equal(item.VshProfile, loaded.VshProfile);
+    var result = TranslationTestCatalog.Run(loaded, command: mnemonic);
+    Assert.True(result.Status == TranslationTestStatus.Passed,
+      $"Диагностики: {System.Text.Json.JsonSerializer.Serialize(result.Diagnostics)}. Поля: {System.Text.Json.JsonSerializer.Serialize(result.TextFields)}");
+    var wrong = loaded with { ExpectedText = loaded.ExpectedText!.Select(field =>
+      field.Field == "Шина A2: машинные адреса" ? field with { Value = "1.1.1,1.1.3,1.1.4" } : field).ToArray() };
+    Assert.Equal(TranslationTestStatus.Mismatch, TranslationTestCatalog.Run(wrong, command: mnemonic).Status);
+  }
+
   [Fact]
   public void PeArchiveSeparatesConvertedModelsFromRealPrAfterComment()
   {

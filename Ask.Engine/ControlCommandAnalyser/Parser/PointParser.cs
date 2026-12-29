@@ -889,7 +889,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// </summary>
     public static (Dictionary<SwitchingBus, List<PointModel>>, List<ErrorItem>)
     ParseBusPoints(string expr, RmCommandModel rmCommandModel,
-                   int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus = null)
+                   int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus = null,
+                   bool deferBusValidation = false)
     {
       if (!HasPointsMap(rmCommandModel))
         return (null, null);
@@ -900,7 +901,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
 
       expr = NormalizeExpression(expr);
       if (string.IsNullOrEmpty(expr))
-        return (null, errors);
+      {
+        AddBusError(errors, "Список точек шинной команды пуст.", sourceExpression);
+        return (buses, errors);
+      }
 
       var segments = SplitBusSegments(expr);
 
@@ -910,7 +914,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
           continue;
 
         var tokens = ExpandBusTokens(pointsPart, errors);
-        ProcessBusTokens(tokens, bus, rmCommandModel, buses, errors, lineNumber, command, referenceBus);
+        ProcessBusTokens(tokens, bus, rmCommandModel, buses, errors, lineNumber, command, referenceBus, deferBusValidation);
       }
 
       CommandPostAnalyzer.CollapseUnknownPointErrors(errors, sourceExpression);
@@ -932,21 +936,30 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
       bus = default;
       pointsPart = null;
 
-      var parts = segment.Split(':');
-      if (parts.Length != 2)
+      int separator = segment.IndexOf(':');
+      if (separator <= 0 || separator == segment.Length - 1)
       {
         AddBusError(errors, $"Неверный формат описания шины: {segment}", segment);
         return false;
       }
 
-      if (!BusConverter.TryParseSwitchingBus(parts[0], out bus))
+      string busToken = segment[..separator];
+      if (!TryParseExplicitBus(busToken, out bus))
       {
-        AddBusError(errors, $"Неизвестная шина: {parts[0]}", parts[0]);
+        AddBusError(errors, $"Неизвестная шина: {busToken}", busToken);
         return false;
       }
 
-      pointsPart = parts[1];
+      pointsPart = segment[(separator + 1)..];
       return true;
+    }
+
+    /// <summary>Распознаёт только отдельные измерительные шины А1–А4 и В1–В4.</summary>
+    internal static bool TryParseExplicitBus(string token, out SwitchingBus bus)
+    {
+      bus = default;
+      return Regex.IsMatch(token, @"\A[АAаaВBвb][1-4]\z")
+        && BusConverter.TryParseSwitchingBus(token.ToUpperInvariant(), out bus);
     }
 
     /// <summary>
@@ -954,11 +967,12 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// </summary>
     private static List<string> ExpandBusTokens(string pointsPart, List<ErrorItem> errors)
     {
-      var rawTokens = pointsPart
-          .Split(',', StringSplitOptions.RemoveEmptyEntries)
-          .Select(CleanToken)
-          .Where(t => !string.IsNullOrEmpty(t))
-          .ToList();
+      var rawTokens = pointsPart.Split(',').Select(CleanToken).ToList();
+      if (rawTokens.Any(string.IsNullOrEmpty))
+      {
+        AddBusError(errors, "Пропущен адрес точки в списке шинной команды.", pointsPart);
+        return [];
+      }
 
       var expanded = new List<string>();
 
@@ -977,7 +991,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// Создаёт PointModel и выполняет бизнес-валидацию.
     /// </summary>
     private static void ProcessBusTokens(List<string> tokens, SwitchingBus bus, RmCommandModel rm, Dictionary<SwitchingBus, List<PointModel>> buses,
-      List<ErrorItem> errors, int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus)
+      List<ErrorItem> errors, int lineNumber, string command, Func<int, int, SwitchingBusNew?>? referenceBus,
+      bool deferBusValidation)
     {
       foreach (var token in tokens)
       {
@@ -988,9 +1003,15 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
         }
 
         var point = PointModel.ParsePointString(address);
+        if (point is null)
+        {
+          errors.Add(GeneralErrors.BusPointConfiguration(
+            $"Некорректный машинный адрес {address} для шины {bus}.", token, lineNumber, command));
+          continue;
+        }
         point.Mnemonic = token;
 
-        if (!TryValidateBusSupport(
+        if (!deferBusValidation && !TryValidateBusSupport(
           point, bus, token, errors, lineNumber, command, referenceBus))
           continue;
 
