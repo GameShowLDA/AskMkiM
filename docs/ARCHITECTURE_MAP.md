@@ -803,6 +803,36 @@ TextEditorUI (UI / Ask.UI), новый документ или PK/PKW
 Проверка совместимости с `ВШ` передаёт их объединённый `SourceFragment`, поэтому
 редактор подчёркивает точную пару вида `+A2,-B2`, а не всю команду или мнемонику.
 
+Для диагностики времени (#1255, `TimeDiagnosticLocator` в
+`Ask.Engine/ControlCommandAnalyser/Parser/Common/Helpers/TimeDiagnosticLocator.cs`)
+`CommandTranslationManager.ParseSourceCommand` после парсера привязывает уже
+существующие ошибки к исходному операнду в заголовке до первого `*`.
+Локатор ограничен ПТ/ОТ, СИ/ПИ, ПР/КС/ЭТ/ПЭ и не создаёт ошибок либо значений
+времени. `TimeParser.FindTimeToken` находит фактически извлечённый токен,
+а перегрузка `PiSiSplitter.SplitSiFromPiStrict(..., out piOffset)` сохраняет
+границу второй стадии в исходных по ширине символов координатах; ошибки двух
+стадий рассматриваются раздельно. Для диапазона выбирается разобранный операнд
+(включая целую ошибочную запись при частичном разборе); для GEN009 — подходящий
+неизвлечённый операнд, с учётом повторов, знаков, десятичных разделителей и
+алиасов. Лишнее время в вариантах напряжения рассматривается внутри внешней ПИ.
+Неподходящие единицы других параметров, смешанные остатки и неуверенные
+совпадения оставляются общему resolver; существующий SourceSelection не заменяется.
+
+```text
+ParseSourceCommand → TimeDiagnosticLocator.Attach → ErrorItem.SourceSelection
+(IssueSelectionHint: начало и длина в одной compacted source line)
+→ remap SourceLineNumber через sourceLineNumbers, колонок через sourceColumns
+→ MapDiagnostics: IssueSelectionHintResolver.TryResolveSourceSelection
+→ SourceDiagnostic (UTF-16 offset/length) → DiagnosticUnderlineRenderer
+```
+
+Remap восстанавливает физическую строку и колонки после устранения пустых
+строк и комментариев; если точный диапазон не удалось указать в одной строке
+или он выходит за границы, остаётся штатное сопоставление SourceFragment через
+resolver в пределах команды. В обоих `TextEditorUI.xaml.cs` точный
+SourceSelection используется также при переходе к диагностике в исходнике;
+для форматированной строки OPKW сохраняется её отдельный механизм поиска.
+
 Фоновый анализ не форматирует текст и не заменяет модели обычной трансляции.
 `CommandsModel` перенаправляет обращения старых парсеров в локальную коллекцию
 только внутри analysis scope; вне scope сохраняется общая коллекция трансляции.
@@ -870,7 +900,9 @@ TimeParser.ParseTime (число + единица, до блока *...*, вне
 time-like остатка и в исходной ПЭ, и в преобразованной ПР
 (`TimeParser.IsPotentialTimeOperand`, не парсер допустимого времени);
 не переносит все ошибки исходной ПЭ и сохраняет прежнее поведение нетайминговых
-параметров. Источник диагностики задаётся `SourceFragment`, не нормализованным Time.
+параметров. `SourceFragment` сохраняет диагностический текст. Точное выделение
+исходного операнда определяется `SourceSelection`, а не нормализованным `Time`
+(см. поток диагностики выше).
 
 `CommandTranslationManager.BuildFormattedSourceText` использует
 `PreserveInvalidTimeCommandSource` только для перечисленных восьми типов моделей:
@@ -883,6 +915,10 @@ time-like остатка и в исходной ПЭ, и в преобразов
 
 Основные регрессионные сценарии контракта находятся в
 `Ask.Engine.UnitTests/ControlCommandAnalyser/CommandTimeUnitsTests.cs`,
+`Ask.Engine.UnitTests/ControlCommandAnalyser/CommandTimeDiagnosticSpanTests.cs`
+(точные диапазоны до/после форматирования, одинаковые значения на двух
+стадиях, повторы, продолжения строк LF/CRLF и комментарии, ошибочные остатки
+и отсутствие нового подчёркивания у допустимой выдержки),
 `Ask.Engine.UnitTests/ControlCommandAnalyser/Parser/Vsh/ExplicitBusTranslationTests.cs`,
 `Ask.Engine.UnitTests/ControlCommandExecutor/Executors/VshCommandExecutorTests.cs` и
 `Ask.Engine.UnitTests/ControlCommandExecutor/Executors/PiCommandExecutorTests.cs`.
