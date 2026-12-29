@@ -7,6 +7,7 @@ using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Ie;
 using Ask.Engine.ControlCommandAnalyser.Model.Ks;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using static Ask.LogLib.LoggerUtility;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
@@ -26,7 +27,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
         return;
 
       SetUnparsedParameters(model, remainder);
-      model.Errors.Add(GeneralErrors.UnrecognizedParameters(remainder, numberLine, $"{model.CommandNumber} {model.Mnemonic}"));
+      var error = GeneralErrors.UnrecognizedParameters(remainder, numberLine, $"{model.CommandNumber} {model.Mnemonic}");
+      if ((model is PrCommandModel or KsCommandModel or EhtCommandModel or PeCommandModel) &&
+        CommonParameterParser.TimeParser.ParseTime(remainder).Value != null)
+        error.Description += $" Задание времени в команде {model.Mnemonic} пока не поддерживается.";
+      model.Errors.Add(error);
     }
 
     private static void SetUnparsedParameters(BaseCommandModel model, string remainder)
@@ -141,25 +146,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
     /// </summary>
     public static void HandleUnparsedParameters(SiCommandModel model, int numberLine, string? remainder)
     {
-      remainder = NormalizeSiUnparsedRemainder(remainder);
-
       AddUnparsedParameters(model, numberLine, remainder);
-    }
-
-    private static string NormalizeSiUnparsedRemainder(string? remainder)
-    {
-      if (string.IsNullOrWhiteSpace(remainder))
-        return string.Empty;
-
-      var normalized = remainder.Trim();
-
-      normalized = Regex.Replace(
-        normalized,
-        @"(?<=^|[\s,;])\d+(?:[.,]\d+)?\s*(?:м[сc]|ms|с|c)(?=$|[\s,;])",
-        string.Empty,
-        RegexOptions.IgnoreCase);
-
-      return NormalizeUnparsedRemainder(normalized);
     }
 
     /// <summary>

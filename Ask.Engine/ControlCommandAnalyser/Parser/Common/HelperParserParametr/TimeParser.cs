@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
 {
@@ -7,6 +7,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
   /// </summary>
   public class TimeParser
   {
+    internal const string TokenPattern = @"(?<![^\s,;])(?<val>\d+(?:[.,]\d+)?)\s*(?<unit>(?:м[сc]|ms|с|c))\b";
     /// <summary>
     /// Парсит выражение времени вида "10мс", "200 ms", "5 с".
     /// </summary>
@@ -18,23 +19,23 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr
     /// - Remainder — остаток строки после удаления выражения.
     /// </returns>
     public (string? Value, string? Unit, string Remainder) ParseTime(string input)
+      => ParseTime(input, out _);
+
+    /// <summary>Извлекает время и сохраняет исходную запись, не затрагивая параметры в скобках.</summary>
+    internal (string? Value, string? Unit, string Remainder) ParseTime(string input, out string? source)
     {
-      var match = Regex.Match(
-          input,
-          @"(?<=^|\s)(?<val>\d+(?:[.,]\d+)?)\s*(?<unit>(?:м[сc]|ms|с|c))\b",
-          RegexOptions.IgnoreCase
-          );
-
-      if (match.Success)
+      foreach (Match match in Regex.Matches(input, TokenPattern, RegexOptions.IgnoreCase))
       {
-        string? value = match.Groups["val"].Success ? match.Groups["val"].Value : null;
-        string unit = match.Groups["unit"].Value.ToLowerInvariant();
+        var prefix = input[..match.Index];
+        if (prefix.Count(c => c == '(') > prefix.Count(c => c == ')'))
+          continue;
 
-        var remainder = input.Remove(match.Index, match.Length).Trim();
-
-        return (value, unit, remainder);
+        source = match.Value;
+        return (match.Groups["val"].Value, match.Groups["unit"].Value.ToLowerInvariant(),
+          input.Remove(match.Index, match.Length).Trim());
       }
 
+      source = null;
       return (null, null, input);
     }
   }

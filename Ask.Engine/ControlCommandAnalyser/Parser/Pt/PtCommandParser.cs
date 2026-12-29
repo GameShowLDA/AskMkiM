@@ -1,4 +1,4 @@
-﻿using Ask.Core.Services.Errors.Translation;
+using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
 using Ask.Core.Shared.DTO.Executor;
@@ -69,7 +69,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pt
       => PtParameterPipeline.Execute(model, remainder, ctx);
 
     /// <summary>
-    /// Нормализует время команды в секунды и проверяет документированный диапазон.
+    /// Проверяет документированный диапазон времени команды в секундах.
     /// </summary>
     protected override bool AfterParametersParsed(
       PtCommandModel model,
@@ -84,10 +84,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pt
         return true;
       }
 
-      double milliseconds = TimeManager.IsMilliseconds(model.TimeSource) ? model.Time.Value : model.Time.Value * 1000;
-      model.Time = milliseconds / 1000;
-
-      if (!TimeManager.IsValidPointCommandTime(milliseconds))
+      if (!TimeManager.IsValidPointCommandTime(model.Time.Value))
       {
         model.Errors.Add(PtErrors.TimeOutOfRange(
           numberLine,

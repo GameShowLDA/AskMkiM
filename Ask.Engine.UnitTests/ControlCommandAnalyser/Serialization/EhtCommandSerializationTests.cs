@@ -22,7 +22,9 @@ public class EhtCommandSerializationTests
       "10<\u041E\u043C<20, 2 \u041E\u043C, 10 \u043C\u0410, 1\u0441",
       context);
 
-    Assert.Equal(string.Empty, remainder);
+    Assert.Equal("1\u0441", remainder);
+    Assert.Null(model.Time);
+    Assert.True(string.IsNullOrWhiteSpace(model.TimeSource));
     Assert.Equal(0.01, model.Amperage);
     Assert.Equal("\u0410", model.AmperageUnit);
     Assert.Equal("0.01 \u0410", model.AmperageSource);

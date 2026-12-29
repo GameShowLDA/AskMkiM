@@ -112,6 +112,11 @@ namespace Ask.Engine.ControlCommandAnalyser
         var lines = model switch
         {
           UnknownCommandModel => NormalizeUnknownSourceLines(originalSourceLines[model]),
+          // Форматирование не должно превращать ошибочную выдержку в допустимую команду.
+          _ when model.Errors.Any(error =>
+            (error.Code is ErrorCode.Gen_UnrecognizedParameters or ErrorCode.Pt_TimeOutOfRange or ErrorCode.Ot_TimeOutOfRange) &&
+            Regex.IsMatch(error.SourceFragment ?? string.Empty, TimeParser.TokenPattern, RegexOptions.IgnoreCase))
+            => NormalizeUnknownSourceLines(originalSourceLines[model]),
           CpCommandModel or CuCommandModel => NormalizeVerbatimBodySourceLines(
             originalSourceLines[model],
             model.CommandNumber,

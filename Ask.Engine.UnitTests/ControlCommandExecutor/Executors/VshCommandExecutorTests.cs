@@ -453,7 +453,7 @@ public sealed class VshCommandExecutorTests
         [SwitchingBus.A1] = [new PointModel { DeviceNumber = 1, ModuleNumber = 1, PointNumber = 3 }] };
       BaseCommandModel command = connect
         ? new PtCommandModel { CommandNumber = "50", SourceLines = ["50 ПТ 10мс"], Time = .01, BusPointsDictionary = groups }
-        : new OtCommandModel { CommandNumber = "50", SourceLines = ["50 ОТ 10мс"], Time = 10, TimeSource = "10мс", BusPointsDictionary = groups };
+        : new OtCommandModel { CommandNumber = "50", SourceLines = ["50 ОТ 10мс"], Time = .01, TimeSource = "10мс", BusPointsDictionary = groups };
       var manager = new CommandExecutionManager(console.Object, editor, [vsh, command], null);
       await manager.RelayBuses.ApplyAsync(vsh, [module.Device.Object], console.Object, [module.Dto()]);
       ICommandExecutor executor = connect ? new PtCommandExecutor() : new OtCommandExecutor();
@@ -544,9 +544,9 @@ public sealed class VshCommandExecutorTests
   }
 
   [Theory]
-  [InlineData(200, "200мс", 200)]
+  [InlineData(0.2, "200мс", 200)]
   [InlineData(2, "2с", 2000)]
-  public async Task TimedOtConvertsSourceUnitAndRestoresSamePhysicalPoint(double time, string source, int expectedMilliseconds)
+  public async Task TimedOtUsesNormalizedSecondsAndRestoresSamePhysicalPoint(double time, string source, int expectedMilliseconds)
   {
     var module = new FakeModule(1, 1, SwitchingBusNew.AB1);
     var property = typeof(EquipmentService).GetProperty(nameof(EquipmentService.ValidRelayModules))!;

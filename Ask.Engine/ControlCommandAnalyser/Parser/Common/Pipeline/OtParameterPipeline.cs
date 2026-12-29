@@ -1,4 +1,4 @@
-﻿using Ask.Core.Shared.Interfaces.ParserInterfaces;
+using Ask.Core.Shared.Interfaces.ParserInterfaces;
 using Ask.Core.Shared.ParserContext;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using static Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors.ProcessorFactory;
@@ -17,8 +17,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
     private static readonly ParameterPipeline<OtCommandModel> _pipeline =
         new(new IParameterProcessor<OtCommandModel>[]
         {
-            Keys<OtCommandModel>(),
             Time<OtCommandModel>(),
+            Keys<OtCommandModel>(),
         });
 
     /// <summary>

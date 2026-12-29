@@ -1,5 +1,8 @@
 using Ask.Core.Services.Errors.Translation;
 using Ask.Core.Shared.DTO.Executor;
+using Ask.Core.Shared.Interfaces.ParserInterfaces;
+using Ask.Engine.ControlCommandAnalyser.Model.Ks;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using Ask.Engine.ControlCommandAnalyser.Attributes;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using System.Text.RegularExpressions;
@@ -38,7 +41,13 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
     /// </remarks>
     public static string ParseKeys(int numberLine, BaseCommandModel model, string remainder)
     {
-      var result = AlgorithmKeyParser.ExtractKeysWithTrailingCommaCheck(remainder, model);
+      // Единица «С» в числовой выдержке не является алгоритмическим ключом.
+      bool protectTime = model is IHasTime or KsCommandModel or PeCommandModel;
+      int headerEnd = remainder.IndexOf('*');
+      if (headerEnd < 0) headerEnd = remainder.Length;
+      var keysSource = protectTime ? Regex.Replace(remainder[..headerEnd], TimeParser.TokenPattern,
+        match => new string('~', match.Length), RegexOptions.IgnoreCase) + remainder[headerEnd..] : remainder;
+      var result = AlgorithmKeyParser.ExtractKeysWithTrailingCommaCheck(keysSource, model);
 
       foreach (var (key, hasError) in result)
       {
@@ -92,11 +101,17 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser
 
       foreach (var (key, hasError) in result)
       {
-        remainder = Regex.Replace(
-        remainder,
-        $@"(?<![\p{{L}}\p{{N}}/]){Regex.Escape(key)}(?![\p{{L}}\p{{N}}/])\s*,?",
-        "",
-        RegexOptions.IgnoreCase);
+        var keyPattern = $@"(?<![\p{{L}}\p{{N}}/]){Regex.Escape(key)}(?![\p{{L}}\p{{N}}/])\s*,?";
+        if (protectTime)
+        {
+          headerEnd = remainder.IndexOf('*');
+          if (headerEnd < 0) headerEnd = remainder.Length;
+          remainder = Regex.Replace(remainder[..headerEnd], $"{TimeParser.TokenPattern}|{keyPattern}",
+            match => match.Groups["val"].Success ? match.Value : string.Empty, RegexOptions.IgnoreCase)
+            + Regex.Replace(remainder[headerEnd..], keyPattern, string.Empty, RegexOptions.IgnoreCase);
+        }
+        else
+          remainder = Regex.Replace(remainder, keyPattern, string.Empty, RegexOptions.IgnoreCase);
       }
 
       return remainder;

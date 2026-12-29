@@ -17,8 +17,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
     private static readonly ParameterPipeline<PtCommandModel> _pipeline =
         new(new IParameterProcessor<PtCommandModel>[]
         {
-          Keys<PtCommandModel>(),
           Time<PtCommandModel>(),
+          Keys<PtCommandModel>(),
         });
 
     /// <summary>

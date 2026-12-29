@@ -1,4 +1,5 @@
 using Ask.Core.Services.Errors.Translation;
+using Ask.Core.Services.Errors.Models;
 using Ask.Core.Services.Extensions;
 using Ask.Core.Services.Translator;
 using Ask.Core.Shared.DTO.Executor;
@@ -10,6 +11,7 @@ using Ask.Engine.ControlCommandAnalyser.Attributes;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Model.Pr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline;
 using static Ask.LogLib.LoggerUtility;
 using static System.Net.Mime.MediaTypeNames;
@@ -79,6 +81,18 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pe
       prModel.Scheme = SchemeManager.GetScheme(prModel, rmCommandModel, numberLine, ref prRemainder);
       UnparsedParametersManager.HandleUnparsedParameters(prModel, numberLine, prRemainder);
       AllowedKeysAttribute.ValidateKeysAndAttachErrors(prModel);
+
+      // Не теряем ошибки исходной ПЭ при преобразовании в ПР.
+      foreach (var error in model.Errors)
+      {
+        var duplicate = prModel.Errors.FindIndex(other => other.Code == error.Code && other.SourceFragment == error.SourceFragment);
+        if (duplicate >= 0) prModel.Errors[duplicate] = error;
+        else prModel.Errors.Add(error);
+      }
+
+      if (model.Errors.Any(error => error.Code == ErrorCode.Gen_UnrecognizedParameters &&
+        CommonParameterParser.TimeParser.ParseTime(error.SourceFragment ?? string.Empty).Value != null))
+        prModel.SourceLines = model.SourceLines.ToList();
 
       LogInformation($"Завершён парсинг команды: {commandNumber} {mnemonic}");
       prModel.Warnings.Add(GeneralWarnings.PeToPrCommandAddedAutomatically(prModel.StartLineNumber, $"{prModel.CommandNumber} {prModel.Mnemonic}"));

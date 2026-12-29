@@ -1,4 +1,5 @@
-﻿using Ask.Core.Shared.Interfaces.ParserInterfaces;
+using Ask.Core.Shared.Interfaces.ParserInterfaces;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 
 namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
 {
@@ -10,7 +11,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
      string? indent = "\t",
      bool showNotSet = true)
     {
-      return FormatTime(model.TimeSource, title, indent, showNotSet);
+      return FormatTime(TimeManager.DisplayTime(model), title, indent, showNotSet);
     }
 
     public static string FormatTime(

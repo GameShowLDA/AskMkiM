@@ -22,7 +22,6 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Pipeline
             Keys<EhtCommandModel>(),
             new EhtResistanceProcessor(),
             new AmperageProcessor<EhtCommandModel>(),
-            Time<EhtCommandModel>(),
         });
 
     /// <summary>

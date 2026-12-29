@@ -1,7 +1,7 @@
-﻿using Ask.Core.Shared.DTO.Executor;
+using Ask.Core.Shared.DTO.Executor;
 using Ask.Core.Shared.Interfaces.ParserInterfaces;
 using Ask.Core.Shared.ParserContext;
-using Ask.DataBase.Provider.Migrations;
+using Ask.Core.Services.Errors.Translation;
 using Ask.Engine.ControlCommandAnalyser.Model;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
@@ -31,29 +31,29 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Processors
       string tail = starIndex >= 0 ? remainder.Substring(starIndex) : "";
 
       var (timeRaw, unitRaw, rest) =
-          CommonParameterParser.TimeParser.ParseTime(header);
+          CommonParameterParser.TimeParser.ParseTime(header, out var source);
 
       double? timeValue = TimeManager.GetTime(model, timeRaw, unitRaw);
 
-      if (timeValue.HasValue && timeValue > -1)
-        model.Time = timeValue.Value;
-
-      model.TimeSource = timeRaw + unitRaw;
-      if (timeValue.GetValueOrDefault(-1) < 0)
+      model.TimeSource = source;
+      if (timeValue.HasValue && timeValue >= 0)
       {
-        if (model is PiCommandModel)
+        model.Time = timeValue.Value;
+        int? upperLimit = model is SiCommandModel ? 100 : model is PiCommandModel ? 600 : null;
+        if (upperLimit is int max && !(timeValue.Value >= 1 && timeValue.Value <= max))
         {
-          model.Time = 1;
-          model.TimeSource = "1c";
-        }
-        else if(model is SiCommandModel)
-        {
-          model.Time = 5;
-          model.TimeSource = "5c";
+          var error = GeneralErrors.UnrecognizedParameters(source!, ctx.LineNumber, $"{ctx.CommandNumber} {ctx.Mnemonic}");
+          error.Description = $"Время {source} для {model.Mnemonic} вне допустимого диапазона 1–{max} с.";
+          model.Errors.Add(error);
         }
       }
+      else if (model is PiCommandModel or SiCommandModel)
+      {
+        model.Time = model is SiCommandModel ? 5 : 1;
+        model.TimeSource = TimeManager.DisplayTime(model);
+      }
 
-      return $"{rest}{tail}";
+      return rest.Length > 0 && tail.Length > 0 ? $"{rest} {tail}" : $"{rest}{tail}";
     }
   }
 }

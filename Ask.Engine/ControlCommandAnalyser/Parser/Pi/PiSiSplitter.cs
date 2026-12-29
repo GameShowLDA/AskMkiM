@@ -1,4 +1,5 @@
-﻿using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
+using Ask.Core.Shared.Metadata.Enums.TranslationEnums;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using System.Text.RegularExpressions;
 
 namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
@@ -197,7 +198,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
         }
 
         {
-          var m = Regex.Match(s.Substring(i), @"^\d+\s*С", RegexOptions.IgnoreCase);
+          var m = Regex.Match(s.Substring(i), "^" + TimeParser.TokenPattern, RegexOptions.IgnoreCase);
           if (m.Success)
           {
             toks.Add(new Tok(TokType.Time, m.Value.Trim(), i, m.Length));
@@ -346,6 +347,10 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
       for (int i = 0; i < arr.Length; i++)
         if (map.TryGetValue(arr[i], out var ru)) arr[i] = ru;
 
+      // Единицы времени должны сохранять исходные алиасы (ms, мc, с/c).
+      int star = s.IndexOf('*');
+      foreach (Match time in Regex.Matches(star < 0 ? s : s[..star], TimeParser.TokenPattern, RegexOptions.IgnoreCase))
+        s.CopyTo(time.Index, arr, time.Index, time.Length);
       return new string(arr);
     }
   }
@@ -411,7 +416,7 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Pi
       if (string.IsNullOrWhiteSpace(s)) return s?.Trim() ?? string.Empty;
       s = Regex.Replace(s, @"\s+", " ");  // все пробелы/табы -> один пробел
       s = Regex.Replace(s, @"\s+,", ","); // убрать пробел перед запятой
-      s = Regex.Replace(s, @",\s*", ", "); // после запятой — один пробел
+      s = Regex.Replace(s, @"(?<!\d),\s*|,(?!\d)\s*", ", "); // не разделяем десятичную запятую
       return s.Trim();
     }
   }

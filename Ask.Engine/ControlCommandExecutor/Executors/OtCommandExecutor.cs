@@ -6,7 +6,6 @@ using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
 using Ask.Core.Shared.Metadata.Enums.TranslationEnums.Commands;
 using Ask.Engine.Base.GroupMethod;
 using Ask.Engine.ControlCommandAnalyser.Model;
-using Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers;
 using Ask.Engine.ControlCommandExecutor.Execution;
 using Ask.Engine.ControlCommandExecutor.BaseStrategies;
 
@@ -36,7 +35,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
 
       if (command.Time > 0)
       {
-        await DelayAsync(command.Time, command.TimeSource, context.Console);
+        await DelayAsync(command.Time.Value, context.Console);
         await DeviceManager.RelayModule.BusManager.ValidatePointBusOperationsAsync(
           command.BusPointsDictionary, context, prepareForConnect: true);
 
@@ -95,10 +94,9 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           "Проверьте выполнение РМ и валидацию точек.");
     }
 
-    /// <summary>ОТ хранит числовую часть времени в исходных единицах, поэтому учитываем суффикс.</summary>
-    private async Task DelayAsync(double? time, string? timeSource, IUserInteractionService interactionService)
+    /// <summary>Время команды ОТ уже нормализовано в секунды транслятором.</summary>
+    private async Task DelayAsync(double seconds, IUserInteractionService interactionService)
     {
-      double seconds = (time ?? 0) / (TimeManager.IsMilliseconds(timeSource) ? 1000 : 1);
       await ExecutionMessages.PublishDelayBeforeEnablingAsync(seconds, interactionService);
       await interactionService.DelayWithPauseAsync(TimeSpan.FromSeconds(seconds));
     }

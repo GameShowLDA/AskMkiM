@@ -22,18 +22,24 @@ public class PrResistanceToleranceTests
   [InlineData("R=10 Ом+-2,5%", 9.75, 10.25)]
   [InlineData("R=5 Ом+-0%", 5, 5)]
   [InlineData("R=5 Ом+-100%", 0, 10)]
-  public void TranslatesNominalAndKeepsSchemeAndTime(string parameter, double lower, double upper)
+  public void TranslatesNominalAndKeepsSchemeButRejectsTime(string parameter, double lower, double upper)
   {
-    var pr = Translate(parameter + ", 100мс");
+    var pr = Translate(parameter);
     Assert.Empty(pr.Errors);
     Assert.Equal(parameter, pr.ResistanceToleranceSource);
     Assert.Equal(lower, pr.ConnectedLowerLimitResistance);
     Assert.Equal(upper, pr.ConnectedHigherLimitResistance);
     Assert.Equal(upper, pr.DisconnectedLowerLimitResistance);
     Assert.Null(pr.DisconnectedHigherLimitResistance);
-    Assert.NotNull(pr.Time);
+    Assert.Null(pr.Time);
     Assert.Equal(2, Assert.Single(Assert.Single(pr.Scheme.GroupModels).ChainModels).PointModels.Count);
     Assert.NotNull(pr.NominalResistanceOhms);
+
+    var timed = Translate(parameter + ", 100мс");
+    Assert.Contains(timed.Errors, error => error.Code == ErrorCode.Gen_UnrecognizedParameters && error.SourceFragment?.Contains("100мс") == true);
+    Assert.Equal(lower, timed.ConnectedLowerLimitResistance);
+    Assert.Equal(upper, timed.ConnectedHigherLimitResistance);
+    Assert.Null(timed.Time);
   }
 
   [Theory]
