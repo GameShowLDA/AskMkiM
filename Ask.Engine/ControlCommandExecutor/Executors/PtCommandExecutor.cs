@@ -21,7 +21,8 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       SetActiveLine(context, command);
 
       var nameCommand = $"{command.CommandNumber} {command.Mnemonic}";
-      var message = CommandMessages.FormatSourceLines(command.SourceLines);
+      var message = CommandMessages.FormatSourceLines(command.SourceLines) +
+        DeviceManager.RelayModule.BusManager.FormatExplicitPointPlan(command.BusPointsDictionary);
 
       await CommandMessages.PublishCommandExecutionAsync(context.Console, nameCommand, message);
 
@@ -35,6 +36,8 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       if (command.Time is > 0)
       {
         await DelayAsync(command.Time.Value, context.Console);
+        await DeviceManager.RelayModule.BusManager.ValidatePointBusOperationsAsync(
+          command.BusPointsDictionary, context, prepareForConnect: false);
 
         foreach (var item in command.BusPointsDictionary.Keys)
         {
@@ -55,12 +58,12 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           ModuleNumber = item.ModuleNumber,
           PointNumber = 0
         });
-        if (!preserveStructure)
-          await module.BusManager.ConnectBusAsync(bus);
+        if (!preserveStructure && !await module.BusManager.ConnectBusAsync(bus, interactionService))
+          throw new InvalidOperationException($"Не удалось подключить шину {bus} модуля {item.DeviceNumber}.{item.ModuleNumber}.");
       }
 
       var pointBus = bus.ToString().StartsWith("A") ? BusPoint.A : BusPoint.B;
-      await RelayPointBatchCommutator.ConnectPointsAsync(pointModels, pointBus, interactionService);
+      await RelayPointBatchCommutator.ConnectPointsAsync(pointModels, pointBus, interactionService, requireSuccess: true);
     }
 
     private async Task DisconnectPointsAsync(SwitchingBus bus, List<PointModel> pointModels, IUserInteractionService interactionService, bool preserveStructure)
@@ -68,7 +71,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       var uniqueModules = pointModels.Select(p => (p.DeviceNumber, p.ModuleNumber)).Distinct().ToList();
 
       var pointBus = bus.ToString().StartsWith("A") ? BusPoint.A : BusPoint.B;
-      await RelayPointBatchCommutator.DisconnectPointsAsync(pointModels, pointBus, interactionService);
+      await RelayPointBatchCommutator.DisconnectPointsAsync(pointModels, pointBus, interactionService, requireSuccess: true);
 
       foreach (var item in uniqueModules)
       {
@@ -78,8 +81,8 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           ModuleNumber = item.ModuleNumber,
           PointNumber = 0
         });
-        if (!preserveStructure)
-          await module.BusManager.DisconnectBusAsync(bus);
+        if (!preserveStructure && !await module.BusManager.DisconnectBusAsync(bus, interactionService))
+          throw new InvalidOperationException($"Не удалось отключить шину {bus} модуля {item.DeviceNumber}.{item.ModuleNumber}.");
       }
     }
 

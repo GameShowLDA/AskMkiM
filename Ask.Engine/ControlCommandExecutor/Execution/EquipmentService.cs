@@ -7,6 +7,7 @@ using Ask.Core.Shared.Interfaces.DeviceInterfaces.RelaySwitchModule;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces.SwitchingDevice;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.DataBase.Engine.Static.Devices;
+using Ask.Engine.ControlCommandAnalyser.Model;
 
 namespace Ask.Engine.ControlCommandExecutor.Execution
 {
@@ -16,6 +17,17 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
   /// </summary>
   public static class EquipmentService
   {
+    /// <summary>Поставщик конфигурации оборудования; изолирует тесты от рабочей БД и реальных устройств.</summary>
+    internal sealed record EquipmentLookup(
+      Func<int, Task<bool>> ChassisExists,
+      Func<int, Task<IReadOnlyList<IRelaySwitchModule>>> RelayModules,
+      Func<int, Task<ISwitchingDevice?>> SwitchingDevice)
+    {
+      internal static EquipmentLookup Default { get; } = new(
+        async chassis => await ChassisManagers.GetByNumberAsync(chassis) != null,
+        async chassis => await RelaySwitchModules.GetDevicesByNumberChassisAsync(chassis),
+        async chassis => (await SwitchingDevices.GetDevicesByNumberChassisAsync(chassis)).FirstOrDefault());
+    }
     /// <summary>
     /// Список всех валидных модулей коммутации реле (МКР), найденных в конфигурации.
     /// Если при анализе возникли ошибки — значение будет <c>null</c>.
@@ -52,15 +64,25 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
     /// <param name="points">Список всех точек подключения для анализа.</param>
     /// <param name="userMessageService">Сервис отображения сообщений пользователю.</param>
     /// <exception cref="Exception">Выбрасывается при наличии ошибок в конфигурации оборудования.</exception>
-    public static async Task AnalyzePoints(List<PointModel> points, Dictionary<string, string> keyValuePairs, IUserInteractionService userMessageService)
+    public static Task AnalyzePoints(List<PointModel> points, Dictionary<string, string> keyValuePairs, IUserInteractionService userMessageService) =>
+      AnalyzePoints(points, keyValuePairs, userMessageService, [], [], EquipmentLookup.Default);
+
+    /// <summary>Инициализирует физические модули ВШ и проверяет явные точки, сохраняя исходную карту РМ без подмены.</summary>
+    internal static async Task AnalyzePoints(List<PointModel> points, Dictionary<string, string> keyValuePairs,
+      IUserInteractionService userMessageService, IReadOnlyCollection<VshModuleAssignment> requiredModules,
+      IReadOnlyCollection<PointModel> explicitPoints, EquipmentLookup lookup)
     {
+      var physicalPoints = points.Concat(explicitPoints).Distinct().ToArray();
+      var allModules = physicalPoints.Select(point => (point.DeviceNumber, point.ModuleNumber))
+        .Concat(requiredModules.Select(module => (module.Chassis, module.Number))).Distinct().ToArray();
       PointsMap = keyValuePairs;
       AnalyzedPoints = null;
       ValidRelayModules = new List<IRelaySwitchModule>();
       ValidBreakdownTester = null;
       ValidFastMeter = null;
 
-      var validChassisNumbers = await CheckChassisManagersAsync(points, userMessageService);
+      var validChassisNumbers = await CheckChassisManagersAsync(allModules.Select(module => module.Item1).Distinct(),
+        userMessageService, lookup);
       if (validChassisNumbers == null)
       {
         ValidSwitchingDevice = null;
@@ -68,14 +90,15 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         throw new Exception("Ошибка данных: не найдено одно или несколько устройств шасси.");
       }
 
-      if (!await CheckSwitchingDeviceAsync(validChassisNumbers, userMessageService))
+      // Вспомогательные шасси физического плана не расширяют выбор УКШ обычных измерений.
+      if (!await CheckSwitchingDeviceAsync(GetUniqueDeviceNumbers(points), userMessageService, lookup))
       {
         ValidSwitchingDevice = null;
         ValidRelayModules = null;
         throw new Exception("Ошибка данных: не найдено устройство коммутации.");
       }
 
-      var modules = await CheckRelayModulesAsync(points, validChassisNumbers, userMessageService);
+      var modules = await CheckRelayModulesAsync(physicalPoints, allModules, validChassisNumbers, userMessageService, lookup);
       if (modules == null)
       {
         ValidSwitchingDevice = null;
@@ -83,29 +106,49 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         throw new Exception("Ошибка данных: не найдено одно или несколько модулей коммутации реле.");
       }
 
+      try
+      {
+        RelayBusSelection.ValidateRuntimeModules(requiredModules, modules);
+      }
+      catch
+      {
+        ValidRelayModules = null;
+        ValidSwitchingDevice = null;
+        throw;
+      }
       ValidRelayModules = modules;
       RegisterUsedDevices(modules);
       RegisterUsedDevices([ValidSwitchingDevice]);
 
-      await InitializeModulesAsync(modules, ValidSwitchingDevice, userMessageService);
-      AnalyzedPoints = points;
+      try
+      {
+        await InitializeModulesAsync(modules, ValidSwitchingDevice, userMessageService);
+        AnalyzedPoints = points;
+      }
+      catch
+      {
+        ValidRelayModules = null;
+        ValidSwitchingDevice = null;
+        throw;
+      }
     }
 
     /// <summary>
     /// Проверяет наличие менеджеров шасси, указанных в точках.
     /// </summary>
-    /// <param name="points">Список точек подключения.</param>
+    /// <param name="allNumbers">Номера всех обязательных шасси РМ и ВШ.</param>
     /// <param name="messageService">Сервис отображения сообщений пользователю.</param>
+    /// <param name="lookup">Поставщик текущей конфигурации.</param>
     /// <returns>Список валидных номеров шасси или <c>null</c>, если найдены ошибки.</returns>
-    private static async Task<List<int>?> CheckChassisManagersAsync(List<PointModel> points, IUserInteractionService messageService)
+    private static async Task<List<int>?> CheckChassisManagersAsync(IEnumerable<int> allNumbers,
+      IUserInteractionService messageService, EquipmentLookup lookup)
     {
       var validNumbers = new List<int>();
-      var allNumbers = GetUniqueDeviceNumbers(points);
       bool error = false;
 
       foreach (var chassisNumber in allNumbers)
       {
-        if (await ChassisManagers.GetByNumberAsync(chassisNumber) == null)
+        if (!await lookup.ChassisExists(chassisNumber))
         {
           await ValidationMessages.PublishEquipmentConfigurationErrorAsync(
             $"Менеджер шасси {chassisNumber}",
@@ -125,24 +168,22 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
     /// <summary>
     /// Проверяет наличие и корректность модулей коммутации реле (МКР) в конфигурации.
     /// </summary>
-    /// <param name="points">Список точек подключения.</param>
+    /// <param name="points">Реальные точки РМ и явных шинных команд.</param>
+    /// <param name="requiredModules">Все модули, включая вспомогательные блоки использованных групп ВШ.</param>
     /// <param name="validChassis">Список валидных номеров шасси.</param>
     /// <param name="messageService">Сервис отображения сообщений пользователю.</param>
+    /// <param name="lookup">Поставщик текущей конфигурации.</param>
     /// <returns>Список валидных модулей или <c>null</c> при ошибках.</returns>
-    private static async Task<List<IRelaySwitchModule>?> CheckRelayModulesAsync(List<PointModel> points, List<int> validChassis, IUserInteractionService messageService)
+    private static async Task<List<IRelaySwitchModule>?> CheckRelayModulesAsync(IReadOnlyCollection<PointModel> points,
+      IReadOnlyCollection<(int DeviceNumber, int ModuleNumber)> requiredModules,
+      List<int> validChassis, IUserInteractionService messageService, EquipmentLookup lookup)
     {
       bool error = false;
       var result = new List<IRelaySwitchModule>();
 
-      var grouped = points
-        .Where(p => validChassis.Contains(p.DeviceNumber))
-        .Select(p => new { p.DeviceNumber, p.ModuleNumber })
-        .Distinct()
-        .ToList();
-
-      foreach (var item in grouped)
+      foreach (var item in requiredModules.Where(module => validChassis.Contains(module.DeviceNumber)))
       {
-        var allModules = await RelaySwitchModules.GetDevicesByNumberChassisAsync(item.DeviceNumber);
+        var allModules = await lookup.RelayModules(item.DeviceNumber);
 
         if (allModules == null || allModules.Count == 0)
         {
@@ -166,7 +207,7 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
         }
 
         var pointsForModule = points.Where(p => p.DeviceNumber == item.DeviceNumber && p.ModuleNumber == item.ModuleNumber).ToList();
-        var invalidPoint = pointsForModule.FirstOrDefault(p => p.PointNumber > module.PointCount);
+        var invalidPoint = pointsForModule.FirstOrDefault(p => p.PointNumber < 1 || p.PointNumber > module.PointCount);
 
         if (invalidPoint != null)
         {
@@ -193,13 +234,14 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
     /// <returns>
     /// <c>true</c>, если устройство найдено и сохранено; <c>false</c> — если ни одно устройство не найдено.
     /// </returns>
-    private static async Task<bool> CheckSwitchingDeviceAsync(List<int> validChassisNumbers, IUserInteractionService messageService)
+    private static async Task<bool> CheckSwitchingDeviceAsync(List<int> validChassisNumbers, IUserInteractionService messageService,
+      EquipmentLookup lookup)
     {
       ValidSwitchingDevice = null;
 
       foreach (int number in validChassisNumbers)
       {
-        var device = (await SwitchingDevices.GetDevicesByNumberChassisAsync(number)).FirstOrDefault();
+        var device = await lookup.SwitchingDevice(number);
         if (device != null)
         {
           ValidSwitchingDevice = device;
@@ -225,13 +267,17 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
     {
       foreach (var module in modules)
       {
-        await module.ConnectableManager.InitializeAsync(messageService);
+        var initialized = await module.ConnectableManager.InitializeAsync(messageService);
+        if (!initialized.Connect)
+          throw new InvalidOperationException($"Не удалось инициализировать модуль {module.NumberChassis}.{module.Number}.");
       }
 
-      await switchingDevice.ConnectableManager.InitializeAsync(messageService);
+      var switchingInitialized = await switchingDevice.ConnectableManager.InitializeAsync(messageService);
+      if (!switchingInitialized.Connect)
+        throw new InvalidOperationException("Не удалось инициализировать устройство коммутации.");
       await DeviceResetService.ResetDevicesAsync(
-        modules.Cast<IDevice>().Append(switchingDevice),
-        messageService);
+        modules.Cast<IDevice>().Append(switchingDevice), messageService,
+        cancellationToken: messageService.GetCancellationToken(), requireSuccessfulReset: true);
     }
 
     /// <summary>
@@ -241,6 +287,11 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
     /// <returns>Список уникальных номеров шасси.</returns>
     private static List<int> GetUniqueDeviceNumbers(List<PointModel> points) =>
       points.Select(p => p.DeviceNumber).Distinct().ToList();
+
+    /// <summary>Обычные измерители выбираются только в шасси исходной РМ, не вспомогательных групп ВШ.</summary>
+    internal static IReadOnlyList<int> GetMeasurementChassisNumbers() =>
+      AnalyzedPoints is not null ? GetUniqueDeviceNumbers(AnalyzedPoints) :
+        (ValidRelayModules ?? []).Select(module => module.NumberChassis).Distinct().ToArray();
 
     /// <summary>
     /// Возвращает модуль коммутации реле (МКР), соответствующий указанной точке подключения.
@@ -331,10 +382,7 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
       if (ValidRelayModules == null || ValidRelayModules.Count == 0)
         throw new Exception("Модули МКР не инициализированы. Необходимо вызвать AnalyzePoints.");
 
-      var chassisNumbers = ValidRelayModules
-        .Select(m => m.NumberChassis)
-        .Distinct()
-        .ToList();
+      var chassisNumbers = GetMeasurementChassisNumbers();
 
       foreach (var number in chassisNumbers)
       {
@@ -375,10 +423,7 @@ namespace Ask.Engine.ControlCommandExecutor.Execution
       if (ValidRelayModules == null || ValidRelayModules.Count == 0)
         throw new Exception("Модули МКР не инициализированы. Необходимо вызвать AnalyzePoints.");
 
-      var chassisNumbers = ValidRelayModules
-        .Select(m => m.NumberChassis)
-        .Distinct()
-        .ToList();
+      var chassisNumbers = GetMeasurementChassisNumbers();
 
       foreach (var number in chassisNumbers)
       {

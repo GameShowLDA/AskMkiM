@@ -96,6 +96,18 @@ public sealed class DeviceResetServiceTests
     interaction.Verify(x => x.WaitRetryOrContinueAsync(), Times.Once);
   }
 
+  [Fact]
+  public async Task RequiredResetDoesNotContinueWorkplacePreparationAfterFailedReset()
+  {
+    var first = CreateDevice(1, false);
+    var second = CreateDevice(2, true);
+    var interaction = CreateInteractionService(UserAction.Continue);
+    await Assert.ThrowsAsync<InvalidOperationException>(() => DeviceResetService.ResetDevicesAsync(
+      [first.Device.Object, second.Device.Object], interaction.Object, requireSuccessfulReset: true));
+    first.Connectable.Verify(x => x.ResetAsync(null), Times.Once);
+    second.Connectable.Verify(x => x.ResetAsync(null), Times.Never);
+  }
+
   [Fact(DisplayName = "Сброс устройств: сбрасывает дубликат устройства только один раз")]
   public async Task ResetDevicesAsync_ResetsDuplicateDeviceOnlyOnce()
   {

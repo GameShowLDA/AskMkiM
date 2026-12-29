@@ -3,12 +3,16 @@ using Ask.Core.Shared.DTO.Executor;
 using Ask.Core.Shared.DTO.Protocol;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces.PowerSupply;
+using Ask.Core.Shared.Interfaces.DeviceInterfaces.RelaySwitchModule;
+using Ask.Core.Shared.Interfaces.DeviceInterfaces.RelaySwitchModule.Capabilities;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces.PowerSupply.Capabilities;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces.SwitchingDevice;
 using Ask.Core.Shared.Interfaces.DeviceInterfaces.SwitchingDevice.Capabilities;
 using Ask.Core.Shared.Interfaces.UiInterfaces;
 using Ask.Core.Shared.Metadata.Enums.DeviceEnums;
+using Ask.Engine.ControlCommandAnalyser;
 using Ask.Engine.ControlCommandAnalyser.Model;
+using Ask.Engine.ControlCommandAnalyser.Parser.Common.HelperParserParametr;
 using Ask.Engine.ControlCommandExecutor.Execution;
 using Ask.Engine.ControlCommandExecutor.Executors;
 using Moq;
@@ -145,6 +149,86 @@ public sealed class ViCommandExecutorTests : IDisposable
       SupportedBusPairs.AB3));
 
     Assert.Empty(operations);
+  }
+
+  [Theory]
+  [InlineData("active")]
+  [InlineData("reset")]
+  [InlineData("unsupported")]
+  [InlineData("not-executed")]
+  public async Task ExecuteAsync_ActiveRackPairAndHardwareCapabilitiesAreCheckedBeforeSourceInitialization(string scenario)
+  {
+    var operations = new List<string>();
+    var equipment = CreateEquipment(operations);
+    var firstLines = new HashSet<SwitchingBus>();
+    var secondLines = new HashSet<SwitchingBus>();
+    IRelaySwitchModule FakeModule(int chassis, int number, HashSet<SwitchingBus> connected)
+    {
+      var module = new Mock<IRelaySwitchModule>();
+      var bus = new Mock<IBusManager>();
+      var points = new Mock<IPointManager>();
+      module.SetupGet(m => m.NumberChassis).Returns(chassis);
+      module.SetupGet(m => m.Number).Returns(number);
+      module.SetupProperty(m => m.BusType, SwitchingBusNew.AB2);
+      module.SetupProperty(m => m.PointCount, 100);
+      module.Setup(m => m.Convert()).Returns(() => new RelaySwitchModuleDto { NumberChassis = chassis,
+        Number = number, NumberRack = 5, PointCount = 100, BusType = SwitchingBusNew.AB2 });
+      module.SetupGet(m => m.BusManager).Returns(bus.Object);
+      module.SetupGet(m => m.PointManager).Returns(points.Object);
+      points.Setup(p => p.GetConnectedPoints()).Returns(Array.Empty<PointConnectionInfo>());
+      bus.Setup(b => b.GetConnectedBuses()).Returns(() => connected.Select(line => new BusConnectionInfo(line, true)).ToArray());
+      bus.Setup(b => b.ConnectBusAsync(It.IsAny<SwitchingBus>(), It.IsAny<IUserInteractionService>()))
+        .ReturnsAsync((SwitchingBus line, IUserInteractionService? _) => { connected.Add(line); return true; });
+      return module.Object;
+    }
+
+    var leader = FakeModule(2, 1, firstLines);
+    var auxiliary = FakeModule(3, 2, secondLines);
+    var modules = new[] { leader, auxiliary };
+    var configuration = modules.Select(module => module.Convert()).ToArray();
+    var analyzer = CommandTranslationManager.CreateVshRegressionAnalyzer(
+      new BusInventory([2, 3], [5], configuration), supplies:
+      [new(1, 17, 2, 0m, 150m, .1m, 0m, 5m, .001m)]);
+    var translation = analyzer.BuildTranslation("10 ОК TEST\n30 РМ 1=2.1.1\n40 ВШ 4Ш:5\n50 ВИ *1,24В,400мА,+A2,-B2*\n90 КЦ");
+    Assert.All(translation.Models, model => Assert.Empty(model.Errors));
+    var vi = Assert.Single(translation.Models.OfType<ViCommandModel>());
+    var vsh = Assert.Single(translation.Models.OfType<VshCommandModel>());
+    var property = typeof(EquipmentService).GetProperty(nameof(EquipmentService.ValidRelayModules))!;
+    var setter = property.GetSetMethod(true)!;
+    var previous = property.GetValue(null);
+    setter.Invoke(null, [modules.ToList()]);
+    try
+    {
+      var interaction = new Mock<IUserInteractionService>();
+      interaction.Setup(service => service.GetCancellationToken()).Returns(CancellationToken.None);
+      interaction.Setup(service => service.ShowMessageAsync(It.IsAny<ShowMessageModel>(), It.IsAny<bool>(),
+        It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()))
+        .Returns(Task.CompletedTask);
+      var editor = new Mock<ITextEditorAdapter>().Object;
+      var manager = new CommandExecutionManager(interaction.Object, editor, translation.Models, null);
+      if (scenario != "not-executed")
+        await manager.RelayBuses.ApplyAsync(vsh, modules, interaction.Object, configuration);
+      if (scenario == "reset")
+        secondLines.Clear();
+      var executor = new ViCommandExecutor(
+        (_, _, _) => Task.FromResult<IPowerSupply?>(equipment.PowerSupply.Object),
+        (_, _) => Task.FromResult<ISwitchingDevice?>(equipment.SwitchingDevice.Object),
+        (_, _) => Task.FromResult(scenario == "unsupported" ? SupportedBusPairs.AB1 : SupportedBusPairs.All));
+      var context = new CommandExecutionContext(manager, vi, interaction.Object, editor, "");
+      if (scenario == "active")
+      {
+        await executor.ExecuteAsync(context, new ProtocolModel());
+        Assert.Contains("output:on", operations);
+        Assert.Contains("pint:connect:AB2:delay", operations);
+        Assert.True(secondLines.SetEquals([SwitchingBus.A2, SwitchingBus.B2]));
+      }
+      else
+      {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(context, new ProtocolModel()));
+        Assert.Empty(operations);
+      }
+    }
+    finally { setter.Invoke(null, [previous]); }
   }
 
   public void Dispose() => EquipmentService.ClearUsedDevices();

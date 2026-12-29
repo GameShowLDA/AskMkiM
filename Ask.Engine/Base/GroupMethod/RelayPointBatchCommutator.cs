@@ -20,9 +20,10 @@ namespace Ask.Engine.Base.GroupMethod
     /// <param name="bus">Шина, к которой необходимо подключить точки.</param>
     /// <param name="messageService">Сервис взаимодействия с пользователем.</param>
     /// <returns>Асинхронная задача выполнения операции подключения.</returns>
-    public static Task ConnectPointsAsync(IEnumerable<PointModel> points, BusPoint bus, IUserInteractionService messageService)
+    public static Task ConnectPointsAsync(IEnumerable<PointModel> points, BusPoint bus, IUserInteractionService messageService,
+      bool requireSuccess = false)
     {
-      return ExecuteAsync(points, bus, messageService, isConnect: true);
+      return ExecuteAsync(points, bus, messageService, isConnect: true, requireSuccess: requireSuccess);
     }
 
     /// <summary>
@@ -50,9 +51,10 @@ namespace Ask.Engine.Base.GroupMethod
     /// <param name="bus">Шина, от которой необходимо отключить точки.</param>
     /// <param name="messageService">Сервис взаимодействия с пользователем.</param>
     /// <returns>Асинхронная задача выполнения операции отключения.</returns>
-    public static Task DisconnectPointsAsync(IEnumerable<PointModel> points, BusPoint bus, IUserInteractionService messageService)
+    public static Task DisconnectPointsAsync(IEnumerable<PointModel> points, BusPoint bus, IUserInteractionService messageService,
+      bool requireSuccess = false)
     {
-      return ExecuteAsync(points, bus, messageService, isConnect: false);
+      return ExecuteAsync(points, bus, messageService, isConnect: false, requireSuccess: requireSuccess);
     }
 
     /// <summary>
@@ -85,7 +87,8 @@ namespace Ask.Engine.Base.GroupMethod
     /// <see langword="false"/> — отключить точки.
     /// </param>
     /// <returns>Асинхронная задача выполнения операции.</returns>
-    private static async Task ExecuteAsync(IEnumerable<PointModel> points, BusPoint bus, IUserInteractionService messageService, bool isConnect)
+    private static async Task ExecuteAsync(IEnumerable<PointModel> points, BusPoint bus, IUserInteractionService messageService,
+      bool isConnect, bool requireSuccess = false)
     {
       var moduleGroups = points
         .Where(point => point != null)
@@ -94,7 +97,7 @@ namespace Ask.Engine.Base.GroupMethod
       foreach (var moduleGroup in moduleGroups)
       {
         var module = GetModuleOrThrow(moduleGroup.First());
-        await ExecuteAsync(module, moduleGroup.Select(point => point.PointNumber), bus, messageService, isConnect);
+        await ExecuteAsync(module, moduleGroup.Select(point => point.PointNumber), bus, messageService, isConnect, requireSuccess);
       }
     }
 
@@ -111,7 +114,8 @@ namespace Ask.Engine.Base.GroupMethod
     /// <see langword="false"/> — отключить точки.
     /// </param>
     /// <returns>Асинхронная задача выполнения операции.</returns>
-    private static async Task ExecuteAsync(IRelaySwitchModule module, IEnumerable<int> pointNumbers, BusPoint bus, IUserInteractionService messageService, bool isConnect)
+    private static async Task ExecuteAsync(IRelaySwitchModule module, IEnumerable<int> pointNumbers, BusPoint bus, IUserInteractionService messageService,
+      bool isConnect, bool requireSuccess = false)
     {
       var orderedPointNumbers = pointNumbers
         .Distinct()
@@ -119,28 +123,19 @@ namespace Ask.Engine.Base.GroupMethod
 
       foreach (var range in BuildContinuousRanges(orderedPointNumbers))
       {
+        bool successful;
         if (range.First == range.Last)
-        {
-          if (isConnect)
-          {
-            await module.PointManager.ConnectRelayAsync(bus, range.First, messageService);
-          }
-          else
-          {
-            await module.PointManager.DisconnectRelayAsync(bus, range.First, messageService);
-          }
-        }
+          successful = isConnect
+            ? await module.PointManager.ConnectRelayAsync(bus, range.First, messageService)
+            : await module.PointManager.DisconnectRelayAsync(bus, range.First, messageService);
         else
-        {
-          if (isConnect)
-          {
-            await module.PointManager.ConnectRelayGroupAsync(bus, range.First, range.Last, messageService);
-          }
-          else
-          {
-            await module.PointManager.DisconnectRelayGroupAsync(bus, range.First, range.Last, messageService);
-          }
-        }
+          successful = isConnect
+            ? await module.PointManager.ConnectRelayGroupAsync(bus, range.First, range.Last, messageService)
+            : await module.PointManager.DisconnectRelayGroupAsync(bus, range.First, range.Last, messageService);
+
+        if (requireSuccess && !successful)
+          throw new InvalidOperationException($"Модуль {module.NumberChassis}.{module.Number}: не удалось " +
+            $"{(isConnect ? "подключить" : "отключить")} точки {range.First}–{range.Last} на шине {bus}.");
       }
     }
 

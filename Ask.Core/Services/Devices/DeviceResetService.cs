@@ -24,11 +24,13 @@ public static class DeviceResetService
   /// <param name="showTestCompletionHeader">
   /// Признак вывода заголовка завершения теста перед сбросом.
   /// </param>
+  /// <param name="requireSuccessfulReset">Не разрешать продолжение подготовки РМ после неудачного сброса.</param>
   public static async Task ResetDevicesAsync(
     IEnumerable<IDevice?> devices,
     IUserInteractionService? messageService = null,
     CancellationToken cancellationToken = default,
-    bool showTestCompletionHeader = false)
+    bool showTestCompletionHeader = false,
+    bool requireSuccessfulReset = false)
   {
     ArgumentNullException.ThrowIfNull(devices);
     bool mandatoryFinalization = EquipmentExecutionContext.IsMandatoryFinalization;
@@ -128,6 +130,9 @@ public static class DeviceResetService
           }
         }
 
+        if (!reset && requireSuccessfulReset && messageService == null && !mandatoryFinalization)
+          throw new InvalidOperationException(error ?? $"Сброс не завершён для {GetDeviceLabel(device)}.");
+
         if (reset || messageService == null || mandatoryFinalization)
         {
           continue;
@@ -140,6 +145,8 @@ public static class DeviceResetService
           throw new OperationCanceledException(messageService.GetCancellationToken());
         retry = action == UserAction.Retry;
         messageService.ButtonService?.ShowOnlyStopAndFinishButtons();
+        if (!retry && requireSuccessfulReset)
+          throw new InvalidOperationException(error ?? $"Сброс не завершён для {GetDeviceLabel(device)}.");
       }
       while (retry);
     }

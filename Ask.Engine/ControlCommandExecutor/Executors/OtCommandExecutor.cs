@@ -21,7 +21,8 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       SetActiveLine(context, command);
 
       var nameCommand = $"{command.CommandNumber} {command.Mnemonic}";
-      var message = CommandMessages.FormatSourceLines(command.SourceLines);
+      var message = CommandMessages.FormatSourceLines(command.SourceLines) +
+        DeviceManager.RelayModule.BusManager.FormatExplicitPointPlan(command.BusPointsDictionary);
 
       await CommandMessages.PublishCommandExecutionAsync(context.Console, nameCommand, message);
 
@@ -34,7 +35,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
 
       if (command.Time > 0)
       {
-        await DelayAsync(command.Time, context.Console);
+        await DelayAsync(command.Time, command.TimeSource, context.Console);
         await DeviceManager.RelayModule.BusManager.ValidatePointBusOperationsAsync(
           command.BusPointsDictionary, context, prepareForConnect: true);
 
@@ -57,12 +58,12 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           ModuleNumber = item.ModuleNumber,
           PointNumber = 0
         });
-        if (!preserveStructure)
-          await module.BusManager.ConnectBusAsync(bus);
+        if (!preserveStructure && !await module.BusManager.ConnectBusAsync(bus, interactionService))
+          throw new InvalidOperationException($"Не удалось подключить шину {bus} модуля {item.DeviceNumber}.{item.ModuleNumber}.");
       }
 
       var pointBus = bus.ToString().StartsWith("A") ? BusPoint.A : BusPoint.B;
-      await RelayPointBatchCommutator.ConnectPointsAsync(pointModels, pointBus, interactionService);
+      await RelayPointBatchCommutator.ConnectPointsAsync(pointModels, pointBus, interactionService, requireSuccess: true);
     }
 
     private async Task DisconnectPointsAsync(SwitchingBus bus, List<PointModel> pointModels, IUserInteractionService interactionService, bool preserveStructure)
@@ -70,7 +71,7 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
       var uniqueModules = pointModels.Select(p => (p.DeviceNumber, p.ModuleNumber)).Distinct().ToList();
 
       var pointBus = bus.ToString().StartsWith("A") ? BusPoint.A : BusPoint.B;
-      await RelayPointBatchCommutator.DisconnectPointsAsync(pointModels, pointBus, interactionService);
+      await RelayPointBatchCommutator.DisconnectPointsAsync(pointModels, pointBus, interactionService, requireSuccess: true);
 
       foreach (var item in uniqueModules)
       {
@@ -80,8 +81,8 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           ModuleNumber = item.ModuleNumber,
           PointNumber = 0
         });
-        if (!preserveStructure)
-          await module.BusManager.DisconnectBusAsync(bus);
+        if (!preserveStructure && !await module.BusManager.DisconnectBusAsync(bus, interactionService))
+          throw new InvalidOperationException($"Не удалось отключить шину {bus} модуля {item.DeviceNumber}.{item.ModuleNumber}.");
       }
     }
 
@@ -93,11 +94,15 @@ namespace Ask.Engine.ControlCommandExecutor.Executors
           "Проверьте выполнение РМ и валидацию точек.");
     }
 
-    private async Task DelayAsync(double? time, IUserInteractionService interactionService)
+    /// <summary>ОТ хранит числовую часть времени в исходных единицах, поэтому учитываем суффикс.</summary>
+    private async Task DelayAsync(double? time, string? timeSource, IUserInteractionService interactionService)
     {
-      await ExecutionMessages.PublishDelayBeforeEnablingAsync(time, interactionService);
-      var delay = Convert.ToInt32(time * 1000);
-      await interactionService.DelayWithPauseAsync(TimeSpan.FromMilliseconds(delay));
+      bool milliseconds = timeSource?.EndsWith("мс", StringComparison.OrdinalIgnoreCase) == true ||
+        timeSource?.EndsWith("мc", StringComparison.OrdinalIgnoreCase) == true ||
+        timeSource?.EndsWith("ms", StringComparison.OrdinalIgnoreCase) == true;
+      double seconds = (time ?? 0) / (milliseconds ? 1000 : 1);
+      await ExecutionMessages.PublishDelayBeforeEnablingAsync(seconds, interactionService);
+      await interactionService.DelayWithPauseAsync(TimeSpan.FromSeconds(seconds));
     }
   }
 }
