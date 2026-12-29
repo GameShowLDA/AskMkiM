@@ -24,11 +24,18 @@ public partial class CommandTranslationManager
       .Append(new Parser.Rm.RmCommandParser(() => [])));
 
   internal static CommandTranslationManager CreateVshRegressionAnalyzer(
-    Parser.Common.HelperParserParametr.BusInventory? inventory = null, bool? legacy = null) =>
-    new(GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser))
+    Parser.Common.HelperParserParametr.BusInventory? inventory = null, bool? legacy = null,
+    Parser.Vi.ViPowerSupplyLimits[]? supplies = null)
+  {
+    var parsers = GetAllParsers().Where(parser => parser is not (Parser.Rm.RmCommandParser or Parser.Vsh.VshCommandParser)
+      && (supplies is null || parser is not Parser.Vi.ViCommandParser))
       .Append(new Parser.Rm.RmCommandParser(() => legacy is null ? [] : (inventory?.Modules ?? [])
         .Select(module => new RmTranslation.Translation.LegacyRelaySwitchModuleInfo(module.Number, module.PointCount, module.NumberChassis)).ToArray(), legacy))
-      .Append(new Parser.Vsh.VshCommandParser { Inventory = inventory ?? new([1, 2], [2, 3]) }));
+      .Append(new Parser.Vsh.VshCommandParser { Inventory = inventory ?? new([1, 2], [2, 3]) });
+    if (supplies is not null)
+      parsers = parsers.Append(new Parser.Vi.ViCommandParser(() => supplies));
+    return new(parsers);
+  }
 
   internal static CommandTranslationManager CreateViRegressionAnalyzer() =>
     new(GetAllParsers().Where(parser => parser is not
@@ -109,7 +116,9 @@ public partial class CommandTranslationManager
     if (!HasCriticalStructuralErrors(models))
     {
       // Keep the default 2Ш diagnostic in the editor without resolving generated equipment.
-      var unresolvedGeneratedVsh = CheckVshModel(models, resolveEquipment: resolveGeneratedEquipment);
+      var unresolvedGeneratedVsh = CheckVshModel(models,
+        resolveEquipment: resolveGeneratedEquipment || ExplicitBusPointsValidator.HasExplicitBusOperands(models));
+      ExplicitBusPointsValidator.Resolve(models);
       CkCommandValidator.ValidateVshCompatibility(models, unresolvedGeneratedVsh);
     }
     CommandPostAnalyzer.Analyze(models);

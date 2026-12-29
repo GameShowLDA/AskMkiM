@@ -159,7 +159,11 @@ namespace Ask.Engine.ControlCommandAnalyser.Formatter.Base
 
         foreach (var point in bus.Value)
         {
-          yield return $"\t\t{point.Mnemonic} = {point}";
+          string rmAddress = point.LegacyRmAddress ?? point.RmAddress;
+          if (rmAddress is not null && rmAddress != point.ToString())
+            yield return $"\t\t{point.Mnemonic} = {point} (РМ: {rmAddress})";
+          else
+            yield return $"\t\t{point.Mnemonic} = {point}";
         }
       }
     }

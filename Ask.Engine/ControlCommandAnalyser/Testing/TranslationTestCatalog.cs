@@ -179,7 +179,7 @@ public static class TranslationTestCatalog
         if (isSi) si = models.OfType<Model.SiCommandModel>().Select(CaptureSi).ToArray();
         if (isBp) bp = CaptureBp(models);
         if (isUp) up = CaptureUp(models);
-        if (isOt || isPt) textFields = CaptureBusPoints(models, isPt).ToArray();
+        if (isOt || isPt) textFields = CaptureBusPoints(models, isPt, capturePhysicalAddresses: vshProfile is not null).ToArray();
         if (isOc || isCk) textFields = CaptureReset(models, isCk).ToArray();
         if (isNe) textFields = CaptureNe(models).ToArray();
         if (isKsc) textFields = CaptureKsc(models).ToArray();
@@ -336,7 +336,8 @@ public static class TranslationTestCatalog
     }
   }
 
-  private static IEnumerable<TranslationTextField> CaptureBusPoints(IReadOnlyList<BaseCommandModel> models, bool connect)
+  private static IEnumerable<TranslationTextField> CaptureBusPoints(IReadOnlyList<BaseCommandModel> models, bool connect,
+    bool capturePhysicalAddresses)
   {
     int index = 0;
     foreach (var model in models)
@@ -356,7 +357,11 @@ public static class TranslationTestCatalog
           time.ToString("G15", CultureInfo.InvariantCulture));
       }
       foreach (var (bus, points) in buses)
+      {
         yield return new(index, $"Шина {bus}", string.Join(",", points.Select(point => point.Mnemonic)));
+        if (capturePhysicalAddresses)
+          yield return new(index, $"Шина {bus}: машинные адреса", string.Join(",", points.Select(point => point.ToString())));
+      }
     }
   }
 

@@ -17,21 +17,12 @@ namespace Ask.Engine.ControlCommandAnalyser.ComandBody
       var commandBody = new StringBuilder();
       if (ck != null)
       {
-        if (ck.BusList != null && ck.BusList.Count > 0)
+        if (!string.IsNullOrWhiteSpace(ck.PointsSourse))
         {
-          commandBody.Append($"*");
-          for (int i = 0; i < ck.BusList.Count; i++)
-          {
-            if (ck.BusList.Count == 1 || i == ck.BusList.Count - 1)
-            {
-              commandBody.Append($"{ck.BusList[i]}");
-            }
-            else
-            {
-              commandBody.Append($",{ck.BusList[i]}");
-            }
-          }
-          commandBody.Append($"*");
+          if (ck.Errors.Count > 0)
+            commandBody.Append(ck.PointsSourse);
+          else
+            commandBody.Append($"*{string.Join(",", ck.BusList)}*");
         }
       }
 

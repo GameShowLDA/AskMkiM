@@ -244,7 +244,8 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
       LogDebug($"Парсинг точек из общего блока: '{pointsBlob}'");
 
       var (busDictionary, pointErrors) =
-          PointParser.ParseBusPoints(pointsBlob, rmCommandModel, numberLine, $"{commandNumber} {mnemonic}", referenceBus);
+          PointParser.ParseBusPoints(pointsBlob, rmCommandModel, numberLine, $"{commandNumber} {mnemonic}", referenceBus,
+            deferBusValidation: referenceBus is null);
 
       CheckPointsErrors(model, numberLine, pointErrors);
 
@@ -591,17 +592,17 @@ namespace Ask.Engine.ControlCommandAnalyser.Parser.Common.Helpers
 
       LogDebug($"Парсинг шин из общего блока: '{busBlob}'");
 
-      var busList = PointParser.ParseBusList(busBlob);
-
-      if (busList.Count > 0)
+      model.PointsSourse = busBlob;
+      var busList = new List<SwitchingBus>();
+      foreach (string token in busBlob.Trim('*').Split(','))
       {
-        LogInformation($"Шины распознаны: количество = {model.BusList.Count}");
-        return busList;
+        if (PointParser.TryParseExplicitBus(token, out var bus))
+          busList.Add(bus);
+        else
+          model.Errors.Add(GeneralErrors.BusPointConfiguration($"Неизвестная шина: {token}", token,
+            model.StartLineNumber, $"{model.CommandNumber} {model.Mnemonic}"));
       }
-      else
-      {
-        return Enum.GetValues<SwitchingBus>().Where(x => !x.ToString().StartsWith("AB")).ToList();
-      }
+      return busList;
     }
 
     /// <summary>
