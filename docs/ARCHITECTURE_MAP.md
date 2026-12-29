@@ -46,6 +46,7 @@ Size/Foreground и анимации общей кнопки; лицензия с
 | Автономное офлайн-обновление | `tools/AskMkiM.Updater.Builder/`, `tools/AskMkiM.Updater.Stub/` | `tools/AskMkiM.Updater.Core/`, `tools/AskMkiM.Updater.Core.Tests/`, `tools/AskMkiM.Updater/README.md`; [поток обновления](#offline-update-flow) |
 | DI и composition root | `MainWindow/Init/PreStartupInitializer.cs` | `Ask.Diagnostics/Extensions/ServiceCollectionExtensions.cs`, `Ask.Core/Services/App/ServiceLocator.cs`, `MainWindow/Engine/AppServices.cs` |
 | Трансляция программы контроля | `MainWindow/Services/TranslationServices.cs` | `Ask.Engine/ControlCommandAnalyser/CommandTranslationManager.cs`, `Ask.Engine/ControlCommandAnalyser/Parser/`, `Ask.Engine/ControlCommandAnalyser/Formatter/`, `Ask.Engine/ControlCommandAnalyser/Validation/` |
+| Единицы времени ПТ/ОТ, СИ/ПИ и диагностика запрещённой выдержки | `Ask.Engine/ControlCommandAnalyser/Parser/Common/HelperParserParametr/TimeParser.cs`, `Ask.Engine/ControlCommandAnalyser/Parser/Common/Helpers/TimeManager.cs`, `Ask.Engine/ControlCommandAnalyser/Parser/Common/Processors/TimeProcessor.cs` | `Ask.Core/Shared/Interfaces/ParserInterfaces/IHasTime.cs`, `PiSiSplitter.cs`, `TimeFormatter.cs`, `PtCommandExecutor.cs`, `OtCommandExecutor.cs`; [контракт времени](#command-time-contract) |
 | ВШ, явные адреса ПТ/ОТ, СК, ВИ | `Ask.Engine/ControlCommandAnalyser/Validation/ExplicitBusPointsValidator.cs`, `Ask.Engine/ControlCommandAnalyser/Parser/Common/HelperParserParametr/VshBusAssignment.cs` | `Ask.Engine/ControlCommandExecutor/Execution/RelayBusSelection.cs`, `Ask.Engine/ControlCommandExecutor/Execution/EquipmentService.cs`, `Ask.Engine/ControlCommandExecutor/Executors/RmCommandExecutor.cs`; [трансляция](#explicit-bus-translation), [исполнение](#explicit-bus-execution) |
 | Диагностика текста при вводе | `Ask.UI/Controls/TextEditorControl/Diagnostics/LiveDiagnosticsController.cs` | `Ask.Engine/ControlCommandAnalyser/CommandTranslationManager.Diagnostics.cs`, `SourceDiagnostic.cs`, `Ask.UI/Controls/TextEditorControl/Diagnostics/DiagnosticUnderlineRenderer.cs`, оба `TextEditorUI.xaml.cs` |
 | Контекстное исправление предупреждений | `Ask.UI/Controls/TextEditorControl/Suggestions/InlineCommandSuggestionController.cs` | `WarningSourceSuggestionFactory`, `LiveDiagnosticsController`, `SourceDiagnostic`, оба `TextEditorUI.xaml.cs` |
@@ -819,6 +820,76 @@ TextEditorUI (UI / Ask.UI), новый документ или PK/PKW
 
 Обычные операнды ВШ разбираются целиком (Д3, § 3.3.1, с. 28–29): явные номера проверяются по спискам шасси и стоек, без номера используются первое шасси и настроенные стойки. Некорректный синтаксис не разворачивается в выбор всех стоек; явный КШ не поддерживается. Исторический ведущий ключ Д принимается перед операндами без изменения модели.
 
+#### Command time contract
+
+#1255 / #584: числовое значение `IHasTime.Time` — секунды; представление
+`TimeSource` хранится отдельно и не используется для повторного расчёта.
+Контракт относится только к командам с поддержкой времени.
+
+```text
+TimeParser.ParseTime (число + единица, до блока *...*, вне скобок)
+→ TimeManager.GetTime (CommonParameterParser.ParseToDouble, мс / 1000)
+→ TimeProcessor<TModel> (Time в секундах, TimeSource — исходная запись)
+→ проверка диапазона в секундах
+→ TimeFormatter / CommandBodyBuilder и исполнитель
+```
+
+Поддерживаются секунды `с/c` и миллисекунды `мс/мc/ms`, без учёта регистра,
+дробь с точкой или запятой и пробел между числом и единицей.
+`Time<...>()` включён только в pipelines ПТ, ОТ, СИ и ПИ и извлекает время до
+алгоритмических ключей. `KeyParser` не интерпретирует единицу распознанной
+числовой выдержки как отдельный ключ С, в том числе при запрещённом времени.
+
+| Команда | Диапазон Time (секунды, включительно) | Если время не задано |
+| --- | --- | --- |
+| ПТ / ОТ | 0,005–99,99 (5–99990 мс) | null; без точек и без времени — ошибка пустого тела |
+| СИ | 1–100 | 5 с |
+| ПИ (стадия электрической прочности) | 1–600 | 1 с |
+
+У ПТ и ОТ проверка `TimeManager.IsValidPointCommandTime` выполняется в парсере
+после извлечения времени; и старое представление точек, и явные шинные
+операнды имеют одинаковый контракт. Исполнители ПТ/ОТ получают секунды и
+передают их в `TimeSpan.FromSeconds` и `DelayWithPauseAsync` без учёта суффикса.
+
+`PiSiSplitter.PreNormalize/SplitSiFromPiStrict` разделяют параметры вложенной
+СИ и внешней ПИ до запуска их собственных pipelines; десятичная запятая не
+превращается в разделитель полей, распознаваемые алиасы единиц сохраняются.
+Каждая стадия получает собственное Time/TimeSource, диапазон и умолчание;
+варианты напряжения в скобках и блок точек не являются временем стадии.
+В OPKW для СИ/ПИ и сводке протокола ПИ время показывается в секундах
+(`TimeManager.DisplayTime`, `MeasurementSourceValueFormatter.FormatCompact`);
+для ПТ/ОТ отображается исходная единица. `PiCommandBodyBuilder` восстанавливает
+границу стадий, их ключи и исходное написание числа и единицы выдержки для
+форматирования PK/PKW, а не повторно пересчитывает Time.
+
+В ПР, КС, ЭТ и ПЭ задание времени не поддерживается; числовая выдержка
+остаётся диагностическим остатком в `UnparsedParametersManager`. Модели ПР/ЭТ
+сохраняют интерфейс IHasTime, но pipeline не извлекает в них выдержку.
+`PeCommandParser` при преобразовании ПЭ → ПР сохраняет исходные строки и
+переадресует существующую диагностику времени только при наличии
+time-like остатка и в исходной ПЭ, и в преобразованной ПР
+(`TimeParser.IsPotentialTimeOperand`, не парсер допустимого времени);
+не переносит все ошибки исходной ПЭ и сохраняет прежнее поведение нетайминговых
+параметров. Источник диагностики задаётся `SourceFragment`, не нормализованным Time.
+
+`CommandTranslationManager.BuildFormattedSourceText` использует
+`PreserveInvalidTimeCommandSource` только для перечисленных восьми типов моделей:
+при GEN009 либо ошибке диапазона ПТ/ОТ, включая вложенную СИ в ПИ, сохраняются
+исходные строки. Для преобразованной ПЭ проверяется time-like остаток GEN009,
+а не любые ошибки ПР. Некорректные формы (отрицательное число, двойной
+разделитель, отсутствие числа или единицы) не становятся допустимыми
+после форматирования; само распознавание корректной выдержки их не принимает.
+Остальные команды, в частности ИЕ и НЭ, не получают эту ветвь форматирования.
+
+Основные регрессионные сценарии контракта находятся в
+`Ask.Engine.UnitTests/ControlCommandAnalyser/CommandTimeUnitsTests.cs`,
+`Ask.Engine.UnitTests/ControlCommandAnalyser/Parser/Vsh/ExplicitBusTranslationTests.cs`,
+`Ask.Engine.UnitTests/ControlCommandExecutor/Executors/VshCommandExecutorTests.cs` и
+`Ask.Engine.UnitTests/ControlCommandExecutor/Executors/PiCommandExecutorTests.cs`.
+Отдельные поля и диагностические эталоны APKTT описаны в разделе форматов
+ниже. Это программный контракт; точность физической выдержки на реальной
+аппаратуре не выводится из программных тестов.
+
 #### Explicit bus translation
 
 `BusStructureParser` и общий для транслятора/исполнителя `VshBusAssignment` используют
@@ -850,8 +921,9 @@ PtCommandParser / OtCommandParser → SchemeManager.GetBusPointsDictionary
 например `*А2:Х1/1-5(2)*` или `*А2:Х1/5-1(-2)*`. Пустой блок `**`, неизвестная
 точка/шина, пропущенная точка в списке или недоступная пара/точка — ошибки, а не
 пустой/частичный план. Ключи П/С распознаются, но блокируются `KEY005`, поскольку
-КИ не реализована. Выдержка обеих команд — 5–99990 мс (`TimeManager`);
-ПТ хранит секунды, ОТ — исходное число и единицу, за пределами диапазона ОТ — OT002.
+КИ не реализована. Выдержка обеих команд — 5–99990 мс (0,005–99,99 с);
+ПТ и ОТ хранят секунды в Time, исходную запись — в TimeSource. Проверка
+диапазона выполняется в парсерах, за пределами диапазона ОТ — OT002.
 Без блока точек команда только со временем — пауза.
 
 `ExplicitBusPointsValidator` индексирует группу по ведущему шасси/модулю, выбирает
@@ -1080,9 +1152,10 @@ CkCommandExecutor → RelayBusSelection.SelectedLines / ValidateResetTargets
 
 ПТ с выдержкой подключает точки, ждёт и отключает те же точки; ОТ отключает,
 ждёт и подключает обратно. Без блока точек и при заданном времени выполняется
-только пауза. Допустимый диапазон 5–99990 мс; ПТ использует секунды модели,
-ОТ учитывает суффикс через `TimeManager.IsMilliseconds`; задержка через
-`DelayWithPauseAsync`. При отмене обратная фаза не выполняется отменённым токеном:
+только пауза. Допустимый диапазон 5–99990 мс; ПТ и ОТ используют секунды
+модели (см. [контракт времени](#command-time-contract)), задержка через
+`TimeSpan.FromSeconds` и `DelayWithPauseAsync`, без вторичного преобразования
+по TimeSource. При отмене обратная фаза не выполняется отменённым токеном:
 штатная финализация пытается сбросить зарегистрированные устройства.
 СК сбрасывает только точки на явно выбранных линиях либо на всех активных линиях
 без списка, предварительно проверяя наличие всех целевых МКР; назначение пар ВШ
@@ -1952,13 +2025,13 @@ ROOT-вкладка «Администратор → Автотесты» нах
 - APKTT v8: для ВШ сравниваются метка, источник и отсортированные номера стоек по структурам (с повторами). Профиль: РМ без БД, шасси 1/2, стойки 2/3. Автоматическая 2Ш без разрешения оборудования. Разводка БК внутри КШ не представлена в модели. Чтение v1–7 сохранено.
 - APKTT v9 (чтение v1–8 сохранено): ВИ сравнивает операцию, Б, ПИНТ, шасси/устройство, В и А (G29 invariant), полярность шин. CreateViRegressionAnalyzer подставляет профили РМ/ВШ и ПИНТ 4 (АВ2–4), 7 (АВ3, смещённый шаг), 8 (неоднозначный). Порядок стабилизации в модели не представлен.
 - APKTT v10 (чтение v1–9 сохранено): ИЕ сравнивает метку, ключи, единицу, обе границы в нФ и логические точки схемы в порядке групп и цепей. CreateIeRegressionAnalyzer использует профили РМ/ВШ и предполагает наличие измерителя без обращения к FastMeters; диапазон из штатных метаданных. БК и выдержка не представлены в модели.
-- APKTT v11 (чтение v1–10 сохранено): КС и ПР используют CreateResistanceRegressionAnalyzer с профилями РМ/ВШ без запроса FastMeters. Сравниваются границы в омах, ключи, порядок логических точек и цепей; для ПР отдельно номинал, сообщение/разобщение и выдержка в секундах (Time + единица TimeSource). Числа сравниваются с 15 значащими цифрами, без артефактов двоичного представления.
+- APKTT v11 (чтение v1–10 сохранено): КС и ПР используют CreateResistanceRegressionAnalyzer с профилями РМ/ВШ без запроса FastMeters. Сравниваются границы в омах, ключи, порядок логических точек и цепей; для ПР отдельно номинал и сообщение/разобщение. После #1255 выдержка в исходной ПР запрещена и не формирует поле для допустимой модели. Числа сравниваются с 15 значащими цифрами, без артефактов двоичного представления.
 - APKTT v12 (чтение v1–11 сохранено): КЦ сравнивает метку, физическую строку, последнюю позицию среди исходных моделей и связанную ОК (метку, строку, обозначение). Для лишних параметров эталон ожидает диагностику по архивным примерам, а текущий парсер может их игнорировать. Профиль РМ/ВШ, без выполнения программы.
 - APKTT v13 (чтение v1–12 сохранено): НЭ сравнивает метку, ключи, границы и рабочее напряжение отдельно, сохранённый ток и порядок логических точек. Знак каждой цепи определяется по ссылке на неё, включая цепи без знака. Профили РМ/ВШ, без исполнения.
 - APKTT v14 (чтение v1–13 сохранено): ОС и СК сравниваются по метке и строке; для СК также ключи и список шин в порядке модели (с повторами). РМ/ВШ фиксированы; диагностируется совместимость СК с 2Ш без исполнения.
-- APKTT v15 (чтение v1–14 сохранено): ПТ/ОТ сравнивают метку, ключи, выдержку в единицах модели (ПТ нормализует в секунды, ОТ оставляет исходную величину) и логические точки внутри каждой шины. Профили РМ/ВШ; коммутация и задержки не выполняются.
-- APKTT v16 (чтение v1–15 сохранено): ПЭ выбирается по происхождению модели из её парсера (ссылка на модель), сравнивается модель ПР после перевода. ЭТ сравнивает границы, кабель, ток, выдержку в единицах модели и схему. Профили РМ/ВШ/ПЭ/ПР без FastMeters; без выполнения.
-- APKTT v17 (чтение v1–16 сохранено): `VshAutotestProfiles` поддерживает синтетические снимки ВШ; именованный профиль `explicit-points-v1` для ПТ/ОТ содержит МКР 1.1/1.2 с AB1/AB2 по 100 точек. `TranslationTestCatalog.CaptureBusPoints` для указанного профиля сравнивает прежние логические поля и `Шина A2: машинные адреса` и аналогичные поля. Без профиля прежний набор полей эталона не меняется. Изолированный `AnalyzeSource` разрешает оборудование из профиля, без рабочей БД и аппаратных команд.
+- APKTT v15 (чтение v1–14 сохранено): ПТ/ОТ сравнивают метку, ключи, выдержку в секундах для обеих команд (поле «Выдержка, с» после #1255) и логические точки внутри каждой шины. Профили РМ/ВШ; коммутация и задержки не выполняются.
+- APKTT v16 (чтение v1–15 сохранено): ПЭ выбирается по происхождению модели из её парсера (ссылка на модель), сравнивается модель ПР после перевода. ЭТ сравнивает границы, кабель, ток и схему; после #1255 её выдержка запрещена и не захватывается как числовое поле. Профили РМ/ВШ/ПЭ/ПР без FastMeters; без выполнения.
+- APKTT v17 (чтение v1–16 сохранено): `VshAutotestProfiles` поддерживает синтетические снимки ВШ; именованный профиль `explicit-points-v1` для ПТ/ОТ содержит МКР 1.1/1.2 с AB1/AB2 по 100 точек. `TranslationTestCatalog.CaptureBusPoints` для указанного профиля сравнивает прежние логические поля и `Шина A2: машинные адреса` и аналогичные поля. Без профиля дополнительные поля машинных адресов не добавляются; контракт выдержки в секундах действует независимо от профиля. Изолированный `AnalyzeSource` разрешает оборудование из профиля, без рабочей БД и аппаратных команд.
 Bin/Archives/AutoTestsTranslation. TranslationTestCatalog хранит UTF-8 исходники
 в cases/<id>.pkw и версионированный манифест с ожидаемыми диагностическими
 кодами, строками и уровнями. Для СИ версия 2 дополнительно сравнивает снимки
@@ -1970,6 +2043,12 @@ Bin/Archives/AutoTestsTranslation. TranslationTestCatalog хранит UTF-8 и�
 направление перехода. Версия 5 добавляет для УП цель, найденную при трансляции,
 и возможную цель при поиске номера в исполнителе. Проверка не запускает
 исполнение переходов. Версии APKTT 1–17 поддерживаются.
+После #1255 чтение форматов сохранено, но затронутые сравнения эталонов
+изменены намеренно: СИ/ПИ и ПТ/ОТ используют секунды, ПР/КС/ЭТ/ПЭ
+диагностируют выдержку как неподдерживаемую. Исторические эталоны с
+ожидаемыми миллисекундами ОТ или ранее допущенной выдержкой ПР/ЭТ требуют
+проверки в новой семантике; автоматическая миграция ожидаемых значений
+не выполняется. Неизменённые сценарии сохраняют свои эталоны.
 Старые APKW не открываются как тестовые наборы.
 Прогон использует изолированный AnalyzeSource без запуска программы контроля;
 отсутствующий эталон не засчитывается как успех. Запись эталона отдельная,
@@ -4987,6 +5066,8 @@ ErrorItem → translator/runner ErrorList
 | `ExecutionFinalizer` | coordinator | Ask.UI | mandatory cleanup, reset, output and protocol completion | [Execution Engine](#execution-engine) |
 | `ControlProgramCompletionMessageBuilder` | internal static builder | Ask.UI | обязательный финальный блок программы контроля с режимом и длительностью выполнения | [Protocols](#protocols-and-file-formats) |
 | `CommandTranslationManager` | parser orchestrator | Ask.Engine | reflection parser/formatter pipeline | [Translation](#translation-and-command-language) |
+| `IHasTime` | parser interface | Ask.Core | numeric time in seconds and separate source representation | [Command time contract](#command-time-contract) |
+| `TimeManager` (parser helper) | parameter normalization | Ask.Engine | single milliseconds → seconds conversion, range and display selection; not the device timing manager | [Command time contract](#command-time-contract) |
 | `ExplicitBusPointsValidator` | internal static validator | Ask.Engine | resolves logical РМ addresses to physical bus points from the VSH snapshot; validates СК/ВИ | [Explicit bus translation](#explicit-bus-translation) |
 | `CommandExecutionManager` | orchestrator | Ask.Engine | sequential command execution | [Execution Engine](#execution-engine) |
 | `ICommandExecutor` | interface | Ask.Engine | executable mnemonic contract | [Execution Engine](#execution-engine) |
